@@ -32,8 +32,8 @@ import os from 'node:os';
 // bucket in the new AWS account — not by CloudFront, so there is no cache to
 // invalidate: the manifest goes up with no-cache and devices see it at once.
 // The bucket's public-read policy must cover ota/* for devices to fetch it.
-const AWS_PROFILE = 'superlms-new';
-const S3_BUCKET = 'superlms-media-033649549123';
+const AWS_PROFILE = 'superlms-target';
+const S3_BUCKET = 'superlms-media-277611627618';
 const S3_REGION = 'ap-south-1';
 const S3_PREFIX = 'ota/android';
 const CDN_BASE = 'https://cdn.superlms.in/ota/android';
