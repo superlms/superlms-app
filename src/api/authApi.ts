@@ -81,6 +81,8 @@ export interface LoginOtpChallenge {
   otpRequired: true;
   userId: number;
   email: string;
+  /** The WhatsApp the code also went to, half hidden (+91 ••••••5914), if any. */
+  mobile?: string | null;
   otpToken: string;
   resendIn: number;
 }
@@ -108,6 +110,7 @@ export const login = async (
       otpRequired: true,
       userId: Number(payload.user_id),
       email: payload.email ?? identifier,
+      mobile: payload.mobile ?? null,
       otpToken: String(payload.otp_token),
       resendIn: Number(payload.resend_in) || 120,
     };
@@ -291,7 +294,8 @@ export const accountsLogin = async (
 // ─── Forgot Password ──────────────────────────────────────────────────────────
 // Identified as at login — a student's admission number, a teacher's username,
 // a school account's email — and the code goes to the address the school has
-// for it, which comes back half hidden (ra****ta@gmail.com) to be shown.
+// for it AND on WhatsApp to the registered mobile; where it really went comes
+// back half hidden (ra****ta@gmail.com, +91 ••••••5914) to be shown.
 //
 // Every OTP request gets its own otp_token; pass it back to verifyOtp,
 // resendOtp and changePassword — only this request's code is accepted there, so
@@ -301,8 +305,10 @@ export const forgotPassword = async (
 ): Promise<{
   user_id: number | string;
   otp_token?: string;
-  /** Where the code went, said as ra****ta@gmail.com. */
-  email?: string;
+  /** Where the code went, said as ra****ta@gmail.com (null when the email didn't go). */
+  email?: string | null;
+  /** The WhatsApp it went to, said as +91 ••••••5914, or null. */
+  mobile?: string | null;
   message: string;
 }> => {
   const form = new FormData();
@@ -318,13 +324,14 @@ export const forgotPassword = async (
   const user_id = data?.data?.user_id ?? data?.user_id;
   const otp_token = data?.data?.otp_token ?? data?.otp_token;
   const email = data?.data?.email ?? data?.email;
+  const mobile = data?.data?.mobile ?? null;
   const message = data?.message ?? 'OTP sent successfully.';
 
   if (!user_id) {
     throw new Error('No user_id in response: ' + JSON.stringify(data));
   }
 
-  return { user_id, otp_token, email, message };
+  return { user_id, otp_token, email, mobile, message };
 };
 
 // ─── Verify OTP ───────────────────────────────────────────────────────────────
@@ -361,7 +368,13 @@ export const resendOtp = async (
   identifier: string,
   user_id: string | number,
   otp_token?: string,
-): Promise<{ success: boolean; otp_token?: string; email?: string; message: string }> => {
+): Promise<{
+  success: boolean;
+  otp_token?: string;
+  email?: string | null;
+  mobile?: string | null;
+  message: string;
+}> => {
   const form = new FormData();
   // The account is found by user_id; this only keeps the older shape.
   form.append('email', identifier);
@@ -380,6 +393,7 @@ export const resendOtp = async (
     success: data?.success ?? data?.status ?? false,
     otp_token: data?.data?.otp_token ?? otp_token,
     email: data?.data?.email ?? data?.email,
+    mobile: data?.data?.mobile ?? null,
     message: data?.message ?? 'OTP resent successfully.',
   };
 };

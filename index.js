@@ -6,6 +6,9 @@
 // requirement) so its native module is initialized before anything else loads.
 import 'react-native-gesture-handler';
 import { AppRegistry } from 'react-native';
+// The website's fonts on every Text and TextInput — before anything renders.
+import { installAppFont } from './src/utils/appFont';
+installAppFont();
 import notifee, { EventType } from '@notifee/react-native';
 import messaging from '@react-native-firebase/messaging';
 import App from './App';

@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { theme, onThemeChange } from '../utils/theme';
+import { FONT_HEADING } from '../utils/appFont';
 import VectorIcon from './VectorIcon';
 import { useNavigation } from '@react-navigation/native';
 
@@ -207,6 +208,9 @@ const __mk_styles = () => StyleSheet.create({
     textAlign: 'center',
     fontSize: 18,
     fontWeight: '700',
+    // The website's heading font (Android; the system font elsewhere).
+    fontFamily: FONT_HEADING,
+    letterSpacing: -0.2,
     color: theme.colors.textPrimary,
     marginHorizontal: theme.spacing.sm,
   },

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plus Jakarta Sans, the superlms.in website's heading font (600–800), as one
+     family (MainApplication registers it as "Plus Jakarta Sans"). Fonts from
+     github.com/tokotype/PlusJakartaSans (OFL). -->
+<font-family xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font app:fontStyle="normal" app:fontWeight="600" app:font="@font/plus_jakarta_sans_semibold" />
+    <font app:fontStyle="normal" app:fontWeight="700" app:font="@font/plus_jakarta_sans_bold" />
+    <font app:fontStyle="normal" app:fontWeight="800" app:font="@font/plus_jakarta_sans_extrabold" />
+</font-family>

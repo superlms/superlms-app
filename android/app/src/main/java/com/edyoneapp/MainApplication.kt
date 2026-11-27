@@ -4,6 +4,7 @@ import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
+import com.facebook.react.common.assets.ReactFontManager
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 import com.otahotupdate.OtaHotUpdate
 
@@ -29,6 +30,10 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    // The website's fonts (res/font): Geist for text, Plus Jakarta Sans for
+    // headings — each family's fontWeight picks its face.
+    ReactFontManager.getInstance().addCustomFont(this, "Geist", R.font.geist)
+    ReactFontManager.getInstance().addCustomFont(this, "Plus Jakarta Sans", R.font.plus_jakarta_sans)
     loadReactNative(this)
   }
 }
