@@ -22,8 +22,7 @@ import {
   OtpBoxes,
   ResendLine,
   sentToLine,
-  CARD_SIDE,
-  PAGE_SIDE,
+  FORM_SIDE,
 } from './authLook';
 
 // Mirrors the backend change-password validation rules so the checklist
@@ -80,7 +79,7 @@ const ForgotPasswordScreen = () => {
   const scrollRef = useRef<ScrollView>(null);
   const [step, setStep] = useState(1);
   const { width: windowWidth } = useWindowDimensions();
-  const rowWidth = windowWidth - PAGE_SIDE * 2 - CARD_SIDE * 2;
+  const rowWidth = windowWidth - FORM_SIDE * 2;
 
   // Edge-to-edge Android ignores adjustResize, so scroll the form above the
   // keyboard ourselves once the keyboard animation has started — up to the
@@ -442,8 +441,10 @@ const ForgotPasswordScreen = () => {
     }
   };
 
+  // The header bar names the screen on every step; its back button steps back
+  // (from the first step, back to where they came from).
   return (
-    <AuthPage scrollRef={scrollRef} onBack={handleBackPress}>
+    <AuthPage scrollRef={scrollRef} title="Forgot Password" onBack={handleBackPress}>
       {renderStep()}
     </AuthPage>
   );

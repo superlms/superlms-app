@@ -11,8 +11,7 @@ import {
   OtpBoxes,
   ResendLine,
   sentToLine,
-  CARD_SIDE,
-  PAGE_SIDE,
+  FORM_SIDE,
 } from './authLook';
 
 type Params = {
@@ -36,7 +35,7 @@ const LoginOtpScreen = () => {
 
   const scrollRef = useRef<ScrollView>(null);
   const { width: windowWidth } = useWindowDimensions();
-  const rowWidth = windowWidth - PAGE_SIDE * 2 - CARD_SIDE * 2;
+  const rowWidth = windowWidth - FORM_SIDE * 2;
 
   const [otp, setOtp] = useState('');
   const [timer, setTimer] = useState(resendIn ?? 120);

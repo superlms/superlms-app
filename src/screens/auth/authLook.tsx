@@ -3,8 +3,11 @@
 // panels' sign-in pages use (user's ask of 2026-11-27):
 //
 //   - a white page with the website's soft teal glow (top right) and olive
-//     glow (bottom left), and one large rounded white card with a feathered
-//     shadow holding the form;
+//     glow (bottom left); the form sits straight on it, with no card around
+//     it (user's ask of 2026-11-28) — top to bottom: the logo, the heading,
+//     the line under it, then the fields and buttons;
+//   - optionally a header bar on top: a back button and the screen's name
+//     (Forgot Password);
 //   - the logo on its own, a heavy display heading whose last word is teal,
 //     and a quiet grey line under it;
 //   - pill fields with their NAME ON THE BORDER: grey while empty, a teal edge
@@ -52,18 +55,32 @@ export const AUTH = {
   white: '#ffffff',
 };
 
-// ── Page: glows + card ─────────────────────────────────────────────────────────
+// ── Page: glows, an optional header bar, the form ─────────────────────────────
 export const AuthPage = ({
   children,
+  title,
   onBack,
   scrollRef,
 }: {
   children: React.ReactNode;
-  /** Shows the round back button over the card. */
+  /** A header bar on top with this name in the middle (and the back button). */
+  title?: string;
+  /** The back button: in the header bar, or round above the form without one. */
   onBack?: () => void;
   scrollRef?: React.RefObject<ScrollView | null>;
 }) => {
   const insets = useSafeAreaInsets();
+  const backButton = (style: any, icon: string, size: number) => (
+    <TouchableOpacity
+      style={style}
+      onPress={onBack}
+      activeOpacity={0.8}
+      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      accessibilityLabel="Back"
+    >
+      <VectorIcon iconSet="Ionicons" iconName={icon} size={size} color={AUTH.ink} />
+    </TouchableOpacity>
+  );
 
   return (
     <KeyboardAvoidingView style={s.flex} behavior="padding">
@@ -88,27 +105,28 @@ export const AuthPage = ({
           style={s.glowOlive}
         />
 
+        {/* The header bar, as the app's other screens have it: back on the
+            left, the screen's name in the middle. */}
+        {title ? (
+          <View style={[s.bar, { paddingTop: insets.top, height: insets.top + 60 }]}>
+            <View style={s.barSide}>{onBack ? backButton(s.barBack, 'chevron-back', 22) : null}</View>
+            <Text style={s.barTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
+              {title}
+            </Text>
+            <View style={s.barSide} />
+          </View>
+        ) : null}
+
         <ScrollView
           ref={scrollRef as any}
-          contentContainerStyle={[s.scroll, { paddingTop: insets.top + 14 }]}
+          contentContainerStyle={[s.scroll, { paddingTop: title ? 0 : insets.top + 14 }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {onBack ? (
-            <TouchableOpacity
-              style={s.back}
-              onPress={onBack}
-              activeOpacity={0.8}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityLabel="Back"
-            >
-              <VectorIcon iconSet="Ionicons" iconName="arrow-back" size={20} color={AUTH.ink} />
-            </TouchableOpacity>
-          ) : (
-            <View style={s.backSpace} />
-          )}
+          {title ? null : onBack ? backButton(s.back, 'arrow-back', 20) : <View style={s.backSpace} />}
 
-          <View style={s.card}>{children}</View>
+          {/* The form straight on the page: logo, heading, line, fields, buttons. */}
+          <View style={s.form}>{children}</View>
 
           {/* Room to scroll the button above the keyboard */}
           <View style={s.keyboardSpace} />
@@ -291,7 +309,7 @@ export const OtpBoxes = ({
   onChange,
   onBoxFocus,
 }: {
-  /** The card's inner width the row must fit in. */
+  /** The form's inner width the row must fit in. */
   width: number;
   invalid?: boolean;
   onChange: (code: string) => void;
@@ -394,9 +412,8 @@ export const sentToLine = (email?: string | null, mobile?: string | null) => {
   return email || 'your registered email';
 };
 
-// Padding inside the card — screens size the code row from it.
-export const CARD_SIDE = 22;
-export const PAGE_SIDE = 14;
+// The form's side padding on the page — screens size the code row from it.
+export const FORM_SIDE = 24;
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
@@ -404,7 +421,32 @@ const s = StyleSheet.create({
   glowTeal: { position: 'absolute', top: 0, right: 0, width: '100%', height: '62%' },
   glowOlive: { position: 'absolute', bottom: 0, left: 0, width: '100%', height: '55%' },
 
-  scroll: { flexGrow: 1, paddingHorizontal: PAGE_SIDE, paddingBottom: 20 },
+  // The header bar: as components/Header draws it (60 high, a round back
+  // button, the name in the middle in the heading font), in the auth colours.
+  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
+  barSide: { width: 36 },
+  barBack: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: AUTH.white,
+    borderWidth: 1,
+    borderColor: AUTH.line,
+  },
+  barTitle: {
+    flex: 1,
+    textAlign: 'center',
+    marginHorizontal: 8,
+    fontFamily: FONT_HEADING,
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+    color: AUTH.ink,
+  },
+
+  scroll: { flexGrow: 1, paddingBottom: 20 },
   back: {
     width: 40,
     height: 40,
@@ -412,25 +454,15 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: AUTH.white,
-    marginBottom: 14,
-    marginLeft: 2,
+    marginLeft: 16,
     boxShadow: '0 4px 14px -4px rgba(12,38,32,0.22)',
   },
   backSpace: { height: 40 },
 
-  // One card, no hard border: a feathered shadow and a faint teal haze.
-  card: {
-    backgroundColor: AUTH.white,
-    borderRadius: 26,
-    paddingHorizontal: CARD_SIDE,
-    paddingTop: 34,
-    paddingBottom: 30,
-    boxShadow:
-      '0 0 0 1px rgba(12,38,32,0.03), 0 30px 70px -30px rgba(12,38,32,0.30), 0 0 50px -20px rgba(13,148,136,0.22)',
-  },
+  form: { paddingHorizontal: FORM_SIDE, paddingTop: 24 },
   keyboardSpace: { height: 90 },
 
-  head: { alignItems: 'center', marginBottom: 26 },
+  head: { alignItems: 'center', marginBottom: 30 },
   logo: { width: 60, height: 60, resizeMode: 'contain', marginBottom: 16 },
   // The website's display heading: Plus Jakarta Sans 800, tight.
   title: {
