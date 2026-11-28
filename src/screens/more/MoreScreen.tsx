@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView } from 'react-native';
+import { SitePage } from './siteLook';
 import { useNavigation } from '@react-navigation/native';
 import { DocHeader } from './docUi';
 import { MenuRow, menuStyles } from './menuUi';
 import { getStoredRole } from '../../api/authApi';
-import { theme, onThemeChange } from '../../utils/theme';
 
 /**
  * "More" hub — the read-only info screens (About App, School Info, policies),
@@ -84,7 +84,7 @@ const MoreScreen = () => {
   const items = isTeacher ? [TEACHER_ITEM, ...ITEMS] : ITEMS;
 
   return (
-    <View style={s.root}>
+    <SitePage>
       <DocHeader title="More" onBackPress={() => navigation.goBack()} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={menuStyles.list}>
         {items.map((item, i) => (
@@ -98,16 +98,9 @@ const MoreScreen = () => {
           />
         ))}
       </ScrollView>
-    </View>
+    </SitePage>
   );
 };
 
 export default MoreScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

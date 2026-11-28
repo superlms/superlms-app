@@ -18,6 +18,8 @@ import { getTeacherProfile, updateTeacherPhoto, type PickedPhoto } from '../../a
 import { apiErr } from '../../utils/filePickers';
 import { fromApiDate } from '../../utils/dayMonthYear';
 import { DocHeader, DocError } from '../more/docUi';
+import { SITE, SitePage } from '../more/siteLook';
+import { FONT_HEADING } from '../../utils/appFont';
 import ProfileSkeleton from './ProfileSkeleton';
 import { AppAlert } from '../../components/AppDialog';
 import { UploadStatus } from '../../components/TransferToast';
@@ -185,8 +187,11 @@ const TeacherProfileScreen = () => {
     .map(([label, get]) => [label, get(profile)] as [string, any])
     .filter(([, v]) => hasVal(v));
 
+  // The website's look (more/siteLook): the soft glow, the photo in a teal
+  // ring with a teal camera mark, the name in the display face and the details
+  // in one rounded card.
   return (
-    <View style={s.root}>
+    <SitePage>
       <DocHeader title="Profile" />
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -221,8 +226,6 @@ const TeacherProfileScreen = () => {
           )}
         </View>
 
-        <View style={s.divider} />
-
         <View style={s.body}>
           {rows.map(([label, value], i) => (
             <InfoRow
@@ -245,25 +248,32 @@ const TeacherProfileScreen = () => {
         onCancel={() => setPicked(null)}
         onDone={savePhoto}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default TeacherProfileScreen;
 
 const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
   scroll: { paddingBottom: 40 },
 
   // Head
   head: { alignItems: 'center', paddingTop: 28, paddingBottom: 24, paddingHorizontal: 20 },
-  avatar: { width: 96, height: 96, borderRadius: 48, resizeMode: 'cover' },
+  // The photo in a soft teal ring.
+  avatar: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    resizeMode: 'cover',
+    borderWidth: 4,
+    borderColor: SITE.teal100,
+  },
   avatarFallback: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: SITE.teal50,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarInitial: { fontSize: 36, fontWeight: '600', color: theme.colors.textSecondary },
+  avatarInitial: { fontFamily: FONT_HEADING, fontSize: 38, fontWeight: '800', color: SITE.teal700 },
   avatarBusy: {
     position: 'absolute',
     top: 0,
@@ -280,34 +290,41 @@ const __mk_s = () => StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: SITE.teal,
     borderWidth: 2,
-    borderColor: theme.colors.card,
+    borderColor: SITE.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // The website's display heading.
   name: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: theme.colors.textPrimary,
+    fontFamily: FONT_HEADING,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    color: SITE.ink,
     textAlign: 'center',
     marginTop: 14,
   },
-  email: { fontSize: 13, color: theme.colors.textMuted, marginTop: 4, textAlign: 'center' },
+  email: { fontSize: 13, color: SITE.muted, marginTop: 4, textAlign: 'center' },
 
-  // Full-width line between the head and the details — 1px, a touch stronger
-  // than the hairline under the header.
-  divider: { height: 1, backgroundColor: theme.colors.divider },
-
-  body: { paddingHorizontal: 20, paddingTop: 4 },
+  // The details in one soft rounded card, as the website's cards are.
+  body: {
+    marginHorizontal: 20,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: SITE.edge,
+    backgroundColor: SITE.white,
+    boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 12px 26px -20px rgba(12,38,32,0.30)',
+  },
 
   // Two left-aligned columns: label in the left half, value from the middle.
-  // Same 14px font; the value is just a touch heavier (medium, the lightest
-  // step above regular in the system font).
   infoRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 14 },
-  infoRowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  infoLabel: { width: '50%', paddingRight: 12, fontSize: 14, color: theme.colors.textSecondary },
-  infoValue: { flex: 1, fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
+  infoRowBorder: { borderBottomWidth: 1, borderBottomColor: SITE.edge },
+  infoLabel: { width: '50%', paddingRight: 12, fontSize: 14, color: SITE.muted },
+  infoValue: { flex: 1, fontSize: 14, fontWeight: '500', color: SITE.ink },
 });
 
 

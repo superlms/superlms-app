@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Image, Linking, ScrollView, Text, View } from 'react-native';
+import { SitePage, site } from './siteLook';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getAboutApp } from '../../api/authApi';
@@ -138,7 +139,7 @@ const AboutAppScreen = () => {
   const updated = lastUpdated(info.updated_at);
 
   return (
-    <View style={docStyles.root}>
+    <SitePage>
       <DocHeader title={TITLE} />
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -151,11 +152,11 @@ const AboutAppScreen = () => {
               {!!info.logo && (
                 <Image source={{ uri: info.logo }} style={docStyles.heroLogo} resizeMode="contain" />
               )}
-              {!!info.heading && <Text style={docStyles.heroName}>{info.heading}</Text>}
-              {!!info.company_name && <Text style={docStyles.heroLine}>{info.company_name}</Text>}
-              {!!info.sub_heading && <Text style={docStyles.heroLine}>{info.sub_heading}</Text>}
+              {!!info.heading && <Text style={[docStyles.heroName, site.heroName]}>{info.heading}</Text>}
+              {!!info.company_name && <Text style={[docStyles.heroLine, site.heroLine]}>{info.company_name}</Text>}
+              {!!info.sub_heading && <Text style={[docStyles.heroLine, site.heroLine]}>{info.sub_heading}</Text>}
             </View>
-            <View style={docStyles.rule} />
+            <View style={[docStyles.rule, site.rule]} />
           </>
         )}
 
@@ -252,10 +253,10 @@ const AboutAppScreen = () => {
             </DocSection>
           )}
 
-          {hasAnyBody && !!updated && <Text style={docStyles.footnote}>{updated}</Text>}
+          {hasAnyBody && !!updated && <Text style={[docStyles.footnote, site.footnote]}>{updated}</Text>}
         </View>
       </ScrollView>
-    </View>
+    </SitePage>
   );
 };
 

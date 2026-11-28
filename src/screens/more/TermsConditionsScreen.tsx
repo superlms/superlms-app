@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { Linking, ScrollView } from 'react-native';
+import { SitePage } from './siteLook';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getTermsConditions } from '../../api/authApi';
@@ -99,7 +100,7 @@ const TermsConditionsScreen = () => {
   const company = [company_name, company_cin ? `CIN: ${company_cin}` : ''].filter(Boolean).join(' · ');
 
   return (
-    <View style={docStyles.root}>
+    <SitePage>
       <DocHeader title={TITLE} />
       <ScrollView
         contentContainerStyle={docStyles.scroll}
@@ -164,7 +165,7 @@ const TermsConditionsScreen = () => {
           </DocSection>
         )}
       </ScrollView>
-    </View>
+    </SitePage>
   );
 };
 

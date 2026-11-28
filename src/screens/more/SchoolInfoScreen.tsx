@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { Image, Linking, ScrollView, Text, View } from 'react-native';
+import { SitePage, site } from './siteLook';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getSchoolInfo } from '../../api/authApi';
@@ -120,7 +121,7 @@ const SchoolInfoScreen = () => {
     contacts.length === 0;
 
   return (
-    <View style={docStyles.root}>
+    <SitePage>
       <DocHeader title={TITLE} />
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -129,17 +130,17 @@ const SchoolInfoScreen = () => {
         {/* Logo, name, address, then phone · email — centred */}
         <View style={docStyles.hero}>
           {!!logo && <Image source={{ uri: logo }} style={docStyles.heroLogo} resizeMode="contain" />}
-          {!!name && <Text style={docStyles.heroName}>{name}</Text>}
+          {!!name && <Text style={[docStyles.heroName, site.heroName]}>{name}</Text>}
           {/* One run across the width, even when the address was typed on several lines */}
           {!!info.school_address?.trim() && (
-            <Text style={docStyles.heroLine}>{info.school_address.trim().replace(/\s*\n\s*/g, ', ')}</Text>
+            <Text style={[docStyles.heroLine, site.heroLine]}>{info.school_address.trim().replace(/\s*\n\s*/g, ', ')}</Text>
           )}
           {contacts.length > 0 && (
-            <Text style={docStyles.heroLine}>
+            <Text style={[docStyles.heroLine, site.heroLine]}>
               {contacts.map((c, i) => (
                 <Text key={c.key}>
                   {i > 0 ? '  ·  ' : ''}
-                  <Text style={docStyles.heroLink} onPress={c.onPress}>
+                  <Text style={[docStyles.heroLink, site.heroLink]} onPress={c.onPress}>
                     {c.label}
                   </Text>
                 </Text>
@@ -148,7 +149,7 @@ const SchoolInfoScreen = () => {
           )}
         </View>
 
-        <View style={docStyles.rule} />
+        <View style={[docStyles.rule, site.rule]} />
 
         <View style={docStyles.scroll}>
           {isEmpty && (
@@ -197,7 +198,7 @@ const SchoolInfoScreen = () => {
           )}
         </View>
       </ScrollView>
-    </View>
+    </SitePage>
   );
 };
 

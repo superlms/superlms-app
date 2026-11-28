@@ -16,6 +16,7 @@ import { Skeleton, SkeletonIcon, SkeletonText } from '../../components/Skeleton'
 import VectorIcon from '../../components/VectorIcon';
 import { theme, onThemeChange } from '../../utils/theme';
 import { TransferIcon } from '../../components/TransferToast';
+import { SITE, site, useSiteLook } from './siteLook';
 
 /**
  * Shared building blocks for the More info screens (About App, School Info,
@@ -78,13 +79,14 @@ export const DocIntro = ({
   subtitle?: string;
   meta?: string;
 }) => {
+  const web = useSiteLook();
   if (!logoUrl && !title && !subtitle && !meta) return null;
   return (
     <View>
       {!!logoUrl && <Image source={{ uri: logoUrl }} style={s.introLogo} resizeMode="contain" />}
-      {!!title && <Text style={s.introTitle}>{title}</Text>}
-      {!!subtitle && <Text style={s.introSub}>{subtitle}</Text>}
-      {!!meta && <Text style={s.introMeta}>{meta}</Text>}
+      {!!title && <Text style={[s.introTitle, web && site.introTitle]}>{title}</Text>}
+      {!!subtitle && <Text style={[s.introSub, web && site.introSub]}>{subtitle}</Text>}
+      {!!meta && <Text style={[s.introMeta, web && site.introMeta]}>{meta}</Text>}
     </View>
   );
 };
@@ -99,29 +101,35 @@ export const DocSection = ({
   title?: string;
   children: React.ReactNode;
   skeleton?: boolean;
-}) => (
-  <View>
-    {!!title &&
-      (skeleton ? (
-        <SkeletonText style={s.sectionTitle}>{title}</SkeletonText>
-      ) : (
-        <Text style={s.sectionTitle}>{title}</Text>
-      ))}
-    {children}
-  </View>
-);
+}) => {
+  const web = useSiteLook();
+  return (
+    <View>
+      {!!title &&
+        (skeleton ? (
+          <SkeletonText style={s.sectionTitle}>{title}</SkeletonText>
+        ) : (
+          <Text style={[s.sectionTitle, web && site.sectionTitle]}>{title}</Text>
+        ))}
+      {children}
+    </View>
+  );
+};
 
-export const DocBody = ({ children, skeleton }: { children: React.ReactNode; skeleton?: boolean }) =>
-  skeleton ? (
+export const DocBody = ({ children, skeleton }: { children: React.ReactNode; skeleton?: boolean }) => {
+  const web = useSiteLook();
+  return skeleton ? (
     <SkeletonText style={s.bodyText}>{children}</SkeletonText>
   ) : (
-    <Text style={s.bodyText}>{children}</Text>
+    <Text style={[s.bodyText, web && site.bodyText]}>{children}</Text>
   );
+};
 
 // ── Container for list data (DocRow / DocPeople) ──────────────────────────────
-export const DocList = ({ children }: { children: React.ReactNode }) => (
-  <View style={s.list}>{children}</View>
-);
+export const DocList = ({ children }: { children: React.ReactNode }) => {
+  const web = useSiteLook();
+  return <View style={[s.list, web && site.list]}>{children}</View>;
+};
 
 // ── List row: plain icon, title (+ sub), trailing icon, inset separator ───────
 export const DocRow = ({
@@ -145,36 +153,44 @@ export const DocRow = ({
   trailingBusy?: boolean;
   onPress?: () => void;
   isLast?: boolean;
-}) => (
-  <TouchableOpacity
-    style={s.row}
-    onPress={onPress}
-    activeOpacity={onPress ? 0.6 : 1}
-    disabled={!onPress}
-  >
-    <View style={s.rowIcon}>
-      <VectorIcon iconSet={iconSet as any} iconName={icon} size={18} color={theme.colors.textSecondary} />
-    </View>
-    <View style={[s.rowMain, !isLast && s.rowBorder]}>
-      <View style={{ flex: 1 }}>
-        <Text style={s.rowTitle} numberOfLines={2}>{title}</Text>
-        {!!sub && <Text style={s.rowSub}>{sub}</Text>}
+}) => {
+  const web = useSiteLook();
+  return (
+    <TouchableOpacity
+      style={s.row}
+      onPress={onPress}
+      activeOpacity={onPress ? 0.6 : 1}
+      disabled={!onPress}
+    >
+      <View style={s.rowIcon}>
+        <VectorIcon
+          iconSet={iconSet as any}
+          iconName={icon}
+          size={18}
+          color={web ? SITE.teal : theme.colors.textSecondary}
+        />
       </View>
-      {trailingBusy ? (
-        <TransferIcon kind="download" size={17} color={theme.colors.primary} />
-      ) : (
-        !!trailingIcon && (
-          <VectorIcon
-            iconSet={trailingIconSet as any}
-            iconName={trailingIcon}
-            size={16}
-            color={theme.colors.textMuted}
-          />
-        )
-      )}
-    </View>
-  </TouchableOpacity>
-);
+      <View style={[s.rowMain, !isLast && s.rowBorder, !isLast && web && site.rowBorder]}>
+        <View style={{ flex: 1 }}>
+          <Text style={[s.rowTitle, web && site.rowTitle]} numberOfLines={2}>{title}</Text>
+          {!!sub && <Text style={[s.rowSub, web && site.rowSub]}>{sub}</Text>}
+        </View>
+        {trailingBusy ? (
+          <TransferIcon kind="download" size={17} color={web ? SITE.teal : theme.colors.primary} />
+        ) : (
+          !!trailingIcon && (
+            <VectorIcon
+              iconSet={trailingIconSet as any}
+              iconName={trailingIcon}
+              size={16}
+              color={web ? SITE.hint : theme.colors.textMuted}
+            />
+          )
+        )}
+      </View>
+    </TouchableOpacity>
+  );
+};
 
 // ── People rows (core team / management) ──────────────────────────────────────
 export interface DocPerson {
@@ -191,7 +207,9 @@ export const DocPeople = ({
 }: {
   people: DocPerson[];
   onPressPerson?: (p: DocPerson) => void;
-}) => (
+}) => {
+  const web = useSiteLook();
+  return (
   <View>
     {people.map((p, i) => {
       const tappable = !!onPressPerson && !!(p.url || p.photo_url);
@@ -206,26 +224,32 @@ export const DocPeople = ({
           {p.photo_url ? (
             <Image source={{ uri: p.photo_url }} style={s.avatar} resizeMethod="resize" />
           ) : (
-            <View style={[s.avatar, s.avatarFallback]}>
-              <Text style={s.avatarInitial}>{p.name.charAt(0).toUpperCase()}</Text>
+            <View style={[s.avatar, s.avatarFallback, web && site.avatar]}>
+              <Text style={[s.avatarInitial, web && site.avatarInitial]}>{p.name.charAt(0).toUpperCase()}</Text>
             </View>
           )}
-          <View style={[s.rowMain, i < people.length - 1 && s.rowBorder]}>
+          <View style={[s.rowMain, i < people.length - 1 && s.rowBorder, i < people.length - 1 && web && site.rowBorder]}>
             <View style={{ flex: 1 }}>
-              <Text style={s.rowTitle} numberOfLines={1}>{p.name}</Text>
+              <Text style={[s.rowTitle, web && site.rowTitle]} numberOfLines={1}>{p.name}</Text>
               {!!p.designation && (
-                <Text style={s.rowSub} numberOfLines={1}>{p.designation}</Text>
+                <Text style={[s.rowSub, web && site.rowSub]} numberOfLines={1}>{p.designation}</Text>
               )}
             </View>
             {tappable && (
-              <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={16} color={theme.colors.textMuted} />
+              <VectorIcon
+                iconSet="Ionicons"
+                iconName="chevron-forward"
+                size={16}
+                color={web ? SITE.hint : theme.colors.textMuted}
+              />
             )}
           </View>
         </TouchableOpacity>
       );
     })}
   </View>
-);
+  );
+};
 
 // Full "no data found" state shown inside the scroll so pull-to-refresh keeps
 // working. As a skeleton, its icon is a box and its title and subtitle bars on
@@ -242,26 +266,34 @@ export const DocNoData = ({
   title?: string;
   subtitle?: string;
   skeleton?: boolean;
-}) => (
-  <View style={s.noData}>
-    {skeleton ? (
-      <SkeletonIcon iconSet={iconSet} iconName={icon} size={32} />
-    ) : (
-      <VectorIcon iconSet={iconSet as any} iconName={icon} size={32} color={theme.colors.textMuted} />
-    )}
-    {skeleton ? (
-      <SkeletonText style={s.noDataTitle}>{title}</SkeletonText>
-    ) : (
-      <Text style={s.noDataTitle}>{title}</Text>
-    )}
-    {!!subtitle &&
-      (skeleton ? (
-        <SkeletonText style={s.noDataSub}>{subtitle}</SkeletonText>
+}) => {
+  const web = useSiteLook();
+  return (
+    <View style={s.noData}>
+      {skeleton ? (
+        <SkeletonIcon iconSet={iconSet} iconName={icon} size={32} />
       ) : (
-        <Text style={s.noDataSub}>{subtitle}</Text>
-      ))}
-  </View>
-);
+        <VectorIcon
+          iconSet={iconSet as any}
+          iconName={icon}
+          size={32}
+          color={web ? SITE.teal : theme.colors.textMuted}
+        />
+      )}
+      {skeleton ? (
+        <SkeletonText style={s.noDataTitle}>{title}</SkeletonText>
+      ) : (
+        <Text style={[s.noDataTitle, web && site.noDataTitle]}>{title}</Text>
+      )}
+      {!!subtitle &&
+        (skeleton ? (
+          <SkeletonText style={s.noDataSub}>{subtitle}</SkeletonText>
+        ) : (
+          <Text style={[s.noDataSub, web && site.noDataSub]}>{subtitle}</Text>
+        ))}
+    </View>
+  );
+};
 
 // ── Shared loading / error full-screen states (include the header) ─────────────
 export const DocLoading = ({ title }: { title: string }) => (

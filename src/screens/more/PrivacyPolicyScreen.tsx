@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
+import { SitePage } from './siteLook';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getPrivacyPolicy } from '../../api/authApi';
@@ -64,7 +65,7 @@ const PrivacyPolicyScreen = () => {
   const sections = data.metadata?.sections ?? [];
 
   return (
-    <View style={docStyles.root}>
+    <SitePage>
       <DocHeader title={TITLE} />
       <ScrollView
         contentContainerStyle={docStyles.scroll}
@@ -87,7 +88,7 @@ const PrivacyPolicyScreen = () => {
           </>
         )}
       </ScrollView>
-    </View>
+    </SitePage>
   );
 };
 

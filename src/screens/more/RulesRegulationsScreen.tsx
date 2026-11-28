@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { Linking, ScrollView } from 'react-native';
+import { SitePage } from './siteLook';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getRulesRegulations } from '../../api/authApi';
@@ -81,7 +82,7 @@ const RulesRegulationsScreen = () => {
   const isEmpty = sections.length === 0 && files.length === 0 && additional.length === 0;
 
   return (
-    <View style={docStyles.root}>
+    <SitePage>
       <DocHeader title={TITLE} />
       <ScrollView
         contentContainerStyle={docStyles.scroll}
@@ -141,7 +142,7 @@ const RulesRegulationsScreen = () => {
           </DocSection>
         )}
       </ScrollView>
-    </View>
+    </SitePage>
   );
 };
 

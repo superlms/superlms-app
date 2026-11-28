@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import { theme, onThemeChange } from '../../utils/theme';
+import { SITE, site, useSiteLook } from './siteLook';
 
 /**
  * A menu entry for the More and Settings pages, in the Exams list's language:
@@ -31,19 +32,27 @@ export const MenuRow = ({
 }) => {
   const Container: any = onPress ? TouchableOpacity : View;
   const containerProps = onPress ? { activeOpacity: 0.6, onPress } : {};
+  // On a page in the website's look (More): the icon on a pale teal disc.
+  const web = useSiteLook();
 
   return (
-    <Container {...containerProps} style={[s.row, !isLast && s.rowDivider]}>
+    <Container {...containerProps} style={[s.row, !isLast && s.rowDivider, !isLast && web && site.menuDivider]}>
       <View style={s.iconCol}>
-        <VectorIcon iconSet="Ionicons" iconName={icon} size={22} color={theme.colors.textSecondary} />
+        {web ? (
+          <View style={site.menuIcon}>
+            <VectorIcon iconSet="Ionicons" iconName={icon} size={20} color={SITE.teal700} />
+          </View>
+        ) : (
+          <VectorIcon iconSet="Ionicons" iconName={icon} size={22} color={theme.colors.textSecondary} />
+        )}
       </View>
 
       <View style={s.body}>
-        <Text style={s.title} numberOfLines={1}>
+        <Text style={[s.title, web && site.menuTitle]} numberOfLines={1}>
           {title}
         </Text>
         {!!description && (
-          <Text style={s.description} numberOfLines={1}>
+          <Text style={[s.description, web && site.menuDescription]} numberOfLines={1}>
             {description}
           </Text>
         )}
@@ -51,7 +60,12 @@ export const MenuRow = ({
 
       {trailing ??
         (onPress ? (
-          <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={16} color={theme.colors.textMuted} />
+          <VectorIcon
+            iconSet="Ionicons"
+            iconName="chevron-forward"
+            size={16}
+            color={web ? SITE.hint : theme.colors.textMuted}
+          />
         ) : null)}
     </Container>
   );

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import VectorIcon from '../components/VectorIcon';
 
 /**
@@ -24,28 +24,25 @@ export const NAV = {
 };
 
 // ── The bottom bar ─────────────────────────────────────────────────────────────
-// White with a hairline above; the tab in use has its icon on a pale teal pill
-// and a teal label, the rest are grey-green.
+// White with a hairline above; the tab in use has its filled icon and its label
+// in teal (no pill behind it — user's ask of 2026-11-28), the rest are outlined
+// and grey-green.
 export const TAB_BAR_OPTIONS = {
   tabBarStyle: {
     backgroundColor: NAV.white,
     borderTopColor: NAV.edge,
     borderTopWidth: 1,
     height: 70,
-    paddingTop: 7,
+    paddingTop: 6,
   },
   tabBarItemStyle: { alignItems: 'center' as const, justifyContent: 'center' as const },
-  // Room for the pill.
-  tabBarIconStyle: { width: 56, height: 30 },
   tabBarActiveTintColor: NAV.teal700,
   tabBarInactiveTintColor: NAV.muted,
-  tabBarLabelStyle: { fontSize: 11, fontWeight: '600' as const, marginTop: 3, letterSpacing: -0.1 },
+  tabBarLabelStyle: { fontSize: 11, fontWeight: '600' as const, marginTop: 2, letterSpacing: -0.1 },
 };
 
 export const TabIcon = ({ name, focused }: { name: string; focused: boolean }) => (
-  <View style={[s.pill, focused && s.pillOn]}>
-    <VectorIcon iconSet="Ionicons" iconName={name} size={21} color={focused ? NAV.teal700 : NAV.muted} />
-  </View>
+  <VectorIcon iconSet="Ionicons" iconName={name} size={22} color={focused ? NAV.teal700 : NAV.muted} />
 );
 
 // ── The sidebar's rows ─────────────────────────────────────────────────────────
@@ -70,7 +67,3 @@ export const navRow = StyleSheet.create({
 /** The colour of a row's icon. */
 export const navIconColor = (active: boolean) => (active ? NAV.teal700 : NAV.muted);
 
-const s = StyleSheet.create({
-  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  pillOn: { backgroundColor: 'rgba(13,148,136,0.12)' },
-});
