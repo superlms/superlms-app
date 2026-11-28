@@ -11,9 +11,10 @@ import {
   DrawerContentScrollView,
 } from '@react-navigation/drawer';
 import { AppDialog } from '../components/AppDialog';
-import { theme, onThemeChange } from '../utils/theme';
+import { onThemeChange } from '../utils/theme';
 import VectorIcon from '../components/VectorIcon';
 import { DrawerShadeBridge } from './drawerShade';
+import { NAV, navIconColor, navRow } from './navLook';
 import AdminTabNavigator from './AdminTabNavigator';
 import { ADMIN_MODULE_TARGETS, openAdminModule } from './adminRoutes';
 import AdminAnalyticsScreen from '../screens/admin/AdminAnalyticsScreen';
@@ -180,7 +181,7 @@ const AdminDrawerNavigator = () => {
               />
             ) : (
               <View style={styles.schoolMark}>
-                <VectorIcon iconSet="Ionicons" iconName="school-outline" size={30} color={theme.colors.primary} />
+                <VectorIcon iconSet="Ionicons" iconName="school-outline" size={30} color={NAV.teal700} />
               </View>
             )}
             {!!org?.name && (
@@ -201,34 +202,34 @@ const AdminDrawerNavigator = () => {
                   <TouchableOpacity
                     activeOpacity={0.6}
                     onPress={item.onPress}
-                    style={[styles.menuItem, isActive && styles.menuItemActive]}
+                    style={[navRow.item, isActive && navRow.itemActive]}
                   >
                     <VectorIcon
                       iconSet="Ionicons"
                       iconName={item.icon}
                       size={20}
-                      color={isActive ? theme.colors.primary : theme.colors.textSecondary}
+                      color={navIconColor(isActive)}
                     />
-                    <Text style={[styles.menuText, isActive && styles.menuTextActive]}>
+                    <Text style={[navRow.text, isActive && navRow.textActive]}>
                       {item.label}
                     </Text>
                   </TouchableOpacity>
                   {/* A line between every item, so each one reads as its own row */}
-                  {i < rows.length - 1 && <View style={styles.itemDivider} />}
+                  {i < rows.length - 1 && <View style={navRow.divider} />}
                 </View>
               );
             })}
           </View>
 
-          <View style={styles.itemDivider} />
+          <View style={navRow.divider} />
           <View style={styles.logoutContainer}>
             <TouchableOpacity
-              style={styles.menuItem}
+              style={navRow.item}
               activeOpacity={0.6}
               onPress={() => setLogoutVisible(true)}
             >
-              <VectorIcon iconSet="Ionicons" iconName="log-out-outline" size={20} color={theme.colors.danger} />
-              <Text style={styles.logoutText}>Log out</Text>
+              <VectorIcon iconSet="Ionicons" iconName="log-out-outline" size={20} color={NAV.rose} />
+              <Text style={navRow.logoutText}>Log out</Text>
             </TouchableOpacity>
           </View>
         </DrawerContentScrollView>
@@ -254,7 +255,7 @@ const AdminDrawerNavigator = () => {
       screenOptions={{
         headerShown: false,
         drawerStyle: {
-          backgroundColor: theme.colors.card,
+          backgroundColor: NAV.white,
           width: '74%',
           borderTopRightRadius: 0,
           borderBottomRightRadius: 0,
@@ -313,7 +314,7 @@ const __mk_styles = () => StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: theme.colors.primaryLight,
+    backgroundColor: NAV.activeBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -321,10 +322,10 @@ const __mk_styles = () => StyleSheet.create({
     marginTop: 8,
     fontSize: 15,
     fontWeight: '700',
-    color: theme.colors.textPrimary,
+    color: NAV.ink,
     textAlign: 'center',
   },
-  schoolDivider: { height: 1, backgroundColor: theme.colors.border },
+  schoolDivider: { height: 1, backgroundColor: NAV.line },
   sectionTitle: {
     marginTop: 16,
     marginBottom: 2,
@@ -333,32 +334,14 @@ const __mk_styles = () => StyleSheet.create({
     fontWeight: '500',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
-    color: theme.colors.textMuted,
+    color: NAV.muted,
   },
 
-  // Menu
+  // Menu (its rows: navLook)
   menu: { paddingTop: 6 },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    marginHorizontal: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    borderRadius: theme.radius.sm,
-  },
-  menuItemActive: { backgroundColor: theme.colors.background },
-  itemDivider: {
-    height: 1,
-    backgroundColor: theme.colors.border,
-    marginHorizontal: 20,
-  },
-  menuText: { fontSize: 15, color: theme.colors.textPrimary },
-  menuTextActive: { color: theme.colors.primary, fontWeight: '600' },
 
   // Log out
   logoutContainer: { paddingTop: 8 },
-  logoutText: { fontSize: 15, fontWeight: '500', color: theme.colors.danger },
 });
 
 // Themed stylesheets — rebuilt on light/dark toggle.

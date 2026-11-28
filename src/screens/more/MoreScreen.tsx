@@ -9,8 +9,8 @@ import { theme, onThemeChange } from '../../utils/theme';
 /**
  * "More" hub — the read-only info screens (About App, School Info, policies),
  * as a plain list like Exams: each entry an icon, its name and a few words on
- * what it holds (kept to one line). A teacher opens on Students, where a class
- * teacher keeps their own class.
+ * what it holds (kept to one line). A teacher's opens on Upload Copy (their
+ * Students are in the sidebar now).
  */
 
 interface MoreItem {
@@ -20,12 +20,12 @@ interface MoreItem {
   route: string;
 }
 
-// A teacher's own class, above everything else.
+// A teacher's exam copies, above everything else.
 const TEACHER_ITEM: MoreItem = {
-  title: 'Students',
-  description: 'Your class · add, edit, remove',
-  icon: 'people-outline',
-  route: 'TeacherStudents',
+  title: 'Upload Copy',
+  description: "Students' answer sheets, exam by exam",
+  icon: 'document-attach-outline',
+  route: 'UploadCopyScreen',
 };
 
 const ITEMS: MoreItem[] = [

@@ -13,15 +13,17 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { theme, onThemeChange } from '../utils/theme';
+import LinearGradient from 'react-native-linear-gradient';
+import { FONT_HEADING } from '../utils/appFont';
 
 /**
- * The app's popup, drawn as the "Update required" card is: a plain card in the
- * middle of the screen, the title and a line or two of message centred, a
- * full-width rule, then the buttons as words — a destructive one red, Cancel
- * quieter, any other the accent colour. One button fills the foot, two share
- * it with a thin line between, three or more stack (a line between each) with
- * Cancel last. The card comes in with a small rise from 96%.
+ * The app's popup, drawn as the Super Admin panel's are (the web's logout
+ * card, partials/delete-confirm): a soft dark shade; a white card with round
+ * corners; at its top a peach panel with a white sheet rising from its foot —
+ * the heavy heading and a grey line or two centred on it; then the buttons as
+ * pills — Cancel white with a hairline edge, a destructive one rose, any other
+ * the website's teal. Two share a row (Cancel first), three or more stack with
+ * Cancel last. The card comes in with a small rise. Always light, as the web's.
  *
  *   <AppDialog
  *     visible={open}
@@ -39,6 +41,16 @@ import { theme, onThemeChange } from '../utils/theme';
  * draws it.
  */
 
+// The web card's colours.
+const C = {
+  ink: '#0c2620',
+  muted: '#6b7c76',
+  edge: '#e5eae8',
+  rose: '#f0506e',
+  teal: '#0d9488',
+  white: '#ffffff',
+};
+
 export interface DialogAction {
   text: string;
   style?: 'default' | 'cancel' | 'destructive';
@@ -48,7 +60,7 @@ export interface DialogAction {
 }
 
 // A label longer than this doesn't fit half the card, so the buttons stack.
-const ROW_LABEL_MAX = 14;
+const ROW_LABEL_MAX = 16;
 
 export const AppDialog = ({
   visible,
@@ -70,9 +82,10 @@ export const AppDialog = ({
   const busy = actions.some(a => a.loading);
   const stacked =
     actions.length > 2 || (actions.length === 2 && actions.some(a => a.text.length > ROW_LABEL_MAX));
-  const ordered = stacked
-    ? [...actions.filter(a => a.style !== 'cancel'), ...actions.filter(a => a.style === 'cancel')]
-    : actions;
+  // In a row Cancel comes first; stacked, it goes last.
+  const cancels = actions.filter(a => a.style === 'cancel');
+  const others = actions.filter(a => a.style !== 'cancel');
+  const ordered = stacked ? [...others, ...cancels] : [...cancels, ...others];
 
   // A small rise as the card comes in, as the overlay fades.
   const rise = useRef(new Animated.Value(0)).current;
@@ -87,12 +100,6 @@ export const AppDialog = ({
     }).start();
   }, [visible, rise]);
 
-  const colorOf = (a: DialogAction) =>
-    a.style === 'destructive'
-      ? theme.colors.danger
-      : a.style === 'cancel'
-        ? theme.colors.textSecondary
-        : theme.colors.primary;
 
   return (
     <Modal
@@ -116,35 +123,39 @@ export const AppDialog = ({
           ]}
         >
           {(!!title || !!message) && (
-            <View style={s.body}>
-              {!!title && <Text style={s.title}>{title}</Text>}
-              {!!message && <Text style={[s.message, !title && s.messageAlone]}>{message}</Text>}
-            </View>
+            <LinearGradient
+              colors={['#fde6cf', '#f7c9a0']}
+              start={{ x: 0.33, y: 0 }}
+              end={{ x: 0.67, y: 1 }}
+              style={s.stage}
+            >
+              <View style={s.panel}>
+                {!!title && <Text style={s.title}>{title}</Text>}
+                {!!message && <Text style={[s.message, !title && s.messageAlone]}>{message}</Text>}
+              </View>
+            </LinearGradient>
           )}
 
-          <View style={s.rule} />
           <View style={[s.actions, stacked && s.actionsStacked]}>
             {ordered.map((a, i) => {
-              const cancel = a.style === 'cancel';
+              const kind = a.style === 'cancel' ? 'ghost' : a.style === 'destructive' ? 'danger' : 'primary';
               return (
-                <React.Fragment key={`${i}:${a.text}`}>
-                  {i > 0 && <View style={stacked ? s.rule : s.ruleUpright} />}
-                  <TouchableOpacity
-                    style={[s.btn, !stacked && s.btnInRow, a.loading && s.btnBusy]}
-                    activeOpacity={0.6}
-                    disabled={busy}
-                    onPress={a.onPress}
-                    accessibilityRole="button"
-                  >
-                    {a.loading ? (
-                      <ActivityIndicator size="small" color={colorOf(a)} />
-                    ) : (
-                      <Text style={[s.btnText, cancel && s.btnTextCancel, { color: colorOf(a) }]} numberOfLines={1}>
-                        {a.text}
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-                </React.Fragment>
+                <TouchableOpacity
+                  key={`${i}:${a.text}`}
+                  style={[s.btn, s[kind], !stacked && s.btnInRow, a.loading && s.btnBusy]}
+                  activeOpacity={0.8}
+                  disabled={busy}
+                  onPress={a.onPress}
+                  accessibilityRole="button"
+                >
+                  {a.loading ? (
+                    <ActivityIndicator size="small" color={kind === 'ghost' ? C.ink : C.white} />
+                  ) : (
+                    <Text style={[s.btnText, kind === 'ghost' && s.btnTextGhost]} numberOfLines={1}>
+                      {a.text}
+                    </Text>
+                  )}
+                </TouchableOpacity>
               );
             })}
           </View>
@@ -231,46 +242,76 @@ export const AppAlertHost = () => {
   );
 };
 
-// The "Update required" card's measures (components/PlayUpdateGate).
+// The web card's measures (partials/delete-confirm.blade.php).
 const __mk_s = () => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(12,38,32,0.32)',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
+    padding: 16,
   },
   card: {
     width: '100%',
-    maxWidth: 320,
-    backgroundColor: theme.colors.card,
-    borderRadius: theme.radius.lg,
+    maxWidth: 380,
+    backgroundColor: C.white,
+    borderRadius: 26,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    boxShadow: '0 2px 4px rgba(12,38,32,0.05), 0 44px 90px -30px rgba(12,38,32,0.45)',
   },
-  body: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 20 },
-  title: { fontSize: 17, fontWeight: '600', color: theme.colors.textPrimary, textAlign: 'center' },
-  message: { marginTop: 8, fontSize: 14, lineHeight: 20, color: theme.colors.textSecondary, textAlign: 'center' },
+
+  // The peach panel, and the white sheet rising from its foot
+  stage: {
+    marginTop: 10,
+    marginHorizontal: 10,
+    paddingTop: 26,
+    paddingHorizontal: 22,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  panel: {
+    marginBottom: -16,
+    paddingTop: 26,
+    paddingHorizontal: 22,
+    paddingBottom: 40,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    backgroundColor: C.white,
+    alignItems: 'center',
+    boxShadow: '0 12px 30px -16px rgba(12,38,32,0.35)',
+  },
+  title: {
+    fontFamily: FONT_HEADING,
+    fontSize: 20,
+    lineHeight: 25,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    color: C.ink,
+    textAlign: 'center',
+  },
+  message: { marginTop: 8, fontSize: 14, lineHeight: 22, color: C.muted, textAlign: 'center' },
   messageAlone: { marginTop: 0 },
 
-  // The rule across the card, and the one between two buttons side by side
-  rule: { height: 1, backgroundColor: theme.colors.border },
-  ruleUpright: { width: 1, backgroundColor: theme.colors.border },
-
-  // Buttons: words, side by side or stacked
-  actions: { flexDirection: 'row' },
+  // Buttons: pills, side by side or stacked
+  actions: { flexDirection: 'row', gap: 10, paddingTop: 20, paddingHorizontal: 22, paddingBottom: 22 },
   actionsStacked: { flexDirection: 'column' },
-  btn: { height: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  btn: {
+    height: 46,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   btnInRow: { flex: 1 },
+  ghost: { backgroundColor: C.white, borderColor: C.edge },
+  danger: { backgroundColor: C.rose },
+  primary: { backgroundColor: C.teal },
   btnBusy: { opacity: 0.7 },
-  btnText: { fontSize: 15, fontWeight: '600' },
-  btnTextCancel: { fontWeight: '500' },
+  btnText: { fontSize: 15, fontWeight: '500', letterSpacing: -0.15, color: C.white },
+  btnTextGhost: { color: C.ink },
 });
 
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
+// Always light, as the web's card is.
+const s = __mk_s();

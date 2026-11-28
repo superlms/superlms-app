@@ -12,6 +12,7 @@ import {
 } from '@react-navigation/drawer';
 import { theme, onThemeChange } from '../utils/theme';
 import VectorIcon from '../components/VectorIcon';
+import { NAV, navIconColor } from './navLook';
 import { DrawerShadeBridge } from './drawerShade';
 import { AppDialog, AppAlert } from '../components/AppDialog';
 import AccountsDashboardScreen from '../screens/accounts/AccountsDashboardScreen';
@@ -102,7 +103,7 @@ const PanelDrawerNavigator = () => {
                 iconSet="Ionicons"
                 iconName="school"
                 size={56}
-                color={theme.colors.primary}
+                color={NAV.teal700}
               />
             )}
             {!!org?.name && (
@@ -128,7 +129,7 @@ const PanelDrawerNavigator = () => {
                       styles.menuItem,
                       {
                         backgroundColor: isActive
-                          ? theme.colors.primaryLight
+                          ? NAV.activeBg
                           : 'transparent',
                       },
                     ]}
@@ -137,17 +138,13 @@ const PanelDrawerNavigator = () => {
                       iconSet="Ionicons"
                       iconName={item.icon}
                       size={20}
-                      color={
-                        isActive ? theme.colors.primary : theme.colors.textPrimary
-                      }
+                      color={navIconColor(isActive)}
                     />
                     <Text
                       style={[
                         styles.menuText,
                         {
-                          color: isActive
-                            ? theme.colors.primary
-                            : theme.colors.textPrimary,
+                          color: isActive ? NAV.teal700 : NAV.ink,
                           fontWeight: isActive ? '600' : '400',
                         },
                       ]}
@@ -172,7 +169,7 @@ const PanelDrawerNavigator = () => {
                 iconSet="Ionicons"
                 iconName="log-out-outline"
                 size={20}
-                color={theme.colors.danger}
+                color={NAV.rose}
               />
               <Text style={styles.logoutText}>Logout</Text>
             </TouchableOpacity>
@@ -199,7 +196,7 @@ const PanelDrawerNavigator = () => {
       screenOptions={{
         headerShown: false,
         drawerStyle: {
-          backgroundColor: theme.colors.surface,
+          backgroundColor: NAV.white,
           width: '70%',
           borderTopRightRadius: 0,
           borderBottomRightRadius: 0,
@@ -226,7 +223,7 @@ const __mk_styles = () =>
     headerDivider: {
       height: 1,
       alignSelf: 'stretch',
-      backgroundColor: theme.colors.border,
+      backgroundColor: NAV.line,
     },
     logoImage: {
       width: 220,
@@ -234,7 +231,7 @@ const __mk_styles = () =>
       resizeMode: 'contain',
     },
     orgName: {
-      color: theme.colors.textPrimary,
+      color: NAV.ink,
       fontSize: 14,
       fontWeight: '700',
       textAlign: 'center',
@@ -242,7 +239,7 @@ const __mk_styles = () =>
       paddingHorizontal: theme.spacing.md,
     },
     panelTag: {
-      color: theme.colors.primary,
+      color: NAV.teal700,
       fontSize: 12,
       fontWeight: '600',
       marginTop: 2,
@@ -257,7 +254,7 @@ const __mk_styles = () =>
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: 12,
       marginBottom: 6,
-      borderRadius: theme.radius.sm,
+      borderRadius: 12,
     },
     menuText: {
       marginLeft: 20,
@@ -265,7 +262,7 @@ const __mk_styles = () =>
     },
     logoutContainer: {
       borderTopWidth: 1,
-      borderTopColor: theme.colors.border,
+      borderTopColor: NAV.line,
       paddingHorizontal: theme.spacing.md,
       paddingTop: 12,
       paddingBottom: 12,
@@ -278,12 +275,12 @@ const __mk_styles = () =>
     logoutText: {
       marginLeft: 15,
       fontSize: 14,
-      color: theme.colors.danger,
+      color: NAV.rose,
       fontWeight: '600',
     },
     divider: {
       height: 1,
-      backgroundColor: theme.colors.border,
+      backgroundColor: NAV.line,
       marginHorizontal: theme.spacing.md,
     },
   });

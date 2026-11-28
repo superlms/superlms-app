@@ -1,8 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { TouchableOpacity } from 'react-native';
-import VectorIcon from '../components/VectorIcon';
-import { theme } from '../utils/theme';
+import { TAB_BAR_OPTIONS, TabIcon } from './navLook';
 
 import StudentHomeScreen from '../screens/home/student/StudentHomeScreen';
 import TeacherHomeScreen from '../screens/home/teacher/TeacherHomeScreen';
@@ -39,24 +38,12 @@ const TabNavigator = ({ route }: any) => {
       screenOptions={({ route }) => ({
         headerShown: false,
 
-        tabBarStyle: {
-          backgroundColor: theme.colors.surface,
-          borderTopColor: theme.colors.border,
-          height: 70,
-          paddingTop: 6,
-        },
-
-        tabBarItemStyle: {
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-
-        tabBarActiveTintColor: theme.colors.primary,
-        tabBarInactiveTintColor: theme.colors.textSecondary,
+        // The website's look (navLook): white bar, the tab in use on a teal pill.
+        ...TAB_BAR_OPTIONS,
 
         tabBarButton: props => <NoRippleButton {...props} />,
 
-        tabBarIcon: ({ color, focused }) => {
+        tabBarIcon: ({ focused }) => {
           let iconName;
 
           switch (route.name) {
@@ -85,13 +72,7 @@ const TabNavigator = ({ route }: any) => {
               iconName = 'ellipse';
           }
 
-          return <VectorIcon iconSet="Ionicons" iconName={iconName} size={22} color={color} />;
-        },
-
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-          marginTop: 2,
+          return <TabIcon name={iconName} focused={focused} />;
         },
       })}
     >

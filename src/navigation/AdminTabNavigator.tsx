@@ -1,8 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { TouchableOpacity } from 'react-native';
-import VectorIcon from '../components/VectorIcon';
-import { theme } from '../utils/theme';
+import { TAB_BAR_OPTIONS, TabIcon } from './navLook';
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import { AdminAttendanceStack, AdminFeesStack, AdminStudentsStack, AdminTeachersStack } from './adminStacks';
 import { canAccessAdminModule } from '../screens/admin/adminModules';
@@ -45,23 +44,13 @@ const AdminTabNavigator = () => {
       safeAreaInsets={{ bottom: 0 }}
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarStyle: {
-          backgroundColor: theme.colors.surface,
-          borderTopColor: theme.colors.border,
-          height: 70,
-          paddingTop: 6,
-        },
-        tabBarItemStyle: { alignItems: 'center', justifyContent: 'center' },
-        tabBarActiveTintColor: theme.colors.primary,
-        tabBarInactiveTintColor: theme.colors.textSecondary,
+        // The website's look (navLook): white bar, the tab in use on a teal pill.
+        ...TAB_BAR_OPTIONS,
         tabBarButton: props => <NoRippleButton {...props} />,
-        tabBarIcon: ({ color, focused }) => {
+        tabBarIcon: ({ focused }) => {
           const [active, idle] = ICONS[route.name] ?? ['ellipse', 'ellipse'];
-          return (
-            <VectorIcon iconSet="Ionicons" iconName={focused ? active : idle} size={22} color={color} />
-          );
+          return <TabIcon name={focused ? active : idle} focused={focused} />;
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginTop: 2 },
       })}
     >
       <Tab.Screen name="Dashboard" component={AdminDashboardScreen} />

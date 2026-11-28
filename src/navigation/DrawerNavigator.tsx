@@ -19,9 +19,10 @@ import {
 import { revokeAccountToken } from '../api/switchAccountApi';
 import TabNavigator from './TabNavigator';
 import SettingsScreen from '../screens/setting/SettingsScreen';
-import { theme, onThemeChange } from '../utils/theme';
+import { onThemeChange } from '../utils/theme';
 import VectorIcon from '../components/VectorIcon';
 import { DrawerShadeBridge } from './drawerShade';
+import { NAV, navIconColor, navRow } from './navLook';
 import { AppDialog } from '../components/AppDialog';
 import MoreScreen from '../screens/more/MoreScreen';
 import CalendarScreen from '../screens/calendar/CalendarScreen';
@@ -52,6 +53,8 @@ import AnalyticsScreen from '../screens/analytics/AnalyticsScreen';
 import IDCardScreen from '../screens/idCard/IDCardScreen';
 import UploadCopyScreen from '../screens/teacherUpload/UploadCopyScreen';
 import UploadMarksScreen from '../screens/teacherUpload/UploadMarksScreen';
+import TeacherSalariesScreen from '../screens/salaries/TeacherSalariesScreen';
+import StudentComplaintsScreen from '../screens/complaints/StudentComplaintsScreen';
 
 const Drawer = createDrawerNavigator();
 
@@ -81,6 +84,9 @@ const ITEM = {
   homework: { name: 'Homework', label: 'Homework', icon: 'create-outline' },
   timetable: { name: 'Timetable', label: 'Timetable', icon: 'time-outline' },
   markAttendance: { name: 'MarkAttendance', label: 'Mark Attendance', icon: 'checkbox-outline' },
+  // A teacher's class (the root stack's screen; the sidebar opens it).
+  students: { name: 'TeacherStudents', label: 'Students', icon: 'people-outline' },
+  salaries: { name: 'Salaries', label: 'Salaries', icon: 'wallet-outline' },
   attendance: { name: 'Attendance', label: 'Attendance', icon: 'clipboard-outline' },
   subjects: { name: 'Subjects', label: 'Subjects', icon: 'albums-outline' },
   syllabus: { name: 'Syllabus', label: 'Syllabus', icon: 'document-text-outline' },
@@ -89,6 +95,7 @@ const ITEM = {
   books: { name: 'Book', label: 'Books', icon: 'book-outline' },
   instructor: { name: 'Instructor', label: 'Instructors', icon: 'person-outline' },
   idCard: { name: 'IDCard', label: 'ID Card', icon: 'id-card-outline' },
+  complaints: { name: 'Complaints', label: 'Complaints', icon: 'chatbox-ellipses-outline' },
   chats: { name: 'Chats', label: 'Chats', icon: 'chatbubbles-outline' },
   exams: { name: 'Exams', label: 'Exams', icon: 'school-outline' },
   performance: { name: 'Performance', label: 'Performance', icon: 'speedometer-outline' },
@@ -99,12 +106,13 @@ const ITEM = {
   more: { name: 'More', label: 'More', icon: 'ellipsis-horizontal-outline', iconSize: 26 },
 } satisfies Record<string, MenuItem>;
 
+// The student's: Calendar after Books, and Complaints where ID Card was
+// (user's ask of 2026-11-28).
 const STUDENT_MENU: MenuItem[] = [
   ITEM.dashboard,
   ITEM.analytics,
   ITEM.fees,
   ITEM.announcement,
-  ITEM.calendar,
   ITEM.transport,
   ITEM.homework,
   ITEM.timetable,
@@ -114,8 +122,9 @@ const STUDENT_MENU: MenuItem[] = [
   ITEM.content,
   ITEM.quiz,
   ITEM.books,
+  ITEM.calendar,
   ITEM.instructor,
-  ITEM.idCard,
+  ITEM.complaints,
   ITEM.chats,
   ITEM.exams,
   ITEM.performance,
@@ -124,25 +133,27 @@ const STUDENT_MENU: MenuItem[] = [
   ITEM.more,
 ];
 
+// The teacher's order (user's ask of 2026-11-28). Upload Copy lives at the
+// top of More now, and a teacher has no ID Card.
 const TEACHER_MENU: MenuItem[] = [
   ITEM.dashboard,
   ITEM.analytics,
   ITEM.announcement,
-  ITEM.calendar,
   ITEM.homework,
   ITEM.timetable,
   ITEM.markAttendance,
+  ITEM.students,
   ITEM.attendance,
+  ITEM.salaries,
   ITEM.subjects,
   ITEM.syllabus,
   ITEM.content,
   ITEM.quiz,
   ITEM.books,
-  ITEM.idCard,
+  ITEM.calendar,
   ITEM.chats,
   ITEM.exams,
   ITEM.uploadMarks,
-  ITEM.uploadCopy,
   ITEM.contact,
   ITEM.settings,
   ITEM.more,
@@ -237,7 +248,7 @@ const DrawerNavigator = ({ route }: any) => {
                   <TouchableOpacity
                     activeOpacity={0.6}
                     onPress={() => navigation.navigate(item.name, item.params)}
-                    style={[styles.menuItem, isActive && styles.menuItemActive]}
+                    style={[navRow.item, isActive && navRow.itemActive]}
                   >
                     <VectorIcon
                       iconSet={item.iconSet || 'Ionicons'}
@@ -245,29 +256,29 @@ const DrawerNavigator = ({ route }: any) => {
                       size={item.iconSize ?? 20}
                       // A bigger glyph still takes the usual 20, so its label lines up.
                       style={item.iconSize ? { marginHorizontal: -(item.iconSize - 20) / 2 } : undefined}
-                      color={isActive ? theme.colors.primary : theme.colors.textSecondary}
+                      color={navIconColor(isActive)}
                     />
-                    <Text style={[styles.menuText, isActive && styles.menuTextActive]}>
+                    <Text style={[navRow.text, isActive && navRow.textActive]}>
                       {item.label}
                     </Text>
                   </TouchableOpacity>
                   {/* A line between every item, so each one reads as its own row */}
-                  {i < menuItems.length - 1 && <View style={styles.itemDivider} />}
+                  {i < menuItems.length - 1 && <View style={navRow.divider} />}
                 </View>
               );
             })}
           </View>
 
           {/* The same inset line as between the items, so More is a row like the rest */}
-          <View style={styles.itemDivider} />
+          <View style={navRow.divider} />
           <View style={styles.logoutContainer}>
             <TouchableOpacity
-              style={styles.menuItem}
+              style={navRow.item}
               activeOpacity={0.6}
               onPress={() => setLogoutVisible(true)}
             >
-              <VectorIcon iconSet="Ionicons" iconName="log-out-outline" size={20} color={theme.colors.danger} />
-              <Text style={styles.logoutText}>Log out</Text>
+              <VectorIcon iconSet="Ionicons" iconName="log-out-outline" size={20} color={NAV.rose} />
+              <Text style={navRow.logoutText}>Log out</Text>
             </TouchableOpacity>
           </View>
         </DrawerContentScrollView>
@@ -293,7 +304,7 @@ const DrawerNavigator = ({ route }: any) => {
       screenOptions={{
         headerShown: false,
         drawerStyle: {
-          backgroundColor: theme.colors.card,
+          backgroundColor: NAV.white,
           width: '74%',
           borderTopRightRadius: 0,
           borderBottomRightRadius: 0,
@@ -415,6 +426,8 @@ const DrawerNavigator = ({ route }: any) => {
         component={UploadCopyScreen}
         initialParams={{ title: 'Upload Copy' }}
       />
+      <Drawer.Screen name="Salaries" component={TeacherSalariesScreen} />
+      <Drawer.Screen name="Complaints" component={StudentComplaintsScreen} />
       <Drawer.Screen
         name="Performance"
         component={PerformanceScreen}
@@ -432,31 +445,13 @@ export default DrawerNavigator;
 const __mk_styles = () => StyleSheet.create({
   drawerScroll: { paddingTop: 0, paddingBottom: 16 },
 
-  // Menu
+  // Menu (its rows: navLook)
   menu: { paddingTop: 8 },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    marginHorizontal: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    borderRadius: theme.radius.sm,
-  },
-  menuItemActive: { backgroundColor: theme.colors.background },
-  itemDivider: {
-    height: 1,
-    backgroundColor: theme.colors.border,
-    marginHorizontal: 20,
-  },
-  menuText: { fontSize: 15, color: theme.colors.textPrimary },
-  menuTextActive: { color: theme.colors.primary, fontWeight: '600' },
 
   // Log out
   logoutContainer: {
     paddingTop: 8,
   },
-  logoutText: { fontSize: 15, fontWeight: '500', color: theme.colors.danger },
 });
 
 // Themed stylesheets — rebuilt on light/dark toggle.

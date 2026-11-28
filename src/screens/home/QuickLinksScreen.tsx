@@ -76,11 +76,15 @@ const CATEGORIES: Category[] = [
     links: [
       { label: 'Attendance', icon: 'clipboard-outline', route: 'Attendance', roles: ['student', 'teacher'] },
       { label: 'Mark Attendance', icon: 'checkbox-outline', route: 'MarkAttendance', roles: ['teacher'] },
+      { label: 'Students', icon: 'people-outline', route: 'TeacherStudents', roles: ['teacher'] },
     ],
   },
   {
     title: 'Finance',
-    links: [{ label: 'Fees', icon: 'cash-outline', route: 'Fees', roles: ['student'] }],
+    links: [
+      { label: 'Fees', icon: 'cash-outline', route: 'Fees', roles: ['student'] },
+      { label: 'Salaries', icon: 'wallet-outline', route: 'Salaries', roles: ['teacher'] },
+    ],
   },
   {
     title: 'Communication',
@@ -88,6 +92,7 @@ const CATEGORIES: Category[] = [
       { label: 'Chats', icon: 'chatbubbles-outline', route: 'Chats', roles: ['student', 'teacher'] },
       { label: 'Announcements', icon: 'megaphone-outline', route: 'Announcement', roles: ['student', 'teacher'] },
       { label: 'Contact School', icon: 'call-outline', route: 'ContactSchool', roles: ['student', 'teacher'] },
+      { label: 'Complaints', icon: 'chatbox-ellipses-outline', route: 'Complaints', roles: ['student'] },
       { label: 'Notifications', icon: 'notifications-outline', route: 'Notifications', roles: ['student', 'teacher'] },
     ],
   },
@@ -103,7 +108,6 @@ const CATEGORIES: Category[] = [
   {
     title: 'Account',
     links: [
-      { label: 'ID Card', icon: 'id-card-outline', route: 'IDCard', roles: ['student', 'teacher'] },
       { label: 'Settings', icon: 'settings-outline', route: 'Settings', roles: ['student', 'teacher'] },
       { label: 'More', icon: 'apps-outline', route: 'More', roles: ['student', 'teacher'] },
     ],
@@ -113,15 +117,15 @@ const CATEGORIES: Category[] = [
 // Route order as it appears in the drawer sidebar (DrawerNavigator menus).
 const SIDEBAR_ORDER: Record<Role, string[]> = {
   teacher: [
-    'Announcement', 'Calendar', 'Homework', 'Timetable', 'MarkAttendance',
-    'Attendance', 'Subjects', 'Syllabus', 'Content', 'Quiz', 'Book', 'IDCard',
-    'Chats', 'Exams', 'UploadMarksScreen', 'UploadCopyScreen', 'ContactSchool',
-    'Settings', 'More',
+    'Announcement', 'Homework', 'Timetable', 'MarkAttendance', 'TeacherStudents',
+    'Attendance', 'Salaries', 'Subjects', 'Syllabus', 'Content', 'Quiz', 'Book',
+    'Calendar', 'Chats', 'Exams', 'UploadMarksScreen', 'ContactSchool',
+    'Settings', 'More', 'UploadCopyScreen',
   ],
   student: [
-    'Fees', 'Announcement', 'Calendar', 'Transport', 'Homework', 'Timetable',
-    'Attendance', 'Subjects', 'Syllabus', 'Content', 'Quiz', 'Book',
-    'Instructor', 'IDCard', 'Chats', 'Exams', 'PerformanceScreen',
+    'Fees', 'Announcement', 'Transport', 'Homework', 'Timetable',
+    'Attendance', 'Subjects', 'Syllabus', 'Content', 'Quiz', 'Book', 'Calendar',
+    'Instructor', 'Complaints', 'Chats', 'Exams', 'PerformanceScreen',
     'ContactSchool', 'Settings', 'More',
   ],
 };
