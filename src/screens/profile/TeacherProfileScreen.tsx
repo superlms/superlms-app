@@ -8,7 +8,6 @@ import {
   View,
 } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
-import { theme, onThemeChange } from '../../utils/theme';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import VectorIcon from '../../components/VectorIcon';
 import type { PhotoEdit } from '../../components/PhotoEditor';
@@ -18,7 +17,7 @@ import { getTeacherProfile, updateTeacherPhoto, type PickedPhoto } from '../../a
 import { apiErr } from '../../utils/filePickers';
 import { fromApiDate } from '../../utils/dayMonthYear';
 import { DocHeader, DocError } from '../more/docUi';
-import { SITE, SitePage } from '../more/siteLook';
+import { HeroChip, SITE, SiteCard, SiteField, SiteHero, SitePage, SiteStats } from '../more/siteLook';
 import { FONT_HEADING } from '../../utils/appFont';
 import ProfileSkeleton from './ProfileSkeleton';
 import { AppAlert } from '../../components/AppDialog';
@@ -74,41 +73,54 @@ const classTeacherOf = (classes?: any[]) => {
     .join(', ');
 };
 
-// Every field the school can fill, in page order: professional ID first, then
-// personal, then address, and the classes they are class teacher of last. The
-// username — what they sign in with — comes first of all. Name and email sit at
-// the top, so they aren't repeated. A field with nothing in it
-// is left out, and appears once the school fills it in. The loading skeleton
-// draws one row per entry.
-const ROWS: [string, (d: TeacherProfile) => any][] = [
-  // What they sign in with — an email may be shared, this is theirs alone.
-  ['Username', d => d.personal_info.username],
-  ['Employee ID', d => d.professional_info.employee_id],
-  ['Mobile', d => d.personal_info.mobile_number],
-  ['Phone', d => unlessSame(d.personal_info.phone, d.personal_info.mobile_number)],
-  ['Emergency Contact', d => d.personal_info.emergency_contact],
-  ['DOB', d => dayMonthYear(d.personal_info.dob)],
-  ['Gender', d => capitalize(d.personal_info.gender)],
-  ['Date of Joining', d => dayMonthYear(d.professional_info.date_of_joining)],
-  ['Qualification', d => d.professional_info.qualification],
-  ['Address', d => d.address_info.address],
-  ['City', d => d.address_info.city],
-  ['State', d => d.address_info.state],
-  ['Pincode', d => d.address_info.pincode],
-  ['Class Teacher', d => classTeacherOf(d.assignments?.classes)],
+type Row = [string, (d: TeacherProfile) => any];
+
+// Every field the school can fill, by section. A field with nothing in it is
+// left out (and a section with nothing at all), and appears once the school
+// fills it in. The name, email and employee ID are on the hero; how many
+// subjects and classes they have and when they joined are the tiles under it.
+const SECTIONS: { title: string; icon: string; rows: Row[] }[] = [
+  {
+    title: 'Account & contact',
+    icon: 'call-outline',
+    rows: [
+      // What they sign in with — an email may be shared, this is theirs alone.
+      ['Username', d => d.personal_info.username],
+      ['Mobile', d => d.personal_info.mobile_number],
+      ['Phone', d => unlessSame(d.personal_info.phone, d.personal_info.mobile_number)],
+      ['Emergency contact', d => d.personal_info.emergency_contact],
+    ],
+  },
+  {
+    title: 'Personal details',
+    icon: 'person-outline',
+    rows: [
+      ['Date of birth', d => dayMonthYear(d.personal_info.dob)],
+      ['Gender', d => capitalize(d.personal_info.gender)],
+    ],
+  },
+  {
+    title: 'Teaching',
+    icon: 'school-outline',
+    rows: [
+      ['Qualification', d => d.professional_info.qualification],
+      ['Class teacher of', d => classTeacherOf(d.assignments?.classes)],
+    ],
+  },
+  {
+    title: 'Address',
+    icon: 'location-outline',
+    rows: [
+      ['Address', d => d.address_info.address],
+      ['City', d => d.address_info.city],
+      ['State', d => d.address_info.state],
+      ['Pincode', d => d.address_info.pincode],
+    ],
+  },
 ];
 
-// ─── Info Row: label, then value from the middle ──────────────────────────────
-const InfoRow = ({
-  label, value, last,
-}: {
-  label: string; value: any; last?: boolean;
-}) => (
-  <View style={[s.infoRow, !last && s.infoRowBorder]}>
-    <Text style={s.infoLabel}>{label}</Text>
-    <Text style={s.infoValue}>{val(value)}</Text>
-  </View>
-);
+// The loading skeleton draws one row per field.
+const SKELETON_LABELS = SECTIONS.flatMap(sec => sec.rows.map(([label]) => label));
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 const TeacherProfileScreen = () => {
@@ -175,21 +187,31 @@ const TeacherProfileScreen = () => {
     }
   };
 
-  if (loading) return <ProfileSkeleton labels={ROWS.map(([label]) => label)} subWidth="55%" />;
+  if (loading) return <ProfileSkeleton labels={SKELETON_LABELS} subWidth="55%" />;
   if (error || !profile) {
     return <DocError title="Profile" message={error || 'Something went wrong.'} onRetry={fetchProfile} />;
   }
 
-  const { personal_info: p } = profile;
+  const { personal_info: p, professional_info: pro, assignments: asg } = profile;
 
-  // One plain list (see ROWS); empty fields are left out.
-  const rows = ROWS
-    .map(([label, get]) => [label, get(profile)] as [string, any])
-    .filter(([, v]) => hasVal(v));
+  const count = (n?: number) => (n ? String(n) : null);
+  const stats = [
+    { icon: 'book-outline', label: 'Subjects', value: count(asg?.subjects?.length) },
+    { icon: 'people-outline', label: 'Classes', value: count(asg?.classes?.length) },
+    { icon: 'calendar-outline', label: 'Joined', value: dayMonthYear(pro.date_of_joining) },
+  ]
+    .filter(t => hasVal(t.value))
+    .map(t => ({ ...t, value: val(t.value) }));
 
-  // The website's look (more/siteLook): the soft glow, the photo in a teal
-  // ring with a teal camera mark, the name in the display face and the details
-  // in one rounded card.
+  const sections = SECTIONS.map(sec => ({
+    ...sec,
+    rows: sec.rows.map(([label, get]) => [label, get(profile)] as [string, any]).filter(([, v]) => hasVal(v)),
+  })).filter(sec => sec.rows.length > 0);
+
+  // In the website's look (more/siteLook), built bold: a teal hero with the
+  // photo in a white ring (tap to change it — the white camera mark), the
+  // name, the email and the employee ID; tiles for subjects, classes and the
+  // joining date; then each section in its own card.
   return (
     <SitePage>
       <DocHeader title="Profile" />
@@ -200,42 +222,46 @@ const TeacherProfileScreen = () => {
           <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {/* Photo (tap to add or change), name, email — centred */}
-        <View style={s.head}>
-          <TouchableOpacity activeOpacity={0.8} onPress={choosePhoto} disabled={uploading}>
-            {p.image ? (
-              <Image source={{ uri: p.image }} style={s.avatar} />
-            ) : (
-              <View style={[s.avatar, s.avatarFallback]}>
-                <Text style={s.avatarInitial}>
-                  {(p.name?.charAt(0) ?? 'T').toUpperCase()}
-                </Text>
-              </View>
-            )}
-            {uploading ? (
-              <UploadStatus compact color={theme.colors.white} style={[s.avatar, s.avatarBusy]} />
-            ) : (
+        <SiteHero style={s.hero}>
+          <TouchableOpacity activeOpacity={0.85} onPress={choosePhoto} disabled={uploading}>
+            <View style={s.ring}>
+              {p.image ? (
+                <Image source={{ uri: p.image }} style={s.avatar} />
+              ) : (
+                <View style={[s.avatar, s.avatarFallback]}>
+                  <Text style={s.avatarInitial}>{(p.name?.charAt(0) ?? 'T').toUpperCase()}</Text>
+                </View>
+              )}
+              {uploading && <UploadStatus compact color={SITE.white} style={[s.avatar, s.avatarBusy]} />}
+            </View>
+            {!uploading && (
               <View style={s.avatarBadge}>
-                <VectorIcon iconSet="Ionicons" iconName="camera" size={15} color={theme.colors.white} />
+                <VectorIcon iconSet="Ionicons" iconName="camera" size={15} color={SITE.teal700} />
               </View>
             )}
           </TouchableOpacity>
           <Text style={s.name}>{val(p.name)}</Text>
           {hasVal(p.email) && (
-            <Text style={s.email}>{val(p.email)}</Text>
+            <Text style={s.line} numberOfLines={1}>
+              {val(p.email)}
+            </Text>
           )}
-        </View>
+          {hasVal(pro.employee_id) && (
+            <View style={s.chips}>
+              <HeroChip icon="id-card-outline" text={`Employee ID ${val(pro.employee_id)}`} />
+            </View>
+          )}
+        </SiteHero>
 
-        <View style={s.body}>
-          {rows.map(([label, value], i) => (
-            <InfoRow
-              key={label}
-              label={label}
-              value={value}
-              last={i === rows.length - 1}
-            />
-          ))}
-        </View>
+        <SiteStats items={stats} />
+
+        {sections.map(sec => (
+          <SiteCard key={sec.title} icon={sec.icon} title={sec.title}>
+            {sec.rows.map(([label, value], i) => (
+              <SiteField key={label} label={label} value={val(value)} last={i === sec.rows.length - 1} />
+            ))}
+          </SiteCard>
+        ))}
       </ScrollView>
 
       <PassportPhoto
@@ -254,80 +280,52 @@ const TeacherProfileScreen = () => {
 
 export default TeacherProfileScreen;
 
-const __mk_s = () => StyleSheet.create({
-  scroll: { paddingBottom: 40 },
+const s = StyleSheet.create({
+  scroll: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, gap: 14 },
 
-  // Head
-  head: { alignItems: 'center', paddingTop: 28, paddingBottom: 24, paddingHorizontal: 20 },
-  // The photo in a soft teal ring.
-  avatar: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    resizeMode: 'cover',
-    borderWidth: 4,
-    borderColor: SITE.teal100,
+  hero: { alignItems: 'center', paddingTop: 26, paddingBottom: 22 },
+  // The photo in a white ring on the teal.
+  ring: {
+    padding: 4,
+    borderRadius: 60,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
   },
-  avatarFallback: {
-    backgroundColor: SITE.teal50,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  avatar: { width: 96, height: 96, borderRadius: 48, resizeMode: 'cover', borderWidth: 3, borderColor: SITE.white },
+  avatarFallback: { backgroundColor: SITE.teal50, alignItems: 'center', justifyContent: 'center' },
   avatarInitial: { fontFamily: FONT_HEADING, fontSize: 38, fontWeight: '800', color: SITE.teal700 },
   avatarBusy: {
     position: 'absolute',
-    top: 0,
-    left: 0,
+    top: 4,
+    left: 4,
     backgroundColor: 'rgba(0,0,0,0.35)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Small camera mark on the photo's lower right, so it reads as tappable.
+  // A white camera mark on the photo's lower right, so it reads as tappable.
   avatarBadge: {
     position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: SITE.teal,
-    borderWidth: 2,
-    borderColor: SITE.white,
+    right: 2,
+    bottom: 2,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: SITE.white,
     alignItems: 'center',
     justifyContent: 'center',
+    boxShadow: '0 4px 10px -4px rgba(12,38,32,0.45)',
   },
-  // The website's display heading.
   name: {
+    marginTop: 14,
     fontFamily: FONT_HEADING,
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 23,
+    lineHeight: 29,
     fontWeight: '800',
     letterSpacing: -0.5,
-    color: SITE.ink,
+    color: SITE.white,
     textAlign: 'center',
-    marginTop: 14,
   },
-  email: { fontSize: 13, color: SITE.muted, marginTop: 4, textAlign: 'center' },
-
-  // The details in one soft rounded card, as the website's cards are.
-  body: {
-    marginHorizontal: 20,
-    paddingHorizontal: 16,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: SITE.edge,
-    backgroundColor: SITE.white,
-    boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 12px 26px -20px rgba(12,38,32,0.30)',
-  },
-
-  // Two left-aligned columns: label in the left half, value from the middle.
-  infoRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 14 },
-  infoRowBorder: { borderBottomWidth: 1, borderBottomColor: SITE.edge },
-  infoLabel: { width: '50%', paddingRight: 12, fontSize: 14, color: SITE.muted },
-  infoValue: { flex: 1, fontSize: 14, fontWeight: '500', color: SITE.ink },
+  line: { marginTop: 4, fontSize: 13.5, lineHeight: 19, color: 'rgba(255,255,255,0.85)', textAlign: 'center' },
+  chips: { marginTop: 14, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
 });
-
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

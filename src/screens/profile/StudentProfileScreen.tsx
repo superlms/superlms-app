@@ -1,17 +1,10 @@
 import React, { useState } from 'react';
-import {
-  Image,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { onThemeChange } from '../../utils/theme';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getStudentProfile } from '../../api/studentApi';
 import { DocHeader, DocError } from '../more/docUi';
-import { SITE, SitePage } from '../more/siteLook';
+import { HeroChip, SITE, SiteCard, SiteField, SiteHero, SitePage, SiteStats } from '../more/siteLook';
 import { FONT_HEADING } from '../../utils/appFont';
 import ProfileSkeleton from './ProfileSkeleton';
 
@@ -40,50 +33,70 @@ const hasVal = (v: any) => val(v) !== '—';
 // A second number only when it differs from the first.
 const unlessSame = (v: any, other: any) => (val(v) === val(other) ? null : v);
 
-// Every field the school can fill, in page order: personal, family, academic,
-// address, the transport route (for a student on a route), and the class
-// teacher last. Name and admission no. sit at the top, so they aren't repeated.
-// A field with nothing in it is left out, and appears once the school fills it
-// in. The loading skeleton draws one row per entry.
-const ROWS: [string, (d: ProfileData) => any][] = [
-  ['Email', d => d.personal_info.email],
-  ['Mobile', d => d.personal_info.mobile_number],
-  ['Phone', d => unlessSame(d.personal_info.phone, d.personal_info.mobile_number)],
-  ['DOB', d => d.personal_info.dob],
-  ['Gender', d => d.personal_info.gender],
-  ['Religion', d => d.personal_info.religion],
-  ['Aadhar No', d => d.personal_info.aadhar_no],
-  ['APAAR ID', d => d.personal_info.appar_id],
-  ['Registration No', d => d.personal_info.registration_number],
-  ['Father Name', d => d.family_info.father_name],
-  ['Mother Name', d => d.family_info.mother_name],
-  ['Class', d => d.academic_info.standard_name],
-  ['Section', d => d.academic_info.section_name],
-  ['Roll No', d => d.academic_info.roll_no],
-  ['Date of Admission', d => d.academic_info.date_of_admission],
-  ['Board', d => d.academic_info.board],
-  ['Local Address', d => d.address_info.local_address],
-  ['Permanent Address', d => d.address_info.permanent_address],
-  ['City', d => d.address_info.city],
-  ['State', d => d.address_info.state],
-  ['Pincode', d => d.address_info.pincode],
-  ['Transport Route', d => d.transport_info?.active_transport?.route_name],
-  ['Class Teacher', d => d.academic_info.class_teacher],
+type Row = [string, (d: ProfileData) => any];
+
+// Every field the school can fill, by section. A field with nothing in it is
+// left out (and a section with nothing at all), and appears once the school
+// fills it in. Class, section and roll no. are the tiles under the hero; the
+// name and admission no. are on the hero itself.
+const SECTIONS: { title: string; icon: string; rows: Row[] }[] = [
+  {
+    title: 'Personal details',
+    icon: 'person-outline',
+    rows: [
+      ['Email', d => d.personal_info.email],
+      ['Mobile', d => d.personal_info.mobile_number],
+      ['Phone', d => unlessSame(d.personal_info.phone, d.personal_info.mobile_number)],
+      ['Date of birth', d => d.personal_info.dob],
+      ['Gender', d => d.personal_info.gender],
+      ['Religion', d => d.personal_info.religion],
+      ['Aadhar No', d => d.personal_info.aadhar_no],
+      ['APAAR ID', d => d.personal_info.appar_id],
+      ['Registration No', d => d.personal_info.registration_number],
+    ],
+  },
+  {
+    title: 'Family',
+    icon: 'people-outline',
+    rows: [
+      ['Father', d => d.family_info.father_name],
+      ['Mother', d => d.family_info.mother_name],
+    ],
+  },
+  {
+    title: 'Academic',
+    icon: 'school-outline',
+    rows: [
+      ['Class teacher', d => d.academic_info.class_teacher],
+      ['Date of admission', d => d.academic_info.date_of_admission],
+      ['Board', d => d.academic_info.board],
+    ],
+  },
+  {
+    title: 'Address',
+    icon: 'location-outline',
+    rows: [
+      ['Local address', d => d.address_info.local_address],
+      ['Permanent address', d => d.address_info.permanent_address],
+      ['City', d => d.address_info.city],
+      ['State', d => d.address_info.state],
+      ['Pincode', d => d.address_info.pincode],
+    ],
+  },
+  {
+    title: 'Transport',
+    icon: 'bus-outline',
+    rows: [['Route', d => d.transport_info?.active_transport?.route_name]],
+  },
 ];
 
-// ─── Info Row: label, then value from the middle ──────────────────────────────
-const InfoRow = ({
-  label, value, last,
-}: {
-  label: string; value: any; last?: boolean;
-}) => (
-  <View style={[s.infoRow, !last && s.infoRowBorder]}>
-    <Text style={s.infoLabel}>{label}</Text>
-    <Text style={s.infoValue}>{val(value)}</Text>
-  </View>
-);
+// The loading skeleton draws one row per field.
+const SKELETON_LABELS = SECTIONS.flatMap(sec => sec.rows.map(([label]) => label));
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
+// In the website's look (more/siteLook), built bold: a teal hero with the
+// photo in a white ring, the name, the school and the admission no.; three
+// tiles (class, section, roll no.); then each section in its own card.
 const StudentProfileScreen = () => {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -107,60 +120,66 @@ const StudentProfileScreen = () => {
 
   useFocusLoad(fetchProfile);
 
-  if (loading) return <ProfileSkeleton labels={ROWS.map(([label]) => label)} subWidth="42%" />;
+  if (loading) return <ProfileSkeleton labels={SKELETON_LABELS} subWidth="42%" />;
   if (error || !profile) {
     return <DocError title="Profile" message={error || 'Something went wrong.'} onRetry={fetchProfile} />;
   }
 
-  const { personal_info: p, academic_info: ac } = profile;
+  const { personal_info: p, academic_info: ac, organization_info: org } = profile;
 
-  // One plain list (see ROWS); empty fields are left out.
-  const rows = ROWS
-    .map(([label, get]) => [label, get(profile)] as [string, any])
-    .filter(([, v]) => hasVal(v));
+  const stats = [
+    { icon: 'school-outline', label: 'Class', value: ac.standard_name },
+    { icon: 'grid-outline', label: 'Section', value: ac.section_name },
+    { icon: 'ribbon-outline', label: 'Roll No', value: ac.roll_no },
+  ]
+    .filter(t => hasVal(t.value))
+    .map(t => ({ ...t, value: val(t.value) }));
 
-  // The website's look (more/siteLook): the soft glow, the photo in a teal
-  // ring, the name in the display face, the admission no. on a teal pill and
-  // the details in one rounded card.
+  const sections = SECTIONS.map(sec => ({
+    ...sec,
+    rows: sec.rows.map(([label, get]) => [label, get(profile)] as [string, any]).filter(([, v]) => hasVal(v)),
+  })).filter(sec => sec.rows.length > 0);
+
   return (
     <SitePage>
       <DocHeader title="Profile" />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.scroll}
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
+        refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {/* Photo, name, admission no. — centred */}
-        <View style={s.head}>
-          {p.image ? (
-            <Image source={{ uri: p.image }} style={s.avatar} />
-          ) : (
-            <View style={[s.avatar, s.avatarFallback]}>
-              <Text style={s.avatarInitial}>
-                {(p.full_name?.charAt(0) ?? 'S').toUpperCase()}
-              </Text>
-            </View>
-          )}
+        <SiteHero style={s.hero}>
+          <View style={s.ring}>
+            {p.image ? (
+              <Image source={{ uri: p.image }} style={s.avatar} />
+            ) : (
+              <View style={[s.avatar, s.avatarFallback]}>
+                <Text style={s.avatarInitial}>{(p.full_name?.charAt(0) ?? 'S').toUpperCase()}</Text>
+              </View>
+            )}
+          </View>
           <Text style={s.name}>{val(p.full_name)}</Text>
+          {hasVal(org?.name) && (
+            <Text style={s.line} numberOfLines={2}>
+              {val(org.name)}
+            </Text>
+          )}
           {hasVal(ac.admission_no) && (
-            <View style={s.pill}>
-              <Text style={s.pillText}>Admission No. {val(ac.admission_no)}</Text>
+            <View style={s.chips}>
+              <HeroChip icon="id-card-outline" text={`Admission No. ${val(ac.admission_no)}`} />
             </View>
           )}
-        </View>
+        </SiteHero>
 
-        <View style={s.body}>
-          {rows.map(([label, value], i) => (
-            <InfoRow
-              key={label}
-              label={label}
-              value={value}
-              last={i === rows.length - 1}
-            />
-          ))}
-        </View>
+        <SiteStats items={stats} />
+
+        {sections.map(sec => (
+          <SiteCard key={sec.title} icon={sec.icon} title={sec.title}>
+            {sec.rows.map(([label, value], i) => (
+              <SiteField key={label} label={label} value={val(value)} last={i === sec.rows.length - 1} />
+            ))}
+          </SiteCard>
+        ))}
       </ScrollView>
     </SitePage>
   );
@@ -168,65 +187,31 @@ const StudentProfileScreen = () => {
 
 export default StudentProfileScreen;
 
-const __mk_s = () => StyleSheet.create({
-  scroll: { paddingBottom: 40 },
+const s = StyleSheet.create({
+  scroll: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, gap: 14 },
 
-  // Head
-  head: { alignItems: 'center', paddingTop: 28, paddingBottom: 24, paddingHorizontal: 20 },
-  // The photo in a soft teal ring.
-  avatar: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    resizeMode: 'cover',
-    borderWidth: 4,
-    borderColor: SITE.teal100,
+  hero: { alignItems: 'center', paddingTop: 26, paddingBottom: 22 },
+  // The photo in a white ring on the teal.
+  ring: {
+    padding: 4,
+    borderRadius: 60,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
   },
-  avatarFallback: {
-    backgroundColor: SITE.teal50,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  avatar: { width: 96, height: 96, borderRadius: 48, resizeMode: 'cover', borderWidth: 3, borderColor: SITE.white },
+  avatarFallback: { backgroundColor: SITE.teal50, alignItems: 'center', justifyContent: 'center' },
   avatarInitial: { fontFamily: FONT_HEADING, fontSize: 38, fontWeight: '800', color: SITE.teal700 },
-  // The website's display heading.
   name: {
+    marginTop: 14,
     fontFamily: FONT_HEADING,
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 23,
+    lineHeight: 29,
     fontWeight: '800',
     letterSpacing: -0.5,
-    color: SITE.ink,
+    color: SITE.white,
     textAlign: 'center',
-    marginTop: 14,
   },
-  pill: {
-    marginTop: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: SITE.teal50,
-  },
-  pillText: { fontSize: 12, fontWeight: '600', color: SITE.teal700 },
-
-  // The details in one soft rounded card, as the website's cards are.
-  body: {
-    marginHorizontal: 20,
-    paddingHorizontal: 16,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: SITE.edge,
-    backgroundColor: SITE.white,
-    boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 12px 26px -20px rgba(12,38,32,0.30)',
-  },
-
-  // Two left-aligned columns: label in the left half, value from the middle.
-  infoRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 14 },
-  infoRowBorder: { borderBottomWidth: 1, borderBottomColor: SITE.edge },
-  infoLabel: { width: '50%', paddingRight: 12, fontSize: 14, color: SITE.muted },
-  infoValue: { flex: 1, fontSize: 14, fontWeight: '500', color: SITE.ink },
+  line: { marginTop: 4, fontSize: 13.5, lineHeight: 19, color: 'rgba(255,255,255,0.85)', textAlign: 'center' },
+  chips: { marginTop: 14, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
 });
-
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
