@@ -1,5 +1,5 @@
-import { StyleSheet, Text, View, ScrollView, useWindowDimensions } from 'react-native';
-import React, { useState, useEffect, useRef } from 'react';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useState, useEffect } from 'react';
 import VectorIcon from '../../components/VectorIcon';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import {
@@ -76,24 +76,9 @@ const ForgotPasswordScreen = () => {
   // Opened from Add account after a wrong password: once the password is
   // changed, that account is added with the new one.
   const addAccountIdentifier: string | undefined = route.params?.addAccountIdentifier;
-  const scrollRef = useRef<ScrollView>(null);
   const [step, setStep] = useState(1);
   const { width: windowWidth } = useWindowDimensions();
   const rowWidth = windowWidth - FORM_SIDE * 2;
-
-  // Edge-to-edge Android ignores adjustResize, so scroll the form above the
-  // keyboard ourselves once the keyboard animation has started — up to the
-  // line under the heading, so the view shows that line → the button.
-  const subYRef = useRef(0);
-  const scrollFormIntoView = () => {
-    setTimeout(
-      () => scrollRef.current?.scrollTo({ y: Math.max(subYRef.current, 0), animated: true }),
-      150,
-    );
-  };
-  const onSubLayout = (y: number) => {
-    subYRef.current = y;
-  };
 
   // What they sign in with: an admission number, a username or an email.
   const [identifier, setIdentifier] = useState<string>(
@@ -292,12 +277,6 @@ const ForgotPasswordScreen = () => {
     }
   };
 
-  const backToLogin = (
-    <View style={styles.backRow}>
-      <AuthLink title="Back to login" quiet onPress={() => navigation.goBack()} />
-    </View>
-  );
-
   const renderStep = () => {
     switch (step) {
       case 1:
@@ -306,8 +285,7 @@ const ForgotPasswordScreen = () => {
             <AuthHeading
               lead="Forgot"
               accent="Password?"
-              sub="Enter your admission number or username and we'll send an OTP to your email and WhatsApp."
-              onSubLayout={onSubLayout}
+              sub="Enter your admission number or username to get an OTP on email and WhatsApp."
             />
             <AuthField
               label="Admission Number or Username"
@@ -318,7 +296,6 @@ const ForgotPasswordScreen = () => {
                 setError('');
               }}
               error={error || undefined}
-              onFocus={scrollFormIntoView}
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="send"
@@ -333,7 +310,6 @@ const ForgotPasswordScreen = () => {
               disabled={!identifier.trim()}
               loading={loading}
             />
-            {backToLogin}
           </>
         );
       case 2:
@@ -342,8 +318,7 @@ const ForgotPasswordScreen = () => {
             <AuthHeading
               lead="Verify"
               accent="OTP"
-              sub={`Enter the 6-digit code sent to ${sentToLine(sentTo, sentMobile)}.`}
-              onSubLayout={onSubLayout}
+              sub={`Enter the code sent to ${sentToLine(sentTo, sentMobile)}.`}
             />
             <OtpBoxes
               width={rowWidth}
@@ -353,7 +328,6 @@ const ForgotPasswordScreen = () => {
                 setError('');
                 setCodeBad(false);
               }}
-              onBoxFocus={scrollFormIntoView}
             />
             <AuthError center>{error}</AuthError>
             {!!error && <View style={styles.gap} />}
@@ -364,7 +338,6 @@ const ForgotPasswordScreen = () => {
               loading={loading}
             />
             <ResendLine seconds={timer} onResend={resendCode} />
-            {backToLogin}
           </>
         );
       case 3: {
@@ -375,7 +348,6 @@ const ForgotPasswordScreen = () => {
               lead="Set New"
               accent="Password"
               sub="Create a new password for your account."
-              onSubLayout={onSubLayout}
             />
 
             <AuthField
@@ -389,7 +361,6 @@ const ForgotPasswordScreen = () => {
                 setPassword(t);
                 setError('');
               }}
-              onFocus={scrollFormIntoView}
             />
 
             <View style={styles.ruleList}>
@@ -417,7 +388,6 @@ const ForgotPasswordScreen = () => {
                 setConfirmPassword(t);
                 setError('');
               }}
-              onFocus={scrollFormIntoView}
             />
             {!!confirmPassword && !error && (
               <View style={styles.matchRow}>
@@ -432,7 +402,6 @@ const ForgotPasswordScreen = () => {
               disabled={!password.trim() || !confirmPassword.trim()}
               loading={loading}
             />
-            {backToLogin}
           </>
         );
       }
@@ -441,10 +410,13 @@ const ForgotPasswordScreen = () => {
     }
   };
 
-  // The header bar names the screen on every step; its back button steps back
-  // (from the first step, back to where they came from).
+  // The back button steps back (from the first step, back to where they came
+  // from); Back to login sits at the bottom centre on every step.
   return (
-    <AuthPage scrollRef={scrollRef} title="Forgot Password" onBack={handleBackPress}>
+    <AuthPage
+      onBack={handleBackPress}
+      footer={<AuthLink title="Back to login" onPress={() => navigation.goBack()} />}
+    >
       {renderStep()}
     </AuthPage>
   );
@@ -455,7 +427,6 @@ export default ForgotPasswordScreen;
 const styles = StyleSheet.create({
   beforeButton: { height: 6 },
   gap: { height: 14 },
-  backRow: { alignItems: 'center', marginTop: 18 },
 
   ruleList: { marginTop: -8, marginBottom: 16, marginLeft: 22, gap: 6 },
   matchRow: { marginTop: -10, marginBottom: 12, marginLeft: 22 },

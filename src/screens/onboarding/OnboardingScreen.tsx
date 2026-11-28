@@ -4,23 +4,24 @@ import {
   Text,
   View,
   FlatList,
-  Dimensions,
+  Image,
   ListRenderItem,
   NativeScrollEvent,
   NativeSyntheticEvent,
-  TouchableOpacity,
   StatusBar,
+  useWindowDimensions,
 } from 'react-native';
-import { theme, onThemeChange } from '../../utils/theme';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LottieView from 'lottie-react-native';
 import { Storage } from '../../utils/storage';
-
-const { width } = Dimensions.get('window');
+import { AUTH, AuthButton, AuthGlows, AuthTitle, FORM_SIDE } from '../auth/authLook';
 
 type Slide = {
   id: string;
-  title: string;
+  /** The heading: its last word is teal, as on the sign-in screens. */
+  lead: string;
+  accent: string;
   desc: string;
   lottie: any;
 };
@@ -28,39 +29,48 @@ type Slide = {
 const DATA: Slide[] = [
   {
     id: '1',
-    title: 'Communication & Administration',
-    desc: 'Manage announcements, policies, and communications from one platform, ensuring clear information flow, easy access to essential details, and improved engagement among students, teachers, and administrators across your institution.',
+    lead: 'Communication &',
+    accent: 'Administration',
+    desc: 'Announcements, policies and messages for students, teachers and admins in one place.',
     lottie: require('../../assets/lottiefiles/onboard1.json'),
   },
   {
     id: '2',
-    title: 'All-in-One Academic Hub',
-    desc: 'Streamline learning and assessments with smart tools for homework, exams, results, attendance, and more—bringing everything together in one intuitive platform designed for efficiency, clarity, and better academic outcomes',
+    lead: 'All-in-One Academic',
+    accent: 'Hub',
+    desc: 'Homework, exams, results and attendance together in one simple platform.',
     lottie: require('../../assets/lottiefiles/onboard2.json'),
   },
   {
     id: '3',
-    title: 'Student & Teacher Management',
-    desc: 'Efficiently manage students and teachers with tools for attendance, fees, homework, and records etc, while tracking performance and simplifying daily administrative tasks for smoother academic operations',
+    lead: 'Student & Teacher',
+    accent: 'Management',
+    desc: 'Attendance, fees, homework and records for students and teachers, made easy.',
     lottie: require('../../assets/lottiefiles/onboard3.json'),
   },
   {
     id: '4',
-    title: 'Unified Dashboard',
-    desc: 'Access all essential tools, updates, analytics, and settings in one centralized dashboard, enabling students, teachers, and administrators to stay connected, organized, and productive throughout their daily activities.',
+    lead: 'Unified',
+    accent: 'Dashboard',
+    desc: 'All your tools, updates and analytics in one dashboard, always up to date.',
     lottie: require('../../assets/lottiefiles/onboard4.json'),
   },
 ];
 
+// The four intro slides in the sign-in screens' look (../auth/authLook):
+// a white page with the website's light teal and olive glows (up under the
+// status bar too), the logo on top, then each slide's illustration, a heavy
+// heading whose last word is teal and a quiet grey line of two lines at most,
+// the dots (teal for this one) and the teal Continue pill.
 const OnboardingScreen: React.FC = () => {
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const flatListRef = useRef<FlatList<Slide>>(null);
   const [index, setIndex] = useState<number>(0);
 
   // Sync index on manual swipe
-  const onMomentumScrollEnd = (
-    event: NativeSyntheticEvent<NativeScrollEvent>,
-  ) => {
+  const onMomentumScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const newIndex = Math.round(event.nativeEvent.contentOffset.x / width);
     setIndex(newIndex);
   };
@@ -70,85 +80,66 @@ const OnboardingScreen: React.FC = () => {
     setIndex(target);
   };
 
-  const onNext = () => {
-    if (index === DATA.length - 1) {
-      Storage.setOnboardingSeen();
-      navigation.replace('Login');
-      return;
-    }
-    goToSlide(index + 1);
-  };
-
+  // The slides move on by themselves, round and round.
   useEffect(() => {
     const interval = setInterval(() => {
-      if (index < DATA.length - 1) {
-        goToSlide(index + 1);
-      } else {
-        goToSlide(0);
-        // clearInterval(interval);
-      }
+      goToSlide(index < DATA.length - 1 ? index + 1 : 0);
     }, 2000);
-
     return () => clearInterval(interval);
   }, [index]);
 
   const renderItem: ListRenderItem<Slide> = ({ item }) => (
-    <View style={styles.slide}>
-      <View style={styles.illustrationWrap}>
-        <LottieView
-          source={item.lottie}
-          autoPlay
-          loop
-          style={styles.illustration}
-        />
-      </View>
-      <Text style={styles.title}>{item.title}</Text>
-      <Text style={styles.desc}>{item.desc}</Text>
+    <View style={[styles.slide, { width }]}>
+      <LottieView
+        source={item.lottie}
+        autoPlay
+        loop
+        style={[styles.illustration, { width: width * 0.74 }]}
+      />
+      <AuthTitle lead={item.lead} accent={item.accent} size={26} />
+      <Text style={styles.desc} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>
+        {item.desc}
+      </Text>
     </View>
   );
 
   return (
-    <View style={styles.container}>
-      <View>
-        <FlatList
-          ref={flatListRef}
-          data={DATA}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={item => item.id}
-          renderItem={renderItem}
-          onMomentumScrollEnd={onMomentumScrollEnd}
-        />
+    <View style={styles.page}>
+      <StatusBar barStyle="dark-content" backgroundColor={AUTH.white} translucent />
+      <AuthGlows />
+
+      {/* The page reaches up under the status bar (App.tsx), so the glow shows there. */}
+      <View style={[styles.top, { paddingTop: insets.top + 28 }]}>
+        <Image source={require('../../assets/logo.png')} style={styles.logo} />
       </View>
 
-      <View style={styles.dotContainer}>
+      <FlatList
+        ref={flatListRef}
+        style={styles.list}
+        data={DATA}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        keyExtractor={item => item.id}
+        renderItem={renderItem}
+        onMomentumScrollEnd={onMomentumScrollEnd}
+        getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+      />
+
+      <View style={styles.dots}>
         {DATA.map((_, i) => (
-          <View
-            key={i}
-            style={[
-              styles.dot,
-              {
-                backgroundColor:
-                  i === index ? theme.colors.primary : theme.colors.border,
-                width: i === index ? 20 : 8,
-              },
-            ]}
-          />
+          <View key={i} style={[styles.dot, i === index && styles.dotOn]} />
         ))}
       </View>
 
-      <View style={styles.bottomActions}>
-        <TouchableOpacity
-          style={styles.nextButton}
-          activeOpacity={0.9}
+      <View style={styles.bottom}>
+        <AuthButton
+          title="Continue"
           onPress={async () => {
             await Storage.setOnboardingSeen();
             navigation.replace('Login');
           }}
-        >
-          <Text style={styles.nextText}>Continue</Text>
-        </TouchableOpacity>
+        />
       </View>
     </View>
   );
@@ -156,83 +147,32 @@ const OnboardingScreen: React.FC = () => {
 
 export default OnboardingScreen;
 
-const __mk_styles = () => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.card,
-  },
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: AUTH.white, overflow: 'hidden' },
+
+  top: { alignItems: 'center' },
+  logo: { width: 60, height: 60, resizeMode: 'contain' },
+
+  list: { flex: 1 },
   slide: {
-    width: width,
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    paddingHorizontal: theme.spacing.lg,
-    height: '50%',
-    paddingTop: 70,
-  },
-  illustrationWrap: {
-    width: width,
-    height: 280,
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 18,
+    paddingHorizontal: FORM_SIDE,
   },
-  illustration: {
-    width: width * 0.64,
-    height: 240,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: theme.colors.primary,
-    marginBottom: 10,
-    textAlign: 'center',
-  },
+  illustration: { height: 280, marginBottom: 26 },
   desc: {
+    marginTop: 12,
+    maxWidth: 330,
     fontSize: 14,
-    color: theme.colors.textSecondary,
+    lineHeight: 21,
+    color: AUTH.muted,
     textAlign: 'center',
-    lineHeight: 20,
-    maxWidth: 300,
   },
-  dotContainer: {
-    paddingTop: 50,
-    flexDirection: 'row',
-    alignSelf: 'center',
-  },
-  dot: {
-    height: 8,
-    borderRadius: 5,
-    marginHorizontal: 4,
-  },
-  bottomActions: {
-    position: 'absolute',
-    left: theme.spacing.lg,
-    right: theme.spacing.lg,
-    bottom: 30,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  skipText: {
-    color: theme.colors.textSecondary,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  nextButton: {
-    backgroundColor: theme.colors.primary,
-    width: '90%',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderRadius: theme.radius.full,
-  },
-  nextText: {
-    color: theme.colors.white,
-    fontWeight: '700',
-    fontSize: 15,
-  },
+
+  dots: { flexDirection: 'row', alignSelf: 'center', gap: 6, paddingVertical: 18 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: AUTH.line },
+  dotOn: { width: 22, backgroundColor: AUTH.teal },
+
+  bottom: { paddingHorizontal: FORM_SIDE, paddingBottom: 28 },
 });
-
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let styles = __mk_styles();
-onThemeChange(() => { styles = __mk_styles(); });

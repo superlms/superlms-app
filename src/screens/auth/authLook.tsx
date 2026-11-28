@@ -1,28 +1,29 @@
 // The sign-in screens (Login, its Verify OTP step, and Forgot Password's
 // three steps) in the superlms.in website's look — the same one the web
-// panels' sign-in pages use (user's ask of 2026-11-27):
+// panels' sign-in pages use (user's asks of 2026-11-27 and 2026-11-28):
 //
-//   - a white page with the website's soft teal glow (top right) and olive
-//     glow (bottom left); the form sits straight on it, with no card around
-//     it (user's ask of 2026-11-28) — top to bottom: the logo, the heading,
-//     the line under it, then the fields and buttons;
-//   - optionally a header bar on top: a back button and the screen's name
-//     (Forgot Password);
-//   - the logo on its own, a heavy display heading whose last word is teal,
-//     and a quiet grey line under it;
+//   - a white page with a light, smooth teal glow (top right) and olive glow
+//     (bottom left) that reaches up under the status bar; the form sits
+//     straight on it, no card — top to bottom: the logo, the heading, the
+//     line under it (two lines at most), then the fields and buttons;
+//   - a round back button at the top left where there is somewhere to go
+//     back to, and a link at the bottom centre ("Forgot password?", "Back to
+//     login") in teal;
 //   - pill fields with their NAME ON THE BORDER: grey while empty, a teal edge
 //     while typing, teal edge, name and text once filled, red (with its
 //     message under it) while wrong — until typed in again;
-//   - the website's teal pill button, teal links, rounded code boxes that turn
-//     pale teal once filled.
+//   - the website's teal pill button, rounded code boxes that turn pale teal
+//     once filled.
 //
 // Everything here is plain React Native (no new native module), so it ships
 // in an over-the-air update.
-import React, { forwardRef, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
+  Keyboard,
+  KeyboardEvent,
+  LayoutChangeEvent,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -55,110 +56,231 @@ export const AUTH = {
   white: '#ffffff',
 };
 
-// ── Page: glows, an optional header bar, the form ─────────────────────────────
+// A colour at alpha a, fading out over four stops — a smooth glow, no band.
+const fade = (rgb: string, a: number) => [
+  `rgba(${rgb},${a})`,
+  `rgba(${rgb},${+(a * 0.55).toFixed(3)})`,
+  `rgba(${rgb},${+(a * 0.18).toFixed(3)})`,
+  `rgba(${rgb},0)`,
+];
+const FADE_AT = [0, 0.35, 0.7, 1];
+
+// ── The website's two soft glows, behind everything (also the onboarding) ────
+// Light, and each over the whole page so no edge of its box shows.
+export const AuthGlows = () => (
+  <>
+    <LinearGradient
+      pointerEvents="none"
+      colors={fade('13,148,136', 0.11)}
+      locations={FADE_AT}
+      start={{ x: 1, y: 0 }}
+      end={{ x: 0.1, y: 0.42 }}
+      style={s.glow}
+    />
+    <LinearGradient
+      pointerEvents="none"
+      colors={fade('134,168,58', 0.09)}
+      locations={FADE_AT}
+      start={{ x: 0, y: 1 }}
+      end={{ x: 0.9, y: 0.6 }}
+      style={s.glow}
+    />
+  </>
+);
+
+// ── Page: glows, the back button, the form, the link at the bottom ───────────
+// The page reaches up under the status bar (App.tsx leaves the sign-in screens
+// unpadded on top), so the glow shows there too; the content keeps clear of it.
+//
+// The keyboard: edge-to-edge Android does not shrink the window for it, so the
+// page does it itself — when the keyboard comes up, the part of the page it
+// covers is taken off the bottom of the scroll area, and the form is scrolled
+// to its end, so the fields, the button and the link at the bottom sit right
+// above the keyboard (the logo and heading go up out of view if there is no
+// room).
+//
+// What it covers: the page ends on the navigation bar (App.tsx keeps the
+// bottom inset) and Android reports the keyboard's height above that bar, so
+// it covers its whole height — less whatever the window itself shrank by
+// (older Android, adjustResize). Positions from measureInWindow are not used:
+// on Android they leave out the status bar while the keyboard's are screen
+// ones.
 export const AuthPage = ({
   children,
-  title,
   onBack,
-  scrollRef,
+  footer,
 }: {
   children: React.ReactNode;
-  /** A header bar on top with this name in the middle (and the back button). */
-  title?: string;
-  /** The back button: in the header bar, or round above the form without one. */
+  /** The round back button at the top left. */
   onBack?: () => void;
-  scrollRef?: React.RefObject<ScrollView | null>;
+  /** A link at the bottom centre of the page ("Forgot password?", "Back to login"). */
+  footer?: React.ReactNode;
 }) => {
   const insets = useSafeAreaInsets();
-  const backButton = (style: any, icon: string, size: number) => (
-    <TouchableOpacity
-      style={style}
-      onPress={onBack}
-      activeOpacity={0.8}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      accessibilityLabel="Back"
-    >
-      <VectorIcon iconSet="Ionicons" iconName={icon} size={size} color={AUTH.ink} />
-    </TouchableOpacity>
-  );
+  const scrollRef = useRef<ScrollView>(null);
+  // The page's height with the keyboard down, and now.
+  const fullHeight = useRef(0);
+  const height = useRef(0);
+  // The keyboard's height while it is up (0 while down).
+  const keyboard = useRef(0);
+  // How much of the page the keyboard covers.
+  const [keyboardCover, setKeyboardCover] = useState(0);
+
+  const updateCover = () => {
+    const shrunk = Math.max(0, fullHeight.current - height.current);
+    setKeyboardCover(
+      keyboard.current ? Math.max(0, Math.round(keyboard.current - shrunk)) : 0,
+    );
+  };
+
+  const onPageLayout = (e: LayoutChangeEvent) => {
+    height.current = e.nativeEvent.layout.height;
+    if (!keyboard.current) {
+      fullHeight.current = height.current;
+    }
+    updateCover();
+  };
+
+  useEffect(() => {
+    const subs = [
+      Keyboard.addListener('keyboardDidShow', (e: KeyboardEvent) => {
+        keyboard.current = e.endCoordinates.height;
+        updateCover();
+      }),
+      Keyboard.addListener('keyboardDidHide', () => {
+        keyboard.current = 0;
+        updateCover();
+      }),
+    ];
+    return () => subs.forEach(sub => sub.remove());
+  }, []);
+
+  // Keyboard up: the fields, the button and the link, right above it.
+  const showFormEnd = () => {
+    if (Keyboard.isVisible()) {
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 40);
+    }
+  };
+  useEffect(showFormEnd, [keyboardCover]);
 
   return (
-    <KeyboardAvoidingView style={s.flex} behavior="padding">
-      <View style={s.page}>
-        <StatusBar barStyle="dark-content" backgroundColor={AUTH.white} />
+    <View style={s.page} onLayout={onPageLayout}>
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor="transparent"
+        translucent
+      />
+      <AuthGlows />
 
-        {/* The website's two soft glows */}
-        <LinearGradient
-          pointerEvents="none"
-          colors={['rgba(13,148,136,0.16)', 'rgba(13,148,136,0.05)', 'rgba(13,148,136,0)']}
-          locations={[0, 0.45, 1]}
-          start={{ x: 1, y: 0 }}
-          end={{ x: 0.15, y: 0.6 }}
-          style={s.glowTeal}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={['rgba(134,168,58,0.15)', 'rgba(134,168,58,0.05)', 'rgba(134,168,58,0)']}
-          locations={[0, 0.45, 1]}
-          start={{ x: 0, y: 1 }}
-          end={{ x: 0.85, y: 0.35 }}
-          style={s.glowOlive}
-        />
-
-        {/* The header bar, as the app's other screens have it: back on the
-            left, the screen's name in the middle. */}
-        {title ? (
-          <View style={[s.bar, { paddingTop: insets.top, height: insets.top + 60 }]}>
-            <View style={s.barSide}>{onBack ? backButton(s.barBack, 'chevron-back', 22) : null}</View>
-            <Text style={s.barTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
-              {title}
-            </Text>
-            <View style={s.barSide} />
+      {/* Everything keeps clear of the status bar; only the glow goes under it. */}
+      <View
+        style={[
+          s.flex,
+          { paddingTop: insets.top, paddingBottom: keyboardCover },
+        ]}
+      >
+        {/* The back button stays put at the top left — it never scrolls away
+            or gets cut. */}
+        {onBack ? (
+          <View style={s.topRow}>
+            <TouchableOpacity
+              style={s.back}
+              onPress={onBack}
+              activeOpacity={0.8}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel="Back"
+            >
+              <VectorIcon
+                iconSet="Ionicons"
+                iconName="chevron-back"
+                size={22}
+                color={AUTH.teal700}
+              />
+            </TouchableOpacity>
           </View>
         ) : null}
 
         <ScrollView
-          ref={scrollRef as any}
-          contentContainerStyle={[s.scroll, { paddingTop: title ? 0 : insets.top + 14 }]}
+          ref={scrollRef}
+          contentContainerStyle={[s.scroll, !onBack && s.scrollNoBack]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          // An error showing up under a field while typing, or the logo going
+          // away for the keyboard: keep the button in view.
+          onContentSizeChange={showFormEnd}
         >
-          {title ? null : onBack ? backButton(s.back, 'arrow-back', 20) : <View style={s.backSpace} />}
-
           {/* The form straight on the page: logo, heading, line, fields, buttons. */}
           <View style={s.form}>{children}</View>
 
-          {/* Room to scroll the button above the keyboard */}
-          <View style={s.keyboardSpace} />
+          {/* The link, at the bottom centre — right above the keyboard while it is up. */}
+          {footer ? <View style={s.footer}>{footer}</View> : null}
         </ScrollView>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 };
 
+// ── A heading whose last word is teal (sign-in screens, onboarding) ──────────
+export const AuthTitle = ({
+  lead,
+  accent,
+  size = 30,
+}: {
+  lead: string;
+  accent: string;
+  size?: number;
+}) => (
+  <Text
+    style={[s.title, { fontSize: size, lineHeight: Math.round(size * 1.2) }]}
+  >
+    {lead ? `${lead} ` : ''}
+    <Text style={s.titleAccent}>{accent}</Text>
+  </Text>
+);
+
+// Whether the keyboard is up.
+const useKeyboardUp = () => {
+  const [up, setUp] = useState(Keyboard.isVisible());
+  useEffect(() => {
+    const subs = [
+      Keyboard.addListener('keyboardDidShow', () => setUp(true)),
+      Keyboard.addListener('keyboardDidHide', () => setUp(false)),
+    ];
+    return () => subs.forEach(sub => sub.remove());
+  }, []);
+  return up;
+};
+
 // ── Logo, heading with its teal word, the grey line under it ─────────────────
+// The logo steps aside while the keyboard is up, so the heading, the fields
+// and the button all fit above it.
 export const AuthHeading = ({
   lead,
   accent,
   sub,
-  onSubLayout,
 }: {
   lead: string;
   accent: string;
   sub: React.ReactNode;
-  /** The line's y inside the card — screens scroll to it over the keyboard. */
-  onSubLayout?: (y: number) => void;
-}) => (
-  <View style={s.head}>
-    <Image source={require('../../assets/logo.png')} style={s.logo} />
-    <Text style={s.title}>
-      {lead} <Text style={s.titleAccent}>{accent}</Text>
-    </Text>
-    <Text style={s.sub} onLayout={e => onSubLayout?.(e.nativeEvent.layout.y)}>
-      {sub}
-    </Text>
-  </View>
-);
+}) => {
+  const keyboardUp = useKeyboardUp();
+  return (
+    <View style={s.head}>
+      {keyboardUp ? null : (
+        <Image source={require('../../assets/logo.png')} style={s.logo} />
+      )}
+      <AuthTitle lead={lead} accent={accent} />
+      <Text
+        style={s.sub}
+        numberOfLines={2}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+      >
+        {sub}
+      </Text>
+    </View>
+  );
+};
 
 // ── Field: pill with its name on the border ───────────────────────────────────
 type FieldProps = Omit<TextInputProps, 'style' | 'secureTextEntry'> & {
@@ -228,8 +350,16 @@ export const AuthField = forwardRef<TextInput, FieldProps>(
 );
 
 // ── A message under the code boxes or the button ─────────────────────────────
-export const AuthError = ({ children, center }: { children?: string; center?: boolean }) =>
-  children ? <Text style={[s.error, center && s.errorCenter]}>{children}</Text> : null;
+export const AuthError = ({
+  children,
+  center,
+}: {
+  children?: string;
+  center?: boolean;
+}) =>
+  children ? (
+    <Text style={[s.error, center && s.errorCenter]}>{children}</Text>
+  ) : null;
 
 // ── The website's teal pill button ───────────────────────────────────────────
 export const AuthButton = ({
@@ -257,7 +387,7 @@ export const AuthButton = ({
   </TouchableOpacity>
 );
 
-// ── Links: teal ("Forgot password?", "Resend OTP") and quiet grey ("Back to login") ──
+// ── Links: teal ("Forgot password?", "Resend OTP", "Back to login") or quiet grey ──
 export const AuthLink = ({
   title,
   onPress,
@@ -280,7 +410,13 @@ export const AuthLink = ({
 );
 
 /** "Resend OTP in 1:58" (grey, the time teal) — or the Resend OTP link once it may. */
-export const ResendLine = ({ seconds, onResend }: { seconds: number; onResend: () => void }) => {
+export const ResendLine = ({
+  seconds,
+  onResend,
+}: {
+  seconds: number;
+  onResend: () => void;
+}) => {
   const min = Math.floor(seconds / 60);
   const sec = seconds % 60;
   return (
@@ -418,49 +554,32 @@ export const FORM_SIDE = 24;
 const s = StyleSheet.create({
   flex: { flex: 1 },
   page: { flex: 1, backgroundColor: AUTH.white, overflow: 'hidden' },
-  glowTeal: { position: 'absolute', top: 0, right: 0, width: '100%', height: '62%' },
-  glowOlive: { position: 'absolute', bottom: 0, left: 0, width: '100%', height: '55%' },
+  // Each glow spans the whole page and fades out inside it, so no edge of
+  // its box shows on the page now that no card covers them.
+  glow: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
 
-  // The header bar: as components/Header draws it (60 high, a round back
-  // button, the name in the middle in the heading font), in the auth colours.
-  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
-  barSide: { width: 36 },
-  barBack: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: AUTH.white,
-    borderWidth: 1,
-    borderColor: AUTH.line,
-  },
-  barTitle: {
-    flex: 1,
-    textAlign: 'center',
-    marginHorizontal: 8,
-    fontFamily: FONT_HEADING,
-    fontSize: 18,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-    color: AUTH.ink,
-  },
-
-  scroll: { flexGrow: 1, paddingBottom: 20 },
+  scroll: { flexGrow: 1, paddingBottom: 22 },
+  // Without a back button the logo sits as low as it would under one.
+  scrollNoBack: { paddingTop: 54 },
+  topRow: { paddingTop: 10, paddingBottom: 2 },
+  // The back button: a white circle with a soft teal-tinted shadow and a teal
+  // chevron, at the top left.
   back: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: AUTH.white,
-    marginLeft: 16,
-    boxShadow: '0 4px 14px -4px rgba(12,38,32,0.22)',
+    marginLeft: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(13,148,136,0.14)',
+    boxShadow: '0 6px 16px -6px rgba(12,38,32,0.25)',
   },
-  backSpace: { height: 40 },
+  // Pushed to the bottom of the page; right above the keyboard while it is up.
+  footer: { marginTop: 'auto', paddingTop: 22, alignItems: 'center' },
 
   form: { paddingHorizontal: FORM_SIDE, paddingTop: 24 },
-  keyboardSpace: { height: 90 },
 
   head: { alignItems: 'center', marginBottom: 30 },
   logo: { width: 60, height: 60, resizeMode: 'contain', marginBottom: 16 },
@@ -477,9 +596,10 @@ const s = StyleSheet.create({
   // Its own family too: every Text gets Geist first (utils/appFont), so a
   // nested one would not inherit the heading's.
   titleAccent: { fontFamily: FONT_HEADING, color: AUTH.teal },
+  // Two lines at most (it shrinks a little before it would take a third).
   sub: {
     marginTop: 10,
-    maxWidth: 300,
+    maxWidth: 330,
     fontSize: 14,
     lineHeight: 21,
     color: AUTH.muted,
@@ -497,7 +617,13 @@ const s = StyleSheet.create({
     gap: 10,
     backgroundColor: AUTH.white,
   },
-  input: { flex: 1, height: '100%', paddingVertical: 0, paddingHorizontal: 0, fontSize: 15 },
+  input: {
+    flex: 1,
+    height: '100%',
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    fontSize: 15,
+  },
   fieldName: {
     position: 'absolute',
     top: 1,
@@ -509,9 +635,22 @@ const s = StyleSheet.create({
     lineHeight: 14,
     fontWeight: '600',
   },
-  fieldError: { marginTop: 6, marginLeft: 22, fontSize: 12, lineHeight: 16, color: AUTH.red },
+  fieldError: {
+    marginTop: 6,
+    marginLeft: 22,
+    fontSize: 12,
+    lineHeight: 16,
+    color: AUTH.red,
+  },
 
-  error: { marginTop: -6, marginBottom: 14, fontSize: 12, lineHeight: 16, color: AUTH.red, marginLeft: 22 },
+  error: {
+    marginTop: -6,
+    marginBottom: 14,
+    fontSize: 12,
+    lineHeight: 16,
+    color: AUTH.red,
+    marginLeft: 22,
+  },
   errorCenter: { marginLeft: 0, marginTop: 0, textAlign: 'center' },
 
   button: {
@@ -523,7 +662,12 @@ const s = StyleSheet.create({
     boxShadow: '0 12px 26px -12px rgba(13,148,136,0.7)',
   },
   buttonDisabled: { opacity: 0.6, boxShadow: 'none' },
-  buttonText: { color: AUTH.white, fontSize: 16, fontWeight: '600', letterSpacing: -0.1 },
+  buttonText: {
+    color: AUTH.white,
+    fontSize: 16,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+  },
 
   accent: { fontSize: 14, fontWeight: '600', color: AUTH.teal700 },
   quiet: { fontSize: 14, color: AUTH.muted, textAlign: 'center' },
@@ -544,5 +688,9 @@ const s = StyleSheet.create({
     color: AUTH.ink,
   },
   otpBoxFilled: { backgroundColor: AUTH.teal50, color: AUTH.teal },
-  otpBoxBad: { borderColor: AUTH.red, backgroundColor: AUTH.white, color: AUTH.red },
+  otpBoxBad: {
+    borderColor: AUTH.red,
+    backgroundColor: AUTH.white,
+    color: AUTH.red,
+  },
 });

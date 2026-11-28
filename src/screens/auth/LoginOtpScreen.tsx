@@ -1,5 +1,5 @@
-import { View, ScrollView, useWindowDimensions, StyleSheet } from 'react-native';
-import React, { useState, useEffect, useRef } from 'react';
+import { View, useWindowDimensions, StyleSheet } from 'react-native';
+import React, { useState, useEffect } from 'react';
 import { CommonActions, useNavigation, useRoute } from '@react-navigation/native';
 import { verifyLoginOtp, resendLoginOtp } from '../../api/authApi';
 import {
@@ -33,7 +33,6 @@ const LoginOtpScreen = () => {
   const route = useRoute<any>();
   const { email, mobile, userId, otpToken, resendIn } = route.params as Params;
 
-  const scrollRef = useRef<ScrollView>(null);
   const { width: windowWidth } = useWindowDimensions();
   const rowWidth = windowWidth - FORM_SIDE * 2;
 
@@ -43,14 +42,6 @@ const LoginOtpScreen = () => {
   const [error, setError] = useState('');
   // Red boxes after a wrong code, until a digit is typed again.
   const [codeBad, setCodeBad] = useState(false);
-
-  const subYRef = useRef(0);
-  const scrollFormIntoView = () => {
-    setTimeout(
-      () => scrollRef.current?.scrollTo({ y: Math.max(subYRef.current, 0), animated: true }),
-      150,
-    );
-  };
 
   // Resend countdown.
   useEffect(() => {
@@ -97,14 +88,14 @@ const LoginOtpScreen = () => {
   };
 
   return (
-    <AuthPage scrollRef={scrollRef} onBack={() => navigation.goBack()}>
+    <AuthPage
+      onBack={() => navigation.goBack()}
+      footer={<AuthLink title="Back to login" onPress={() => navigation.goBack()} />}
+    >
       <AuthHeading
         lead="Verify"
         accent="OTP"
-        sub={`Enter the 6-digit code sent to ${sentToLine(email, mobile)}.`}
-        onSubLayout={y => {
-          subYRef.current = y;
-        }}
+        sub={`Enter the code sent to ${sentToLine(email, mobile)}.`}
       />
 
       <OtpBoxes
@@ -115,7 +106,6 @@ const LoginOtpScreen = () => {
           setError('');
           setCodeBad(false);
         }}
-        onBoxFocus={scrollFormIntoView}
       />
       <AuthError center>{error}</AuthError>
       {!!error && <View style={styles.gap} />}
@@ -128,10 +118,6 @@ const LoginOtpScreen = () => {
       />
 
       <ResendLine seconds={timer} onResend={handleResend} />
-
-      <View style={styles.back}>
-        <AuthLink title="Back to login" quiet onPress={() => navigation.goBack()} />
-      </View>
     </AuthPage>
   );
 };
@@ -140,5 +126,4 @@ export default LoginOtpScreen;
 
 const styles = StyleSheet.create({
   gap: { height: 14 },
-  back: { alignItems: 'center', marginTop: 12 },
 });

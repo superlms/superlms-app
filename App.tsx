@@ -35,11 +35,18 @@ const PUBLIC_ROUTES = new Set([
   'ForgotPassword',
 ]);
 
+// Screens that draw under the status bar themselves: the sign-in look's soft
+// glow reaches up into it (screens/auth/authLook), so the root leaves them
+// unpadded on top and paints no strip there.
+const FULL_BLEED_ROUTES = new Set(['Onboarding', 'Login', 'LoginOtp', 'ForgotPassword']);
+
 const AppInner = () => {
   const [inMainApp, setInMainApp] = useState(false);
+  const [fullBleed, setFullBleed] = useState(false);
   // Avoid spamming setState every navigation event when the answer hasn't
   // changed (and it changes only a handful of times per session).
   const lastValue = useRef(false);
+  const lastBleed = useRef(false);
   const insets = useSafeAreaInsets();
 
   const recheckRoute = useCallback(() => {
@@ -48,6 +55,11 @@ const AppInner = () => {
     if (next !== lastValue.current) {
       lastValue.current = next;
       setInMainApp(next);
+    }
+    const bleed = !!name && FULL_BLEED_ROUTES.has(name);
+    if (bleed !== lastBleed.current) {
+      lastBleed.current = bleed;
+      setFullBleed(bleed);
     }
   }, []);
 
@@ -60,7 +72,7 @@ const AppInner = () => {
     <View
       style={[
         styles.safeArea,
-        { paddingTop: insets.top, backgroundColor: theme.colors.statusBar },
+        { paddingTop: fullBleed ? 0 : insets.top, backgroundColor: theme.colors.statusBar },
       ]}
     >
       <StatusBar

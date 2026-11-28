@@ -1,4 +1,4 @@
-import { View, TextInput, ScrollView, StyleSheet } from 'react-native';
+import { View, TextInput, StyleSheet } from 'react-native';
 import React, { useRef, useState } from 'react';
 import { CommonActions, useNavigation } from '@react-navigation/native';
 import { login, type UserRole } from '../../api/authApi';
@@ -24,26 +24,16 @@ const fieldFor = (msg: string): 'identifier' | 'password' =>
   /password/i.test(msg) ? 'password' : 'identifier';
 
 // Login in the website's look (./authLook): the logo, "Welcome back", two
-// pill fields with their names on the border, Forgot password?, Continue.
+// pill fields with their names on the border, Continue — and Forgot password?
+// at the bottom centre.
 const LoginScreen = () => {
   const navigation = useNavigation<any>();
-  const scrollRef = useRef<ScrollView>(null);
   const passwordRef = useRef<TextInput>(null);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   // One message at a time, under the field it belongs to.
   const [error, setError] = useState<{ field: 'identifier' | 'password'; text: string } | null>(null);
-
-  // Edge-to-edge Android ignores adjustResize, so scroll the form above the
-  // keyboard ourselves once the keyboard animation has started.
-  const subYRef = useRef(0);
-  const scrollFormIntoView = () => {
-    setTimeout(
-      () => scrollRef.current?.scrollTo({ y: Math.max(subYRef.current, 0), animated: true }),
-      150,
-    );
-  };
 
   const canSubmit = !loading && !!identifier.trim() && !!password.trim();
 
@@ -108,14 +98,23 @@ const LoginScreen = () => {
   };
 
   return (
-    <AuthPage scrollRef={scrollRef}>
+    <AuthPage
+      footer={
+        <AuthLink
+          title="Forgot password?"
+          onPress={() =>
+            // Whatever they typed here carries over to the reset.
+            navigation.navigate('ForgotPassword', {
+              identifier: identifier.trim() || undefined,
+            })
+          }
+        />
+      }
+    >
       <AuthHeading
         lead="Welcome"
         accent="back"
-        sub="Enter your credentials to log in to the SuperLMS app and access your school account."
-        onSubLayout={y => {
-          subYRef.current = y;
-        }}
+        sub="Log in to the SuperLMS app to access your school account."
       />
 
       <AuthField
@@ -127,7 +126,6 @@ const LoginScreen = () => {
           if (error?.field === 'identifier') setError(null);
         }}
         error={error?.field === 'identifier' ? error.text : undefined}
-        onFocus={scrollFormIntoView}
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="next"
@@ -146,7 +144,6 @@ const LoginScreen = () => {
           if (error?.field === 'password') setError(null);
         }}
         error={error?.field === 'password' ? error.text : undefined}
-        onFocus={scrollFormIntoView}
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="go"
@@ -155,18 +152,7 @@ const LoginScreen = () => {
         }}
       />
 
-      <View style={styles.forgotRow}>
-        <AuthLink
-          title="Forgot password?"
-          onPress={() =>
-            // Whatever they typed here carries over to the reset.
-            navigation.navigate('ForgotPassword', {
-              identifier: identifier.trim() || undefined,
-            })
-          }
-        />
-      </View>
-
+      <View style={styles.beforeButton} />
       <AuthButton title="Continue" onPress={handleLogin} disabled={!canSubmit} loading={loading} />
     </AuthPage>
   );
@@ -175,5 +161,5 @@ const LoginScreen = () => {
 export default LoginScreen;
 
 const styles = StyleSheet.create({
-  forgotRow: { alignItems: 'flex-end', marginTop: -6, marginBottom: 22 },
+  beforeButton: { height: 8 },
 });
