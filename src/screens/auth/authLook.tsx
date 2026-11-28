@@ -225,15 +225,18 @@ export const AuthTitle = ({
   lead,
   accent,
   size = 30,
+  twoLines,
 }: {
   lead: string;
   accent: string;
   size?: number;
+  /** The teal word(s) on a line of their own (the onboarding slides). */
+  twoLines?: boolean;
 }) => (
   <Text
     style={[s.title, { fontSize: size, lineHeight: Math.round(size * 1.2) }]}
   >
-    {lead ? `${lead} ` : ''}
+    {lead ? `${lead}${twoLines ? '\n' : ' '}` : ''}
     <Text style={s.titleAccent}>{accent}</Text>
   </Text>
 );
@@ -582,7 +585,7 @@ const s = StyleSheet.create({
   form: { paddingHorizontal: FORM_SIDE, paddingTop: 24 },
 
   head: { alignItems: 'center', marginBottom: 30 },
-  logo: { width: 60, height: 60, resizeMode: 'contain', marginBottom: 16 },
+  logo: { width: 80, height: 80, resizeMode: 'contain', marginBottom: 18 },
   // The website's display heading: Plus Jakarta Sans 800, tight.
   title: {
     fontFamily: FONT_HEADING,

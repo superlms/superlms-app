@@ -114,7 +114,7 @@ const LoginScreen = () => {
       <AuthHeading
         lead="Welcome"
         accent="back"
-        sub="Log in to the SuperLMS app to access your school account."
+        sub="Enter your admission number or username and password to log in to your SuperLMS account."
       />
 
       <AuthField

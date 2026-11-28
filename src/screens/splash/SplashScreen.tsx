@@ -3,13 +3,17 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { Storage } from '../../utils/storage';
 import { playUpdateAppReady } from '../../utils/playUpdate';
 import { studentMustPayFirst } from '../../api/platformFeeApi';
+import { AUTH, AuthGlows } from '../auth/authLook';
 
 /**
- * The logo on a white page, "Made with ❤️ in India" at the foot.
+ * The logo on a white page, "Made with ❤️ in India" at the foot — in the
+ * website's colours, as the sign-in screens and the onboarding are: the page's
+ * light teal and olive glow (up under the status bar too, App.tsx), a teal
+ * glow and ring behind the logo, the website's grey for the footer.
  *
  * Every step eases in and out of the next, with nothing popping or snapping:
  * the page brightens from the phone's launch grey to white, the logo rises
- * and settles into place over a soft violet glow, breathes once as a thin
+ * and settles into place over a soft teal glow, breathes once as a thin
  * ring drifts out from behind it, then the logo, glow and footer lift away
  * together into plain white for the next screen to come in on. The motion
  * waits for the logo image, so it never starts on a blank frame, and where
@@ -21,7 +25,7 @@ import { studentMustPayFirst } from '../../api/platformFeeApi';
 const LOGO = 200;
 // The glow and the ring behind the mark.
 const DISC = 136;
-const VIOLET = '124, 77, 255';
+const TEAL = '13, 148, 136';
 // Android's launch window, under the app until the first screen draws.
 const LAUNCH_GREY = '#FAFAFA';
 
@@ -152,7 +156,9 @@ const SplashScreen = ({ navigation }: any) => {
 
   return (
     <View style={styles.container}>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.paper, { opacity: paper }]} />
+      <Animated.View style={[StyleSheet.absoluteFill, styles.paper, { opacity: paper }]}>
+        <AuthGlows />
+      </Animated.View>
 
       <View style={styles.stage}>
         <Animated.View style={[styles.disc, styles.glow, glowStyle]} />
@@ -180,7 +186,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: LAUNCH_GREY,
   },
-  paper: { backgroundColor: '#FFFFFF' },
+  paper: { backgroundColor: AUTH.white },
 
   // The logo, with the glow and the ring centred behind it
   stage: { width: LOGO, height: LOGO, alignItems: 'center', justifyContent: 'center' },
@@ -193,8 +199,8 @@ const styles = StyleSheet.create({
     height: DISC,
     borderRadius: DISC / 2,
   },
-  glow: { backgroundColor: `rgba(${VIOLET}, 0.08)` },
-  ring: { borderWidth: 1.5, borderColor: `rgba(${VIOLET}, 0.3)` },
+  glow: { backgroundColor: `rgba(${TEAL}, 0.08)` },
+  ring: { borderWidth: 1.5, borderColor: `rgba(${TEAL}, 0.3)` },
 
   bottom: {
     position: 'absolute',
@@ -203,7 +209,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   footer: {
-    color: '#475569',
+    color: AUTH.muted,
     fontSize: 13,
     fontWeight: '500',
     letterSpacing: 0.2,

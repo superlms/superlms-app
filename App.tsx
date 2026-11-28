@@ -36,17 +36,18 @@ const PUBLIC_ROUTES = new Set([
 ]);
 
 // Screens that draw under the status bar themselves: the sign-in look's soft
-// glow reaches up into it (screens/auth/authLook), so the root leaves them
-// unpadded on top and paints no strip there.
-const FULL_BLEED_ROUTES = new Set(['Onboarding', 'Login', 'LoginOtp', 'ForgotPassword']);
+// glow reaches up into it (screens/auth/authLook; the splash too), so the root
+// leaves them unpadded on top and paints no strip there.
+const FULL_BLEED_ROUTES = new Set(['Splash', 'Onboarding', 'Login', 'LoginOtp', 'ForgotPassword']);
 
 const AppInner = () => {
   const [inMainApp, setInMainApp] = useState(false);
-  const [fullBleed, setFullBleed] = useState(false);
+  // The app always opens on the splash, which is drawn full-bleed.
+  const [fullBleed, setFullBleed] = useState(true);
   // Avoid spamming setState every navigation event when the answer hasn't
   // changed (and it changes only a handful of times per session).
   const lastValue = useRef(false);
-  const lastBleed = useRef(false);
+  const lastBleed = useRef(true);
   const insets = useSafeAreaInsets();
 
   const recheckRoute = useCallback(() => {

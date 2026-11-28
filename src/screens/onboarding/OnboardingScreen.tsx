@@ -4,7 +4,6 @@ import {
   Text,
   View,
   FlatList,
-  Image,
   ListRenderItem,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -24,50 +23,110 @@ type Slide = {
   accent: string;
   desc: string;
   lottie: any;
+  /** Where the drawing sits inside its animation's canvas: [left, top, right,
+   *  bottom] as fractions (measured on a phone). */
+  art: [number, number, number, number];
 };
+
+// An illustration without its own background layer (a white square, a lilac
+// blob, a grey shelf): on the glowing page those showed up as patches. Each
+// is the bottom layer, nothing is parented to it, so the rest plays as before.
+const withoutBackground = (animation: any, backgroundLayer: string) => ({
+  ...animation,
+  layers: animation.layers.filter((layer: any) => layer.nm !== backgroundLayer),
+});
 
 const DATA: Slide[] = [
   {
     id: '1',
     lead: 'Communication &',
     accent: 'Administration',
-    desc: 'Announcements, policies and messages for students, teachers and admins in one place.',
-    lottie: require('../../assets/lottiefiles/onboard1.json'),
+    desc: 'Manage announcements, policies and messages from one platform, so information flows clearly, essential details are easy to find, and students, teachers and admins stay closely engaged.',
+    lottie: withoutBackground(require('../../assets/lottiefiles/onboard1.json'), 'white bg'),
+    art: [0.031, 0.253, 0.91, 0.794],
   },
   {
     id: '2',
-    lead: 'All-in-One Academic',
-    accent: 'Hub',
-    desc: 'Homework, exams, results and attendance together in one simple platform.',
-    lottie: require('../../assets/lottiefiles/onboard2.json'),
+    lead: 'Complete School',
+    accent: 'Management',
+    desc: 'Homework, exams, results, attendance and more come together in one simple platform, built to keep every part of your school clear, efficient and running smoothly for everyone, every day.',
+    lottie: withoutBackground(require('../../assets/lottiefiles/onboard2.json'), 'Bg'),
+    art: [0.081, 0.135, 0.944, 0.927],
   },
   {
     id: '3',
     lead: 'Student & Teacher',
     accent: 'Management',
-    desc: 'Attendance, fees, homework and records for students and teachers, made easy.',
-    lottie: require('../../assets/lottiefiles/onboard3.json'),
+    desc: 'Manage students and teachers with tools for attendance, fees, homework and records, track their performance, and simplify daily admin tasks for smoother academic operations all year.',
+    lottie: withoutBackground(
+      require('../../assets/lottiefiles/onboard3.json'),
+      'Background Complete',
+    ),
+    art: [0.042, 0.042, 0.972, 0.976],
   },
   {
     id: '4',
     lead: 'Unified',
     accent: 'Dashboard',
-    desc: 'All your tools, updates and analytics in one dashboard, always up to date.',
-    lottie: require('../../assets/lottiefiles/onboard4.json'),
+    desc: 'Reach every tool, update, analytic and setting from one central dashboard, so students, teachers and admins stay connected, organised and productive throughout the school day, wherever they are.',
+    lottie: withoutBackground(require('../../assets/lottiefiles/onboard4.json'), 'White BG'),
+    art: [0, 0.13, 0.998, 0.834],
   },
 ];
 
-// The four intro slides in the sign-in screens' look (../auth/authLook):
-// a white page with the website's light teal and olive glows (up under the
-// status bar too), the logo on top, then each slide's illustration, a heavy
-// heading whose last word is teal and a quiet grey line of two lines at most,
-// the dots (teal for this one) and the teal Continue pill.
+// One illustration, the same size as the others: the four animations have
+// canvases of different sizes with different empty margins, so each is scaled
+// by its drawing (Slide.art), not its canvas — every drawing gets the same
+// area (within the box), centred in a box of the same height.
+const Illustration = ({ slide, width, height }: { slide: Slide; width: number; height: number }) => {
+  const { w, h } = slide.lottie;
+  const [x0, y0, x1, y1] = slide.art;
+  const drawW = (x1 - x0) * w;
+  const drawH = (y1 - y0) * h;
+  const area = (height * 1.03) ** 2;
+  const k = Math.min(Math.sqrt(area / (drawW * drawH)), (width * 0.92) / drawW, height / drawH);
+  return (
+    <View style={[styles.art, { width, height }]}>
+      <LottieView
+        source={slide.lottie}
+        autoPlay
+        loop
+        style={[
+          styles.artAnim,
+          {
+            width: w * k,
+            height: h * k,
+            left: width / 2 - ((x0 + x1) / 2) * w * k,
+            top: height / 2 - ((y0 + y1) / 2) * h * k,
+          },
+        ]}
+      />
+    </View>
+  );
+};
+
+// The heading keeps room for two lines and the text under it for four, so every
+// slide ends at the same height and the dots sit right under the line.
+const TITLE_SIZE = 26;
+const TITLE_BOX = Math.round(TITLE_SIZE * 1.2) * 2;
+const DESC_BOX = 21 * 4;
+
+// The four intro slides in the sign-in screens' look (../auth/authLook): a
+// white page with the website's light teal and olive glows (up under the
+// status bar too); near the top each slide's illustration (no background of
+// its own), a heavy heading on two lines whose last word is teal and a grey
+// text of four full lines; right under it the dots, which stay put while the slides
+// move; and the teal Continue pill near the bottom.
 const OnboardingScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const flatListRef = useRef<FlatList<Slide>>(null);
   const [index, setIndex] = useState<number>(0);
+
+  // The illustrations' box: as tall as the screen allows.
+  const illustrationHeight = Math.round(Math.min(234, Math.max(160, height * 0.28)));
+  const slideHeight = illustrationHeight + 24 + TITLE_BOX + 10 + DESC_BOX;
 
   // Sync index on manual swipe
   const onMomentumScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -89,15 +148,12 @@ const OnboardingScreen: React.FC = () => {
   }, [index]);
 
   const renderItem: ListRenderItem<Slide> = ({ item }) => (
-    <View style={[styles.slide, { width }]}>
-      <LottieView
-        source={item.lottie}
-        autoPlay
-        loop
-        style={[styles.illustration, { width: width * 0.74 }]}
-      />
-      <AuthTitle lead={item.lead} accent={item.accent} size={26} />
-      <Text style={styles.desc} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>
+    <View style={[styles.slide, { width, height: slideHeight }]}>
+      <Illustration slide={item} width={width - FORM_SIDE * 2} height={illustrationHeight} />
+      <View style={styles.titleBox}>
+        <AuthTitle lead={item.lead} accent={item.accent} size={TITLE_SIZE} twoLines />
+      </View>
+      <Text style={styles.desc} numberOfLines={4} adjustsFontSizeToFit minimumFontScale={0.8}>
         {item.desc}
       </Text>
     </View>
@@ -105,17 +161,14 @@ const OnboardingScreen: React.FC = () => {
 
   return (
     <View style={styles.page}>
-      <StatusBar barStyle="dark-content" backgroundColor={AUTH.white} translucent />
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
       <AuthGlows />
 
-      {/* The page reaches up under the status bar (App.tsx), so the glow shows there. */}
-      <View style={[styles.top, { paddingTop: insets.top + 28 }]}>
-        <Image source={require('../../assets/logo.png')} style={styles.logo} />
-      </View>
-
+      {/* The page reaches up under the status bar (App.tsx), so the glow shows
+          there; the slides start just below it. */}
       <FlatList
         ref={flatListRef}
-        style={styles.list}
+        style={[styles.list, { marginTop: insets.top + 64, height: slideHeight }]}
         data={DATA}
         horizontal
         pagingEnabled
@@ -126,6 +179,7 @@ const OnboardingScreen: React.FC = () => {
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
       />
 
+      {/* Right under the line, and still while the slides move. */}
       <View style={styles.dots}>
         {DATA.map((_, i) => (
           <View key={i} style={[styles.dot, i === index && styles.dotOn]} />
@@ -150,19 +204,14 @@ export default OnboardingScreen;
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: AUTH.white, overflow: 'hidden' },
 
-  top: { alignItems: 'center' },
-  logo: { width: 60, height: 60, resizeMode: 'contain' },
-
-  list: { flex: 1 },
-  slide: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: FORM_SIDE,
-  },
-  illustration: { height: 280, marginBottom: 26 },
+  list: { flexGrow: 0 },
+  slide: { alignItems: 'center', paddingHorizontal: FORM_SIDE },
+  art: { overflow: 'hidden' },
+  artAnim: { position: 'absolute' },
+  // Two lines' room; a one-line heading sits right above the grey line.
+  titleBox: { height: TITLE_BOX, marginTop: 24, justifyContent: 'flex-end' },
   desc: {
-    marginTop: 12,
+    marginTop: 10,
     maxWidth: 330,
     fontSize: 14,
     lineHeight: 21,
@@ -170,9 +219,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  dots: { flexDirection: 'row', alignSelf: 'center', gap: 6, paddingVertical: 18 },
+  dots: { flexDirection: 'row', alignSelf: 'center', gap: 6, marginTop: 22 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: AUTH.line },
   dotOn: { width: 22, backgroundColor: AUTH.teal },
 
-  bottom: { paddingHorizontal: FORM_SIDE, paddingBottom: 28 },
+  // Continue, a little above the bottom.
+  bottom: { marginTop: 'auto', paddingHorizontal: FORM_SIDE, paddingBottom: 56 },
 });
