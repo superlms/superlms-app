@@ -73,23 +73,41 @@ function hermescPath() {
   return p;
 }
 
-async function getPublishedVersion() {
+// The version published now, read from the bucket itself rather than through
+// cdn.superlms.in. Through the CDN, any failure — the domain not resolving
+// (it was on hold at the registrar from 2026-12-13), the box restarting — read
+// as "nothing published yet" and the release went out as baseline + 1 (v16),
+// under the v19 phones already have: they never take a lower version. Only a
+// manifest that truly isn't there means a first release; anything else stops.
+function getPublishedVersion() {
+  let out;
   try {
-    const res = await fetch(`${MANIFEST_URL}?t=${Date.now()}`, {
-      headers: { 'Cache-Control': 'no-cache' },
-    });
-    if (!res.ok) return 0;
-    const data = await res.json();
-    return Number(data?.version) || 0;
-  } catch {
-    return 0; // no manifest yet → this is the first release
+    out = execSync(
+      `aws s3 cp "s3://${S3_BUCKET}/${S3_PREFIX}/update.json" - ` +
+        `--profile ${AWS_PROFILE} --region ${S3_REGION}`,
+      { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+  } catch (err) {
+    const why = String(err?.stderr || err?.message || err);
+    if (/\(404\)|NoSuchKey|does not exist/i.test(why)) return 0; // first release
+    throw new Error(`Could not read the published manifest from S3, so not publishing:\n${why}`);
   }
+  let version;
+  try {
+    version = Number(JSON.parse(out)?.version);
+  } catch {
+    version = NaN;
+  }
+  if (!Number.isInteger(version) || version < 1) {
+    throw new Error(`The published manifest has no version, so not publishing:\n${out}`);
+  }
+  return version;
 }
 
 async function main() {
   // Fall back to the baseline so the very first release lands as baseline+1
   // (reaching devices already running the baked-in baseline bundle).
-  const published = (await getPublishedVersion()) || OTA_BASELINE_VERSION;
+  const published = getPublishedVersion() || OTA_BASELINE_VERSION;
   const nextVersion = published + 1;
   const zipName = `bundle-v${nextVersion}.zip`;
   const zipPath = join(DIST, zipName);

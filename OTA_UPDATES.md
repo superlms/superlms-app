@@ -12,8 +12,9 @@ exists it downloads silently and applies it on the **next cold start**.
 yarn ota:release
 ```
 
-That single command builds the production bundle, Hermes-compiles it, uploads it
-to S3, and refreshes CloudFront. Users get it the next time they open the app.
+That single command builds the production bundle, Hermes-compiles it and uploads
+it to S3 (the version it publishes is the one in the bucket's `update.json` + 1,
+read from S3 itself). Users get it the next time they open the app.
 No Play Console, no user "update" tap.
 
 Force an immediate restart on devices (for a critical fix):
@@ -45,7 +46,8 @@ keeps OTA bundles from landing on an incompatible native version.
 ## How it works (short)
 
 - Manifest: `https://cdn.superlms.in/ota/android/update.json`
-- Bundles: `s3://superlms-media-540361297670/ota/android/` → served via CloudFront
+- Bundles: `s3://superlms-media-277611627618/ota/android/` → served by the app
+  box (Caddy proxies cdn.superlms.in to the bucket; no CloudFront)
 - Library: [`react-native-ota-hot-update`](https://github.com/vantuan88291/react-native-ota-hot-update)
   (self-hosted) + `react-native-blob-util`
 - Safety: a bundle is only applied if the native app version matches, and if the
@@ -55,8 +57,8 @@ keeps OTA bundles from landing on an incompatible native version.
 
 ## Requirements to run `yarn ota:release`
 
-- AWS CLI configured with write access to the `superlms-media-540361297670`
-  bucket and the CloudFront distribution (already set up on the build machine).
+- AWS CLI profile `superlms-target` with read/write access to the
+  `superlms-media-277611627618` bucket (already set up on the build machine).
 
 ## iOS
 
