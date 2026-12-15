@@ -1,7 +1,7 @@
 import { View, TextInput, StyleSheet } from 'react-native';
 import React, { useRef, useState } from 'react';
 import { CommonActions, useNavigation } from '@react-navigation/native';
-import { login, type UserRole } from '../../api/authApi';
+import { login, gotNoAnswer, NO_ANSWER_MESSAGE, type UserRole } from '../../api/authApi';
 import { studentMustPayFirst } from '../../api/platformFeeApi';
 import { AuthPage, AuthHeading, AuthField, AuthButton, AuthLink } from './authLook';
 
@@ -87,10 +87,11 @@ const LoginScreen = () => {
       console.log('[Login] Error status:', err?.response?.status);
       console.log('[Login] Error data:', JSON.stringify(err?.response?.data, null, 2));
 
-      const msg: string =
-        err?.response?.data?.message ??
-        err?.response?.data?.error ??
-        'Login failed. Please check your credentials.';
+      const msg: string = gotNoAnswer(err)
+        ? NO_ANSWER_MESSAGE
+        : err?.response?.data?.message ??
+          err?.response?.data?.error ??
+          'Login failed. Please check your credentials.';
       setError({ field: fieldFor(msg), text: msg });
     } finally {
       setLoading(false);

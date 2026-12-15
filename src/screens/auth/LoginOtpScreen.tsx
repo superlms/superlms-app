@@ -1,7 +1,7 @@
 import { View, useWindowDimensions, StyleSheet } from 'react-native';
 import React, { useState, useEffect } from 'react';
 import { CommonActions, useNavigation, useRoute } from '@react-navigation/native';
-import { verifyLoginOtp, resendLoginOtp } from '../../api/authApi';
+import { verifyLoginOtp, resendLoginOtp, gotNoAnswer, NO_ANSWER_MESSAGE } from '../../api/authApi';
 import {
   AuthPage,
   AuthHeading,
@@ -63,6 +63,11 @@ const LoginOtpScreen = () => {
         }),
       );
     } catch (e: any) {
+      // No answer says nothing about the code: the boxes stay as they are.
+      if (gotNoAnswer(e)) {
+        setError(NO_ANSWER_MESSAGE);
+        return;
+      }
       setCodeBad(true);
       setError(e?.response?.data?.message ?? e?.message ?? 'Invalid OTP. Please try again.');
     } finally {
@@ -77,7 +82,9 @@ const LoginOtpScreen = () => {
       setError('');
       setCodeBad(false);
     } catch (e: any) {
-      const msg = e?.response?.data?.message ?? e?.message ?? 'Failed to resend OTP.';
+      const msg = gotNoAnswer(e)
+        ? NO_ANSWER_MESSAGE
+        : e?.response?.data?.message ?? e?.message ?? 'Failed to resend OTP.';
       // The backend throttles OTP requests; sync our countdown to it.
       const waitMatch = String(msg).match(/(\d+)\s*second/i);
       if (waitMatch) {

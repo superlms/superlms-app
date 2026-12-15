@@ -291,6 +291,15 @@ export const accountsLogin = async (
   return { token, user };
 };
 
+// ─── A request that got no answer ────────────────────────────────────────────
+// No reply at all — the phone offline, or the server out of reach — is not a
+// wrong password or a wrong code. The sign-in screens say this instead of
+// "check your credentials" (Login) or axios' bare "Network Error".
+export const NO_ANSWER_MESSAGE =
+  "Couldn't reach SuperLMS. Check your internet connection and try again.";
+
+export const gotNoAnswer = (e: any): boolean => !!e?.isAxiosError && !e?.response;
+
 // ─── Forgot Password ──────────────────────────────────────────────────────────
 // Identified as at login — a student's admission number, a teacher's username,
 // a school account's email — and the code goes to the address the school has

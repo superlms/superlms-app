@@ -7,6 +7,8 @@ import {
   verifyOtp,
   resendOtp,
   changePassword,
+  gotNoAnswer,
+  NO_ANSWER_MESSAGE,
 } from '../../api/authApi';
 import { addAccount } from '../../api/switchAccountApi';
 import { upsertAccount } from '../../utils/accountStore';
@@ -178,7 +180,9 @@ const ForgotPasswordScreen = () => {
     } catch (e: any) {
       console.log('[ForgotPassword] ❌ Error:', JSON.stringify(e?.response?.data, null, 2));
       setError(
-        e?.response?.data?.message ?? e?.message ?? 'Failed to send OTP. Please try again.',
+        gotNoAnswer(e)
+          ? NO_ANSWER_MESSAGE
+          : e?.response?.data?.message ?? e?.message ?? 'Failed to send OTP. Please try again.',
       );
     } finally {
       setLoading(false);
@@ -215,7 +219,9 @@ const ForgotPasswordScreen = () => {
       setCodeBad(false);
     } catch (e: any) {
       console.log('[ResendOTP] ❌ Error:', JSON.stringify(e?.response?.data, null, 2));
-      const msg = e?.response?.data?.message ?? e?.message ?? 'Failed to resend OTP.';
+      const msg = gotNoAnswer(e)
+        ? NO_ANSWER_MESSAGE
+        : e?.response?.data?.message ?? e?.message ?? 'Failed to resend OTP.';
       // The backend throttles OTP requests ("Please wait N seconds before
       // requesting a new OTP."). Sync our countdown to it so Resend hides
       // until it will succeed.
@@ -234,6 +240,11 @@ const ForgotPasswordScreen = () => {
       await verifyOtp(otp, userId, otpToken);
       goToStep(3);
     } catch (e: any) {
+      // No answer says nothing about the code: the boxes stay as they are.
+      if (gotNoAnswer(e)) {
+        setError(NO_ANSWER_MESSAGE);
+        return;
+      }
       setCodeBad(true);
       setError(e?.response?.data?.message ?? 'Invalid OTP. Please try again.');
     } finally {
@@ -268,9 +279,11 @@ const ForgotPasswordScreen = () => {
     } catch (e: any) {
       console.log('[ChangePassword] ❌ Error:', JSON.stringify(e?.response?.data, null, 2));
       setError(
-        e?.response?.data?.message ??
-          e?.message ??
-          'Failed to change password. Please try again.',
+        gotNoAnswer(e)
+          ? NO_ANSWER_MESSAGE
+          : e?.response?.data?.message ??
+              e?.message ??
+              'Failed to change password. Please try again.',
       );
     } finally {
       setLoading(false);
