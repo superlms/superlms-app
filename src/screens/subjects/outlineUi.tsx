@@ -9,7 +9,8 @@ import { theme, onThemeChange } from '../../utils/theme';
 import { quietCaps } from '../../utils/quietCaps';
 import { DocHeader, DocNoData } from '../more/docUi';
 import { getChapters, type SyllabusChapter, type TeacherCombo } from '../../api/contentApi';
-import { plural } from './subjectsUi';
+import { AUTH } from '../auth/authLook';
+import { plural, syllabusDone } from './subjectsUi';
 import { SubjectIcon } from './subjectIcon';
 import { useChapters, type ChaptersState } from './useChapters';
 
@@ -264,6 +265,7 @@ export const keepChapters = (chapters: SyllabusChapter[]): SyllabusChapter[] =>
     description: null,
     subjectId: c.subjectId,
     order: c.order,
+    completed: c.completed,
     topics: c.topics.map(t => ({
       id: t.id,
       name: t.name,
@@ -293,6 +295,27 @@ const sizeLine = (
     .join(' · ');
 };
 
+// ── How much of the syllabus is complete ─────────────────────────────────────
+//   2 of 4 chapters complete                              50%
+//   ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬──────────────────────────────
+const SyllabusProgress = ({ chapters, hint }: { chapters: SyllabusChapter[]; hint?: string }) => {
+  const { done, total, pct } = syllabusDone(chapters);
+  return (
+    <View style={s.progress}>
+      <View style={s.progressLine}>
+        <Text style={s.progressText}>
+          {done} of {plural(total, 'chapter')} complete
+        </Text>
+        <Text style={s.progressPct}>{pct}%</Text>
+      </View>
+      <View style={s.barBg}>
+        <View style={[s.barFill, { width: `${pct}%` }]} />
+      </View>
+      {!!hint && <Text style={s.progressHint}>{hint}</Text>}
+    </View>
+  );
+};
+
 // ── The page ─────────────────────────────────────────────────────────────────
 export interface ChapterOutlineProps {
   outline: ChaptersState;
@@ -309,11 +332,13 @@ export interface ChapterOutlineProps {
   /** What an open chapter shows; its topics as plain lines by default. `skeleton` while drawn loading. */
   renderTopics?: (chapter: SyllabusChapter, number: number, skeleton?: boolean) => React.ReactNode;
   chapterExpandable?: (chapter: SyllabusChapter) => boolean;
-  renderTrailing?: (chapter: SyllabusChapter) => React.ReactNode;
+  renderTrailing?: (chapter: SyllabusChapter, outline: ChaptersState) => React.ReactNode;
   /** Chapter descriptions under their names — only where the syllabus is edited. */
   showDescriptions?: boolean;
   /** The syllabus without topics (its screens): chapters only, no topic counts. Content keeps them. */
   hideTopics?: boolean;
+  /** Under the subject, how much of it is marked complete — with a line to go under the bar. */
+  progress?: { hint?: string };
   /**
    * The chapters to draw as the skeleton while loading — those on screen, or
    * those kept from last time (OutlineScreen's `keep`). A plain skeleton without.
@@ -335,6 +360,7 @@ export const ChapterOutline = ({
   renderTrailing,
   showDescriptions,
   hideTopics,
+  progress,
   drawn,
 }: ChapterOutlineProps) => {
   const { chapters, error, load, openIds, toggle } = outline;
@@ -387,6 +413,7 @@ export const ChapterOutline = ({
           <Text style={s.size}>{size}</Text>
         </View>
       </View>
+      {!!progress && chapters.length > 0 && <SyllabusProgress chapters={chapters} hint={progress.hint} />}
       <View style={s.divider} />
 
       {chapters.length === 0 ? (
@@ -402,7 +429,7 @@ export const ChapterOutline = ({
               onToggle={() => toggle(chapter.id)}
               isLast={i === chapters.length - 1}
               expandable={chapterExpandable?.(chapter)}
-              trailing={renderTrailing?.(chapter)}
+              trailing={renderTrailing?.(chapter, outline)}
               showDescription={showDescriptions}
               hideTopics={hideTopics}
             >
@@ -488,6 +515,15 @@ const __mk_s = () => StyleSheet.create({
   headText: { flex: 1 },
   title: { fontSize: 22, fontWeight: '700', lineHeight: 29, color: theme.colors.textPrimary },
   size: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 3 },
+
+  // How much is complete
+  progress: { paddingHorizontal: 20, paddingBottom: 18, gap: 8 },
+  progressLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  progressText: { flex: 1, fontSize: 13, fontWeight: '500', color: theme.colors.textPrimary },
+  progressPct: { fontSize: 14, fontWeight: '700', color: AUTH.teal700 },
+  progressHint: { fontSize: 12, color: theme.colors.textMuted },
+  barBg: { height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: AUTH.teal100 },
+  barFill: { height: '100%', borderRadius: 3, backgroundColor: AUTH.teal },
 
   divider: { height: 1, backgroundColor: theme.colors.divider },
 

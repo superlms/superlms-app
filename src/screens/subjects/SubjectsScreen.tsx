@@ -9,12 +9,14 @@ import { AttendanceHeader } from '../attendance/attendanceLook';
 import { DocNoData } from '../more/docUi';
 import { SITE, SitePage } from '../more/siteLook';
 import { SubjectIcon } from './subjectIcon';
-import { chapterSize, useStudentSubjects } from './subjectLists';
+import { useStudentSubjects } from './subjectLists';
+import { plural, syllabusDone } from './subjectsUi';
 
 /**
- * A student's subjects, in the sign-in screens' look as Attendance is: how many
- * there are in one card, then a card per subject, two in a row. The cards are
- * the list alone — a subject opens nothing.
+ * A student's subjects, in the sign-in screens' look as Attendance is: how much
+ * of the whole syllabus is complete in one card, then a card per subject, two in
+ * a row, each with its own share. Teachers mark the chapters complete in their
+ * Syllabus. The cards are the list alone — a subject opens nothing.
  */
 
 const SIDE = 16;
@@ -27,17 +29,27 @@ const useCardWidth = () => {
   return Math.floor((width - SIDE * 2 - GAP * (inRow - 1)) / inRow);
 };
 
+const Bar = ({ pct, thick }: { pct: number; thick?: boolean }) => (
+  <View style={[s.barBg, thick && s.barThick]}>
+    <View style={[s.barFill, { width: `${pct}%` }]} />
+  </View>
+);
+
 // ── Loading ──────────────────────────────────────────────────────────────────
 // The page as it will be, with a card per subject there was, or six before the
 // first load.
 const SubjectsSkeleton = ({ count, cardWidth }: { count: number; cardWidth: number }) => (
   <View style={s.scroll}>
     <View style={[s.card, s.summary]}>
-      <Skeleton width={44} height={40} />
-      <View style={s.skLines}>
-        <Skeleton width={110} height={14} />
-        <Skeleton width={150} height={12} />
+      <Skeleton width={130} height={11} />
+      <View style={s.pctRow}>
+        <Skeleton width={84} height={40} />
+        <View style={s.skLines}>
+          <Skeleton width={150} height={14} />
+          <Skeleton width={70} height={12} />
+        </View>
       </View>
+      <Skeleton width="100%" height={8} radius={4} />
     </View>
     <View style={s.grid}>
       {Array.from({ length: count > 0 ? Math.min(count, 10) : 6 }, (_, i) => (
@@ -47,6 +59,7 @@ const SubjectsSkeleton = ({ count, cardWidth }: { count: number; cardWidth: numb
             <Skeleton width="70%" height={15} />
             <Skeleton width="90%" height={12} />
           </View>
+          <Skeleton width="100%" height={6} radius={3} />
         </View>
       ))}
     </View>
@@ -56,6 +69,7 @@ const SubjectsSkeleton = ({ count, cardWidth }: { count: number; cardWidth: numb
 const SubjectsScreen = ({ navigation }: any) => {
   const { subjects, loading, error, load, refreshing, onRefresh } = useStudentSubjects();
   const cardWidth = useCardWidth();
+  const all = syllabusDone(subjects.flatMap(sub => sub.chapters));
 
   const content = () => {
     // The first load and a pull to refresh show the skeleton; coming back to
@@ -93,28 +107,49 @@ const SubjectsScreen = ({ navigation }: any) => {
         ) : (
           <>
             <View style={[s.card, s.summary]}>
-              <Text style={s.total}>{subjects.length}</Text>
-              <View style={s.fill}>
-                <Text style={s.summaryTitle}>{subjects.length === 1 ? 'Subject' : 'Subjects'} in your class</Text>
-                <Text style={s.meta}>{chapterSize(subjects.flatMap(sub => sub.chapters))}</Text>
+              <Text style={s.kicker}>SYLLABUS COMPLETED</Text>
+              <View style={s.pctRow}>
+                <Text style={s.total}>{all.pct}%</Text>
+                <View style={s.fill}>
+                  <Text style={s.summaryTitle}>
+                    {all.total > 0 ? `${all.done} of ${plural(all.total, 'chapter')} complete` : 'No chapters yet'}
+                  </Text>
+                  <Text style={s.meta}>{plural(subjects.length, 'subject')}</Text>
+                </View>
               </View>
+              <Bar pct={all.pct} thick />
             </View>
 
             <View style={s.grid}>
-              {subjects.map(sub => (
-                <View key={sub.id} style={[s.card, s.subject, { width: cardWidth }]}>
-                  <SubjectIcon image={sub.image} size={46} />
-                  <View style={s.words}>
-                    {/* The name as the school typed it in the admin panel. */}
-                    <Text style={s.name} numberOfLines={2}>
-                      {sub.name}
-                    </Text>
-                    <Text style={s.meta} numberOfLines={2}>
-                      {chapterSize(sub.chapters)}
-                    </Text>
+              {subjects.map(sub => {
+                const { done, total, pct } = syllabusDone(sub.chapters);
+                return (
+                  <View key={sub.id} style={[s.card, s.subject, { width: cardWidth }]}>
+                    <View style={s.top}>
+                      <SubjectIcon image={sub.image} size={42} />
+                      {total > 0 &&
+                        (done === total ? (
+                          <VectorIcon iconSet="Ionicons" iconName="checkmark-circle" size={24} color={SITE.teal} />
+                        ) : (
+                          <Text style={[s.pct, done === 0 && s.pctNone]}>{pct}%</Text>
+                        ))}
+                    </View>
+                    <View style={s.words}>
+                      {/* The name as the school typed it in the admin panel. */}
+                      <Text style={s.name} numberOfLines={2}>
+                        {sub.name}
+                      </Text>
+                      <Text style={s.meta} numberOfLines={2}>
+                        {total > 0 ? `${done} of ${plural(total, 'chapter')}` : 'No chapters yet'}
+                      </Text>
+                    </View>
+                    {/* At the bottom, so the bars of a row line up. */}
+                    <View style={s.barBox}>
+                      <Bar pct={pct} />
+                    </View>
                   </View>
-                </View>
-              ))}
+                );
+              })}
             </View>
           </>
         )}
@@ -146,8 +181,10 @@ const s = StyleSheet.create({
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },
 
-  // How many there are
-  summary: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingVertical: 14 },
+  // The whole syllabus
+  summary: { padding: 16 },
+  kicker: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, color: SITE.muted },
+  pctRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6, marginBottom: 12 },
   total: {
     fontFamily: FONT_HEADING,
     fontSize: 38,
@@ -158,9 +195,12 @@ const s = StyleSheet.create({
   },
   summaryTitle: { marginBottom: 2, fontSize: 14, fontWeight: '600', color: SITE.ink },
 
-  // A card per subject: its own coloured icon, its name, its size
+  // A card per subject: its own coloured icon and share, its name, its chapters
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
-  subject: { padding: 14, gap: 14 },
+  subject: { padding: 14, gap: 12 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pct: { fontFamily: FONT_HEADING, fontSize: 17, fontWeight: '800', letterSpacing: -0.4, color: SITE.teal700 },
+  pctNone: { color: SITE.hint },
   words: { gap: 4 },
   name: {
     fontFamily: FONT_HEADING,
@@ -171,6 +211,11 @@ const s = StyleSheet.create({
     color: SITE.ink,
   },
   meta: { fontSize: 12.5, lineHeight: 17, color: SITE.muted },
+
+  barBox: { flexGrow: 1, justifyContent: 'flex-end' },
+  barBg: { height: 6, borderRadius: 4, overflow: 'hidden', backgroundColor: SITE.teal100 },
+  barThick: { height: 8 },
+  barFill: { height: '100%', borderRadius: 4, backgroundColor: SITE.teal },
 
   skLines: { flexGrow: 1, gap: 8 },
 

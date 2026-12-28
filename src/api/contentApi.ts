@@ -28,6 +28,8 @@ export interface SyllabusChapter {
   subjectId?: number;
   order: number;
   topics: SyllabusTopic[];
+  /** Marked complete by its teacher this session. */
+  completed?: boolean;
 }
 
 // A concrete (class + section + subject) combination a teacher can manage.
@@ -69,6 +71,7 @@ const mapChapter = (c: any): SyllabusChapter => ({
   subjectId: c.subject_id,
   order: Number(c.order ?? 0),
   topics: Array.isArray(c.topics) ? c.topics.map(mapTopic) : [],
+  completed: !!c.is_completed,
 });
 
 // ─── Subjects ──────────────────────────────────────────────────────────────────
@@ -155,6 +158,12 @@ export const updateChapter = async (
 ): Promise<SyllabusChapter> => {
   const { data } = await apiClient.post(`/content/chapter/${chapterId}`, payload);
   return mapChapter(unwrap(data));
+};
+
+// POST /content/chapter/{id}/complete — the subject's teacher marks a chapter
+// complete, or takes the mark off.
+export const markChapterComplete = async (chapterId: number, completed: boolean): Promise<void> => {
+  await apiClient.post(`/content/chapter/${chapterId}/complete`, { completed });
 };
 
 export const deleteChapter = async (chapterId: number): Promise<void> => {
