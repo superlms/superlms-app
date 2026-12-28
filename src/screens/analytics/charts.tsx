@@ -1,153 +1,92 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import moment from 'moment';
-import { theme, onThemeChange } from '../../utils/theme';
-import { BAD, COMPARE, GOOD, SOFT } from '../home/dashboardUi';
+import { CLASS, LOW_INK, RING } from '../home/homeLook';
+import { SITE } from '../more/siteLook';
 
 /**
- * Analytics' graphs, drawn with plain views: a line over time with what it is
- * compared with, bars side by side, columns of done-out-of-set, and a month as
- * a calendar. The accent is the student's or teacher's own figure; grey is what
- * it is set against; green and red only for days present and absent.
+ * The student's and teacher's Analytics graphs, in the dashboards' look and
+ * drawn with plain views: columns over time (alone, or beside what they are
+ * compared with), bars side by side, columns of done-out-of-set, and a month
+ * as a calendar.
  *
  * (Reanimated's Babel plugin reads `x.value` inside a style as a shared value,
  * so sizes are worked out before they reach a style.)
  */
 
-// ── Key ──────────────────────────────────────────────────────────────────────
-//   ● You   ● Class average
-export const Legend = ({ items }: { items: { label: string; color: string; line?: boolean }[] }) => (
-  <View style={s.legend}>
-    {items.map(it => (
-      <View key={it.label} style={s.legendItem}>
-        <View style={[it.line ? s.legendLine : s.legendDot, { backgroundColor: it.color }]} />
-        <Text style={s.legendText}>{it.label}</Text>
-      </View>
-    ))}
-  </View>
-);
+const TRACK = '#eef2f1';
+const ROW_LINE = '#edf2f0';
+const PALE = '#a5dbd2';
+const PALE_LOW = '#f9c3cd';
 
-// ── A line over time ─────────────────────────────────────────────────────────
-//        71%
-//   62% ●───●  ●
-//   ○───○───○        (class average)
-//   Jul  Aug  Sep
-export interface Series {
+// ── Columns ──────────────────────────────────────────────────────────────────
+//   71%   69%    –    82%
+//   ▇▇    ▇▇         ██
+//   Jun   Jul   Aug  Sep
+export interface ChartColumn {
   key: string;
   label: string;
-  points: (number | null)[];
-  /** The figure being compared with: thinner, grey, no values written. */
-  compare?: boolean;
+  sub?: string | null;
+  value: number | null;
+  /** What it is compared with, as a grey column beside it (the class). */
+  versus?: number | null;
+  low?: boolean;
 }
 
-export const LineChart = ({
-  labels,
-  subs,
-  series,
-  height = 120,
+export const ColumnGraph = ({
+  data,
+  selected,
+  height = 92,
   max = 100,
   format = v => `${v}%`,
 }: {
-  labels: string[];
-  subs?: (string | null)[];
-  series: Series[];
+  data: ChartColumn[];
+  /** The column in full teal, the others pale. Defaults to the latest with a figure. */
+  selected?: string;
   height?: number;
+  /** What a full column stands for — 100 for percentages, the largest count otherwise. */
   max?: number;
   format?: (v: number) => string;
 }) => {
-  const [width, setWidth] = useState(0);
-  const pad = 20; // room over the top point for its figure
-  const n = Math.max(labels.length, 1);
-  const col = width / n;
-  const x = (i: number) => col * (i + 0.5);
-  const y = (v: number) => pad + height - (Math.max(0, Math.min(v, max)) / Math.max(max, 1)) * height;
-
-  const lines = series.map(se => {
-    const color = se.compare ? COMPARE : theme.colors.primary;
-    const thick = se.compare ? 1.5 : 2.5;
-    const parts: React.ReactNode[] = [];
-    se.points.forEach((p, i) => {
-      if (p == null) return;
-      // The stretch to the next point, when there is one.
-      const q = se.points[i + 1];
-      if (q != null && i + 1 < n) {
-        const x1 = x(i);
-        const y1 = y(p);
-        const x2 = x(i + 1);
-        const y2 = y(q);
-        const len = Math.hypot(x2 - x1, y2 - y1);
-        const angle = `${Math.atan2(y2 - y1, x2 - x1)}rad`;
-        parts.push(
-          <View
-            key={`${se.key}-l${i}`}
-            style={[
-              s.segment,
-              {
-                left: (x1 + x2) / 2 - len / 2,
-                top: (y1 + y2) / 2 - thick / 2,
-                width: len,
-                height: thick,
-                backgroundColor: color,
-                transform: [{ rotate: angle }],
-              },
-            ]}
-          />,
-        );
-      }
-    });
-    se.points.forEach((p, i) => {
-      if (p == null) return;
-      const size = se.compare ? 6 : 9;
-      parts.push(
-        <View
-          key={`${se.key}-d${i}`}
-          style={[
-            s.dot,
-            {
-              left: x(i) - size / 2,
-              top: y(p) - size / 2,
-              width: size,
-              height: size,
-              borderRadius: size / 2,
-              borderColor: color,
-              backgroundColor: se.compare ? color : theme.colors.card,
-            },
-          ]}
-        />,
-      );
-      if (!se.compare) {
-        parts.push(
-          <Text key={`${se.key}-v${i}`} style={[s.pointValue, { left: x(i) - 24, top: y(p) - 19 }]}>
-            {format(p)}
-          </Text>,
-        );
-      }
-    });
-    return parts;
-  });
-
+  const pick = selected ?? [...data].reverse().find(c => c.value != null)?.key;
+  const pairs = data.some(c => c.versus != null);
+  const tall = (v: number) => (v > 0 ? Math.max(4, Math.min((v / Math.max(max, 1)) * 100, 100)) : 0);
   return (
-    <View style={s.chart}>
-      <View style={{ height: pad + height + 6 }} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
-        {[0, 0.5, 1].map(f => (
-          <View key={f} style={[s.grid, { top: y(max * f) }]} />
-        ))}
-        {width > 0 && lines}
-      </View>
-      <View style={s.axis}>
-        {labels.map((l, i) => (
-          <View key={`${l}-${i}`} style={s.axisCell}>
-            <Text style={s.axisLabel} numberOfLines={1}>
-              {l}
+    <View style={s.cols}>
+      {data.map(c => {
+        const on = c.key === pick;
+        const amount = c.value;
+        // Beside the class every column keeps the key's colour.
+        const full = on || pairs;
+        const color = c.low ? (full ? RING.bad : PALE_LOW) : full ? SITE.teal : PALE;
+        const mineTall = `${tall(amount ?? 0)}%`;
+        const theirsTall = `${tall(c.versus ?? 0)}%`;
+        return (
+          <View key={c.key} style={s.col}>
+            <Text style={[s.colValue, on && s.colOn, on && c.low && s.low]} numberOfLines={1}>
+              {amount == null ? '–' : format(amount)}
             </Text>
-            {!!subs?.[i] && (
-              <Text style={s.axisSub} numberOfLines={1}>
-                {subs[i]}
+            <View style={[s.colPair, { height }]}>
+              <View style={s.colTrack}>
+                <View style={[s.colFill, { height: mineTall as any, backgroundColor: color }]} />
+              </View>
+              {pairs && (
+                <View style={s.colTrack}>
+                  <View style={[s.colFill, { height: theirsTall as any, backgroundColor: CLASS }]} />
+                </View>
+              )}
+            </View>
+            <Text style={[s.colLabel, on && s.colOn]} numberOfLines={1}>
+              {c.label}
+            </Text>
+            {!!c.sub && (
+              <Text style={s.colSub} numberOfLines={1}>
+                {c.sub}
               </Text>
             )}
           </View>
-        ))}
-      </View>
+        );
+      })}
     </View>
   );
 };
@@ -172,12 +111,12 @@ export const CompareBars = ({ rows, theirLabel = 'class' }: { rows: CompareRow[]
       const theirs = `${Math.max(r.theirs == null ? 0 : 2, Math.min(r.theirs ?? 0, 100))}%`;
       const diff = r.mine != null && r.theirs != null ? r.mine - r.theirs : null;
       return (
-        <View key={r.key} style={[s.cmpRow, i < rows.length - 1 && s.rowDivider]}>
+        <View key={r.key} style={[s.cmpRow, i < rows.length - 1 && s.rowLine]}>
           <View style={s.cmpHead}>
             <Text style={s.cmpLabel} numberOfLines={1}>
               {r.label}
             </Text>
-            <Text style={[s.cmpMine, r.low && s.bad]}>{r.mine == null ? '—' : `${r.mine}%`}</Text>
+            <Text style={[s.cmpMine, r.low && s.low]}>{r.mine == null ? '—' : `${r.mine}%`}</Text>
             {r.theirs != null && (
               <Text style={s.cmpTheirs}>
                 {' '}
@@ -218,9 +157,9 @@ export const CompareBars = ({ rows, theirLabel = 'class' }: { rows: CompareRow[]
 //   7 Sep 14 Sep
 export const ProgressColumns = ({
   data,
-  height = 80,
+  height = 92,
 }: {
-  data: { key: string; label: string; total: number; done?: number }[];
+  data: { key: string; label: string; sub?: string | null; total: number; done: number }[];
   height?: number;
 }) => {
   const most = Math.max(1, ...data.map(d => d.total));
@@ -229,213 +168,162 @@ export const ProgressColumns = ({
       {data.map((d, i) => {
         const last = i === data.length - 1;
         const whole = `${d.total > 0 ? Math.max(4, (d.total / most) * 100) : 0}%`;
-        const part = `${d.total > 0 && d.done != null ? (d.done / d.total) * 100 : 100}%`;
+        const part = `${d.total > 0 ? (d.done / d.total) * 100 : 0}%`;
         return (
           <View key={d.key} style={s.col}>
-            <Text style={[s.colValue, last && s.colValueOn]} numberOfLines={1}>
-              {d.total === 0 ? '0' : d.done != null ? `${d.done}/${d.total}` : String(d.total)}
+            <Text style={[s.colValue, last && s.colOn]} numberOfLines={1}>
+              {d.total === 0 ? '0' : `${d.done}/${d.total}`}
             </Text>
-            <View style={[s.colTrack, { height }]}>
-              {d.total === 0 ? (
-                <View style={s.colEmpty} />
-              ) : (
-                <View style={[s.colWhole, { height: whole as any }]}>
-                  <View style={[s.colPart, { height: part as any }, !last && s.colPartOld]} />
+            <View style={[s.colPair, { height }]}>
+              <View style={s.colTrack}>
+                <View style={[s.colFill, s.colWhole, { height: whole as any }]}>
+                  <View style={[s.colDone, { height: part as any }]} />
                 </View>
-              )}
+              </View>
             </View>
-            <Text style={[s.colLabel, last && s.colLabelOn]} numberOfLines={1}>
+            <Text style={[s.colLabel, last && s.colOn]} numberOfLines={1}>
               {d.label}
             </Text>
+            {!!d.sub && (
+              <Text style={s.colSub} numberOfLines={1}>
+                {d.sub}
+              </Text>
+            )}
           </View>
         );
       })}
     </View>
   );
 };
+/** ProgressColumns' key: what is done, and what was set. */
+export const DONE_KEY = [
+  { label: 'Done', color: SITE.teal },
+  { label: 'Set', color: PALE },
+];
 
 // ── A month as a calendar ────────────────────────────────────────────────────
 //   M  T  W  T  F  S  S
 //         1  2  3  4  5
 //   6  7  8 …
-export const MonthGrid = ({
-  days,
-  onPressDay,
-}: {
-  days: { date: string; status: string }[];
-  onPressDay?: (date: string) => void;
-}) => {
+export const MonthGrid = ({ days }: { days: { date: string; status: string }[] }) => {
   if (days.length === 0) return null;
   const first = moment(days[0].date, 'YYYY-MM-DD');
   const lead = (first.isoWeekday() + 6) % 7; // blanks before the 1st, Monday first
   const cells: ({ date: string; status: string } | null)[] = [...Array(lead).fill(null), ...days];
   while (cells.length % 7) cells.push(null);
-  const rows: typeof cells[] = [];
+  const rows: (typeof cells)[] = [];
   for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
   const today = moment().format('YYYY-MM-DD');
+  const count = (st: string) => days.filter(d => d.status === st).length;
 
   return (
-    <View style={s.grid7}>
-      <View style={s.gridRow}>
+    <View style={s.month}>
+      <View style={s.monthRow}>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-          <Text key={i} style={s.gridHead}>
+          <Text key={i} style={s.monthHead}>
             {d}
           </Text>
         ))}
       </View>
       {rows.map((row, r) => (
-        <View key={r} style={s.gridRow}>
-          {row.map((c, i) => {
-            if (!c) return <View key={i} style={s.gridCell} />;
-            const present = c.status === 'present';
-            const absent = c.status === 'absent';
-            const holiday = c.status === 'holiday';
-            const open = c.status === 'not_marked';
-            const cell = (
-              <View
-                style={[
-                  s.gridBox,
-                  present && s.gridPresent,
-                  absent && s.gridAbsent,
-                  holiday && s.gridHoliday,
-                  open && s.gridOpen,
-                  c.date === today && s.gridToday,
-                ]}
-              >
-                <Text
+        <View key={r} style={s.monthRow}>
+          {row.map((c, i) => (
+            <View key={i} style={s.monthCell}>
+              {!!c && (
+                <View
                   style={[
-                    s.gridNum,
-                    present && { color: GOOD },
-                    absent && { color: BAD },
-                    c.status === 'upcoming' && s.gridNumLater,
+                    s.day,
+                    c.status === 'present' && s.dayPresent,
+                    c.status === 'absent' && s.dayAbsent,
+                    c.status === 'holiday' && s.dayHoliday,
+                    c.status === 'not_marked' && s.dayOpen,
+                    c.date === today && s.dayToday,
                   ]}
                 >
-                  {moment(c.date, 'YYYY-MM-DD').date()}
-                </Text>
-              </View>
-            );
-            return onPressDay ? (
-              <TouchableOpacity key={i} style={s.gridCell} activeOpacity={0.6} onPress={() => onPressDay(c.date)}>
-                {cell}
-              </TouchableOpacity>
-            ) : (
-              <View key={i} style={s.gridCell}>
-                {cell}
-              </View>
-            );
-          })}
+                  <Text
+                    style={[
+                      s.dayNum,
+                      c.status === 'present' && s.dayNumPresent,
+                      c.status === 'absent' && s.low,
+                      c.status === 'upcoming' && s.dayNumLater,
+                    ]}
+                  >
+                    {moment(c.date, 'YYYY-MM-DD').date()}
+                  </Text>
+                </View>
+              )}
+            </View>
+          ))}
         </View>
       ))}
+      <View style={s.key}>
+        {(
+          [
+            ['Present', 'present', s.dayPresent],
+            ['Absent', 'absent', s.dayAbsent],
+            ['Holiday', 'holiday', s.dayHoliday],
+            ['Not marked', 'not_marked', s.dayOpen],
+          ] as const
+        ).map(([label, status, look]) => (
+          <View key={label} style={s.keyItem}>
+            <View style={[s.keyDay, look]} />
+            <Text style={s.keyText}>
+              {label} <Text style={s.keyCount}>{count(status)}</Text>
+            </Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 };
 
-// ── A figure with its label, in a row of them ────────────────────────────────
-//   ┌──────────┐ ┌──────────┐ ┌──────────┐
-//   │ 12       │ │ 3        │ │ 67%      │
-//   │ Attempted│ │ Correct  │ │ Accuracy │
-//   └──────────┘ └──────────┘ └──────────┘
-export const FigureRow = ({
-  items,
-}: {
-  items: { label: string; value: string; low?: boolean; good?: boolean }[];
-}) => (
-  <View style={s.figures}>
-    {items.map(it => (
-      <View key={it.label} style={s.figure}>
-        <Text style={[s.figureValue, it.low && s.bad, it.good && { color: GOOD }]} numberOfLines={1}>
-          {it.value}
-        </Text>
-        <Text style={s.figureLabel} numberOfLines={2}>
-          {it.label}
-        </Text>
-      </View>
-    ))}
-  </View>
-);
+const s = StyleSheet.create({
+  low: { color: LOW_INK },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: ROW_LINE },
 
-const __mk_s = () => StyleSheet.create({
-  bad: { color: BAD },
-  rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-
-  // Key
-  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6, paddingTop: 4, paddingBottom: 2 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendDot: { width: 8, height: 8, borderRadius: 4 },
-  legendLine: { width: 14, height: 3, borderRadius: 2 },
-  legendText: { fontSize: 12, color: theme.colors.textSecondary },
-
-  // Line
-  chart: { paddingTop: 6, paddingBottom: 8 },
-  grid: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
-  segment: { position: 'absolute', borderRadius: 2 },
-  dot: { position: 'absolute', borderWidth: 2 },
-  pointValue: {
-    position: 'absolute',
-    width: 48,
-    textAlign: 'center',
-    fontSize: 10,
-    fontWeight: '600',
-    color: theme.colors.textPrimary,
-  },
-  axis: { flexDirection: 'row' },
-  axisCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
-  axisLabel: { fontSize: 11, color: theme.colors.textSecondary },
-  axisSub: { fontSize: 10, color: theme.colors.textMuted, marginTop: 1 },
+  // Columns
+  cols: { flexDirection: 'row', gap: 6, paddingTop: 8, paddingBottom: 8 },
+  col: { flex: 1, alignItems: 'center' },
+  colValue: { marginBottom: 6, fontSize: 11, fontWeight: '500', color: SITE.muted },
+  colOn: { fontWeight: '700', color: SITE.ink },
+  colPair: { width: '84%', flexDirection: 'row', justifyContent: 'center', gap: 3 },
+  colTrack: { flex: 1, maxWidth: 30, justifyContent: 'flex-end', borderRadius: 9, overflow: 'hidden', backgroundColor: TRACK },
+  colFill: { width: '100%', borderRadius: 9 },
+  colWhole: { justifyContent: 'flex-end', overflow: 'hidden', backgroundColor: PALE },
+  colDone: { width: '100%', backgroundColor: SITE.teal },
+  colLabel: { marginTop: 7, fontSize: 11.5, color: SITE.muted },
+  colSub: { fontSize: 10.5, color: SITE.hint },
 
   // Side by side
-  cmpRow: { paddingVertical: 11, gap: 5 },
+  cmpRow: { paddingVertical: 12, gap: 5 },
   cmpHead: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 2 },
-  cmpLabel: { flex: 1, fontSize: 14, color: theme.colors.textPrimary, marginRight: 8 },
-  cmpMine: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
-  cmpTheirs: { fontSize: 12, color: theme.colors.textMuted },
-  cmpTrack: { height: 7, borderRadius: 4, backgroundColor: SOFT, overflow: 'hidden' },
-  cmpFill: { height: '100%', borderRadius: 4, backgroundColor: theme.colors.primary },
-  cmpFillLow: { backgroundColor: theme.colors.danger },
-  cmpTrackThin: { height: 4, borderRadius: 2, backgroundColor: SOFT, overflow: 'hidden' },
-  cmpFillThin: { height: '100%', borderRadius: 2, backgroundColor: COMPARE },
-  cmpMeta: { fontSize: 12, color: theme.colors.textMuted, marginTop: 2 },
-
-  // Done out of set
-  cols: { flexDirection: 'row', gap: 6, paddingTop: 8, paddingBottom: 10 },
-  col: { flex: 1, alignItems: 'center' },
-  colValue: { fontSize: 10, fontWeight: '500', color: theme.colors.textMuted, marginBottom: 5 },
-  colValueOn: { fontWeight: '700', color: theme.colors.textPrimary },
-  colTrack: { width: '72%', maxWidth: 30, justifyContent: 'flex-end' },
-  colWhole: { width: '100%', borderRadius: 6, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: theme.colors.primary + '26' },
-  colPart: { width: '100%', backgroundColor: theme.colors.primary },
-  colPartOld: { backgroundColor: theme.colors.primary + '99' },
-  colEmpty: { width: '100%', height: 3, borderRadius: 2, backgroundColor: theme.colors.border },
-  colLabel: { fontSize: 10, color: theme.colors.textMuted, marginTop: 7 },
-  colLabelOn: { fontWeight: '600', color: theme.colors.textPrimary },
+  cmpLabel: { flex: 1, marginRight: 8, fontSize: 14, fontWeight: '500', color: SITE.ink },
+  cmpMine: { fontSize: 14, fontWeight: '700', color: SITE.teal700 },
+  cmpTheirs: { fontSize: 12.5, color: SITE.muted },
+  cmpTrack: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: SITE.teal100 },
+  cmpFill: { height: '100%', borderRadius: 4, backgroundColor: SITE.teal },
+  cmpFillLow: { backgroundColor: RING.bad },
+  cmpTrackThin: { height: 5, borderRadius: 3, overflow: 'hidden', backgroundColor: TRACK },
+  cmpFillThin: { height: '100%', borderRadius: 3, backgroundColor: CLASS },
+  cmpMeta: { marginTop: 2, fontSize: 12.5, lineHeight: 17, color: SITE.muted },
 
   // Calendar
-  grid7: { paddingTop: 6, paddingBottom: 8, gap: 4 },
-  gridRow: { flexDirection: 'row', gap: 4 },
-  gridHead: { flex: 1, textAlign: 'center', fontSize: 11, fontWeight: '500', color: theme.colors.textMuted },
-  gridCell: { flex: 1, aspectRatio: 1 },
-  gridBox: {
-    flex: 1,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.card,
-  },
-  gridPresent: { backgroundColor: theme.colors.success + '26' },
-  gridAbsent: { backgroundColor: theme.colors.danger + '22' },
-  gridHoliday: { backgroundColor: SOFT },
-  gridOpen: { borderWidth: 1, borderColor: theme.colors.border },
-  gridToday: { borderWidth: 1.5, borderColor: theme.colors.primary },
-  gridNum: { fontSize: 12, fontWeight: '600', color: theme.colors.textMuted },
-  gridNumLater: { fontWeight: '400', color: theme.colors.border },
-
-  // Figures
-  figures: { flexDirection: 'row', gap: 8, paddingVertical: 8 },
-  figure: { flex: 1, backgroundColor: SOFT, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 10 },
-  figureValue: { fontSize: 18, fontWeight: '700', color: theme.colors.textPrimary },
-  figureLabel: { fontSize: 11, color: theme.colors.textMuted, marginTop: 2 },
+  month: { gap: 5, paddingTop: 6 },
+  monthRow: { flexDirection: 'row', gap: 5 },
+  monthHead: { flex: 1, textAlign: 'center', fontSize: 11.5, fontWeight: '500', color: SITE.muted },
+  monthCell: { flex: 1, aspectRatio: 1 },
+  day: { flex: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  dayPresent: { backgroundColor: SITE.teal100 },
+  dayAbsent: { backgroundColor: '#fde3e8' },
+  dayHoliday: { backgroundColor: TRACK },
+  dayOpen: { borderWidth: 1, borderColor: SITE.edge, backgroundColor: SITE.white },
+  dayToday: { borderWidth: 1.5, borderColor: SITE.teal },
+  dayNum: { fontSize: 13, fontWeight: '600', color: SITE.muted },
+  dayNumPresent: { color: SITE.teal700 },
+  dayNumLater: { fontWeight: '400', color: SITE.hint },
+  key: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6, paddingTop: 8, paddingBottom: 8 },
+  keyItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  keyDay: { width: 11, height: 11, borderRadius: 4 },
+  keyText: { fontSize: 12, color: SITE.muted },
+  keyCount: { fontWeight: '700', color: SITE.ink },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

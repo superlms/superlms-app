@@ -109,7 +109,12 @@ export const KpiCards = ({ items }: { items: HomeKpi[] }) => {
                   {k.label}
                 </Text>
               </View>
-              <Text style={[s.kpiValue, k.low && s.low, k.muted && s.kpiMuted]} numberOfLines={1}>
+              <Text
+                style={[s.kpiValue, k.low && s.low, k.muted && s.kpiMuted]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.65}
+              >
                 {k.value}
               </Text>
               {!!k.note && (
@@ -228,6 +233,32 @@ export interface RingPart {
   color: string;
 }
 
+/** The ring itself: `arcs` run from the top to their share, the longest first. */
+export const Ring = ({
+  arcs,
+  center,
+  caption,
+  low,
+  size = 118,
+}: {
+  arcs: { key: string; color: string; share: number }[];
+  center: string;
+  caption?: string;
+  low?: boolean;
+  size?: number;
+}) => (
+  <View style={{ width: size, height: size }}>
+    <View style={[s.arc, { width: size, height: size, borderRadius: size / 2, borderWidth: 12, borderColor: TRACK }]} />
+    {arcs.map(a => (
+      <Arc key={a.key} share={a.share} color={a.color} size={size} thick={12} />
+    ))}
+    <View style={s.ringCenter}>
+      <Text style={[s.ringValue, low && s.low]}>{center}</Text>
+      {!!caption && <Text style={s.ringCaption}>{caption}</Text>}
+    </View>
+  </View>
+);
+
 export const RingChart = ({
   parts,
   center,
@@ -254,18 +285,7 @@ export const RingChart = ({
     .reverse();
   return (
     <View style={s.ringRow}>
-      <View style={{ width: size, height: size }}>
-        <View
-          style={[s.arc, { width: size, height: size, borderRadius: size / 2, borderWidth: 12, borderColor: TRACK }]}
-        />
-        {arcs.map(a => (
-          <Arc key={a.key} share={a.share} color={a.color} size={size} thick={12} />
-        ))}
-        <View style={s.ringCenter}>
-          <Text style={[s.ringValue, low && s.low]}>{center}</Text>
-          <Text style={s.ringCaption}>{caption}</Text>
-        </View>
-      </View>
+      <Ring arcs={arcs} center={center} caption={caption} low={low} size={size} />
       <View style={s.ringKey}>
         {parts.map((p, i) => (
           <View key={p.label} style={[s.ringItem, i < parts.length - 1 && s.rowLine]}>

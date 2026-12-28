@@ -4,7 +4,8 @@ import VectorIcon from '../../components/VectorIcon';
 import { theme, onThemeChange } from '../../utils/theme';
 import { quietCaps } from '../../utils/quietCaps';
 import type { TeacherClassAttendance, TeacherDashboard, TeacherWeekDay, WatchStudent } from '../../api/dashboardApi';
-import { Initial, LOW_ATTENDANCE, LineRow, Note, PctRow } from './dashboardUi';
+import { LOW_ATTENDANCE } from './dashboardUi';
+import { BarRow, LOW_INK, Letter, Row } from './homeLook';
 
 /**
  * What the teacher's dashboard and their Analytics share: today's attendance
@@ -54,17 +55,17 @@ export const ClassAttendanceRows = ({ rows }: { rows: TeacherClassAttendance[] }
       const label = className(c.class);
       const students = `${c.total} ${c.total === 1 ? 'student' : 'students'}`;
       if (c.holiday) {
-        return <PctRow key={key} label={label} pct={0} value="Holiday" meta={students} empty isLast={isLast} />;
+        return <BarRow key={key} label={label} pct={0} value="Holiday" meta={students} empty isLast={isLast} />;
       }
       if (c.marked === 0) {
-        return <PctRow key={key} label={label} pct={0} value="Not marked" meta={students} empty isLast={isLast} />;
+        return <BarRow key={key} label={label} pct={0} value="Not marked" meta={students} empty isLast={isLast} />;
       }
       const marked = c.marked ?? c.total;
       const absent = c.absent ?? Math.max(marked - c.present, 0);
       const pct = marked > 0 ? Math.round((c.present / marked) * 100) : 0;
       const unmarked = c.total - marked;
       return (
-        <PctRow
+        <BarRow
           key={key}
           label={label}
           pct={pct}
@@ -86,9 +87,9 @@ export const WatchRows = ({ rows, more = 0 }: { rows: WatchStudent[]; more?: num
     {rows.map((st, i) => {
       const name = quietCaps(st.name) || 'Student';
       return (
-        <LineRow
+        <Row
           key={`${st.name}-${st.class}-${i}`}
-          lead={<Initial text={name} />}
+          lead={<Letter text={name} />}
           title={name}
           meta={[
             className(st.class),
@@ -102,7 +103,7 @@ export const WatchRows = ({ rows, more = 0 }: { rows: WatchStudent[]; more?: num
         />
       );
     })}
-    {more > 0 && <Note>and {more} more</Note>}
+    {more > 0 && <Text style={s.watchMore}>and {more} more</Text>}
   </>
 );
 
@@ -145,7 +146,8 @@ export const Callout = ({
 );
 
 const __mk_s = () => StyleSheet.create({
-  watchPct: { fontSize: 15, fontWeight: '600', color: theme.colors.danger },
+  watchPct: { fontSize: 15, fontWeight: '700', color: LOW_INK },
+  watchMore: { paddingVertical: 10, fontSize: 12.5, color: '#6b7c76' },
 
   callout: {
     flexDirection: 'row',

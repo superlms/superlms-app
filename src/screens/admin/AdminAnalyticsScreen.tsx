@@ -1,10 +1,9 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { AppAlert } from '../../components/AppDialog';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader } from '../more/docUi';
+import { FONT_HEADING } from '../../utils/appFont';
 import { dashboardErrorMessage } from '../../api/dashboardApi';
 import {
   assignPanelArrangement,
@@ -14,49 +13,63 @@ import {
   type PanelBars,
   type PanelRanker,
 } from '../../api/adminPanelApi';
-import { Card, CardHead, DashError, KpiGrid, LineRow, Note, PageLine } from '../home/dashboardUi';
-import { C, BarChart, Doughnut, HBarChart, Key, LineChart, inrAxis, inrFull } from './panelCharts';
+import { Note, StatTiles } from '../analytics/analyticsLook';
+import { AttendanceHeader } from '../attendance/attendanceLook';
 import {
-  Avatar,
-  CenterFigures,
-  Filter,
-  PanelAnalyticsSkeleton,
-  Progress,
-  RankBar,
-  SectionHeading,
-  StatCells,
+  BarRow,
+  CLASS,
+  Caption,
+  DateLine,
+  Figures,
+  GraphKey,
+  GroupTitle,
+  HomeCard,
+  HomeError,
+  HomeSkeleton,
+  KpiCards,
+  LOW_INK,
+  Letter,
+  RING,
+  RingChart,
+  Row,
   Tag,
-  ValueLines,
-  bandColor,
-} from './panelUi';
+  homeScroll,
+} from '../home/homeLook';
+import { SITE, SitePage } from '../more/siteLook';
+import { BarChart, HBarChart, inrAxis, inrFull } from './panelCharts';
+import { Filter } from './panelUi';
 import { useAdminLinks } from './adminDashUi';
 
 const num = (n: number) => Number(n || 0).toLocaleString('en-IN');
 const money = (n: number) => inrFull(Math.round(Number(n) || 0));
 
-// The WhatsApp kinds' colours, and how far a message got, as the panel draws them.
+// The graphs' colours: the website's teal for what is good, rose for what is not.
+const G = { teal: SITE.teal, rose: RING.bad, rest: CLASS };
+const FEE_KEY = [
+  { label: 'Collected', color: G.teal },
+  { label: 'Remaining', color: G.rest },
+];
+
+type Tone = 'teal' | 'red' | 'grey';
+
+// The WhatsApp kinds' colours, and how far a message got.
 const WA_COLORS: Record<string, string> = {
-  absent_alert: C.rose,
-  fee_received: 'rgba(16,185,129,0.75)',
-  credentials: 'rgba(99,102,241,0.75)',
-  welcome: C.slate,
+  absent_alert: RING.bad,
+  fee_received: SITE.teal,
+  credentials: SITE.olive,
+  welcome: CLASS,
 };
-const WA_BAR: Record<string, string> = { read: '#10B981', delivered: '#3B82F6', sent: '#9CA3AF', failed: '#EF4444' };
-const WA_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  read: { label: 'Read', color: '#047857', bg: '#ECFDF5' },
-  delivered: { label: 'Delivered', color: '#1D4ED8', bg: '#EFF6FF' },
-  sent: { label: 'Sent', color: '#4B5563', bg: '#F3F4F6' },
-  failed: { label: 'Not delivered', color: '#B91C1C', bg: '#FEF2F2' },
+const WA_STATUS: Record<string, { label: string; tone: Tone }> = {
+  read: { label: 'Read', tone: 'teal' },
+  delivered: { label: 'Delivered', tone: 'teal' },
+  sent: { label: 'Sent', tone: 'grey' },
+  failed: { label: 'Not delivered', tone: 'red' },
 };
-const ENQUIRY_TAG: Record<string, { color: string; bg: string }> = {
-  Responded: { color: '#047857', bg: '#ECFDF5' },
-  Pending: { color: '#B45309', bg: '#FFFBEB' },
-  New: { color: '#0369A1', bg: '#F0F9FF' },
-};
+const ENQUIRY_TAG: Record<string, Tone> = { Responded: 'teal', Pending: 'red', New: 'grey' };
 
 /**
  * The school's Analytics: the web panel's page, figure for figure and in its
- * order, drawn the app's way — Key Metrics; Attendance (the 30-day rate trend,
+ * order, in the dashboards' look and with no line graphs — Key Metrics; Attendance (the 30-day rate trend,
  * today's student split, each month's volume and the class ranking); Student
  * Performance (the top and bottom ten by exam marks, by class and section);
  * Admissions & Enquiries; Fee (by class, recovery, and transport by class and
@@ -114,18 +127,18 @@ const AdminAnalyticsScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={s.root}>
-      <DocHeader
+    <SitePage>
+      <AttendanceHeader
         title="Analytics"
-        onBackPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PanelHome'))}
-        rightSlot={busy ? <ActivityIndicator size="small" color={theme.colors.primary} /> : undefined}
+        onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PanelHome'))}
+        busy={busy}
       />
       {!data ? (
         error ? (
-          <DashError message={error} onRetry={load} />
+          <HomeError message={error} onRetry={load} />
         ) : (
           <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={false}>
-            <PanelAnalyticsSkeleton />
+            <HomeSkeleton />
           </ScrollView>
         )
       ) : (
@@ -134,17 +147,17 @@ const AdminAnalyticsScreen = ({ navigation }: any) => {
           contentContainerStyle={s.scroll}
           refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
-          <PageLine text={data.date} />
-          <Card>
-            <CenterFigures
-              top={false}
+          <DateLine text={data.date} />
+
+          <HomeCard icon="school-outline" title="At a glance">
+            <Figures
               items={[
                 { value: num(data.stats.totalStudents), label: 'Students' },
                 { value: `${data.kpis.student_rate}%`, label: 'Attendance' },
                 { value: `${data.kpis.collect_rate}%`, label: 'Collected' },
               ]}
             />
-          </Card>
+          </HomeCard>
 
           <KeyMetrics data={data} />
           <Attendance data={data} />
@@ -162,7 +175,7 @@ const AdminAnalyticsScreen = ({ navigation }: any) => {
           />
         </ScrollView>
       )}
-    </View>
+    </SitePage>
   );
 };
 
@@ -177,22 +190,23 @@ const KeyMetrics = ({ data }: { data: Data }) => {
   const d = k.student_delta;
   return (
     <>
-      <SectionHeading title="Key Metrics" />
-      <KpiGrid
+      <GroupTitle title="Key Metrics" />
+      <KpiCards
         items={[
           {
             icon: 'people-outline',
-            label: 'Student Attendance',
+            label: 'Students Present',
             value: `${k.student_rate}%`,
+            bar: k.student_rate,
             note: !k.student_marked ? 'Not marked yet today' : d === 0 ? '0% vs yesterday' : null,
             delta: k.student_marked && d !== 0 ? { text: `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}% vs yesterday`, good: d > 0 } : null,
           },
-          { icon: 'school-outline', label: 'Teacher Attendance', value: `${k.teacher_rate}%`, note: 'Today' },
-          { icon: 'wallet-outline', label: 'Fee Collection', value: `${k.collect_rate}%`, note: `of ${money(data.fee.stats.totalFee)} total fee` },
+          { icon: 'school-outline', label: 'Teachers Present', value: `${k.teacher_rate}%`, bar: k.teacher_rate, note: 'Today' },
+          { icon: 'wallet-outline', label: 'Fee Collection', value: `${k.collect_rate}%`, bar: k.collect_rate, note: `of ${money(data.fee.stats.totalFee)} total fee` },
           { icon: 'book-outline', label: 'Academic Fee', value: money(k.academic_fee), note: 'total' },
           { icon: 'bus-outline', label: 'Transport Fee', value: money(k.transport_fee), note: 'total' },
           { icon: 'time-outline', label: 'Last Year Dues', value: money(k.last_year_dues), note: 'total' },
-          { icon: 'alert-circle-outline', label: 'Unpaid Students', value: num(k.unpaid_students), note: 'no payment yet', low: true },
+          { icon: 'alert-circle-outline', label: 'Unpaid Students', value: num(k.unpaid_students), note: 'no payment yet', low: k.unpaid_students > 0 },
           { icon: 'person-add-outline', label: 'New Admissions', value: num(k.new_admissions), note: 'last 30 days' },
         ]}
       />
@@ -201,6 +215,35 @@ const KeyMetrics = ({ data }: { data: Data }) => {
 };
 
 // ── Attendance ───────────────────────────────────────────────────────────────
+// A bar a day; a tap on one says how many were present and absent.
+const RateBars = ({
+  labels,
+  rate,
+  present,
+  absent,
+}: {
+  labels: string[];
+  rate: (number | null)[];
+  present: (number | null)[];
+  absent: (number | null)[];
+}) => (
+  <BarChart
+    labels={labels}
+    sets={[{ label: 'Attendance', data: rate, color: G.teal }]}
+    height={110}
+    max={100}
+    step={50}
+    yFormat={v => `${v}%`}
+    tip={i => ({
+      title: labels[i],
+      lines:
+        rate[i] == null
+          ? [{ text: 'Nobody marked' }]
+          : [{ text: `${rate[i]}% · Present ${num(present[i] ?? 0)} · Absent ${num(absent[i] ?? 0)}`, color: G.teal }],
+    })}
+  />
+);
+
 const Attendance = ({ data }: { data: Data }) => {
   const a = data.attendance;
   const t = a.daily_trend;
@@ -210,105 +253,80 @@ const Attendance = ({ data }: { data: Data }) => {
 
   return (
     <>
-      <SectionHeading title="Attendance" />
+      <GroupTitle title="Attendance" />
 
-      <Card>
-        <CardHead icon="trending-up-outline" title="Attendance Rate Trend" sub="Daily % · last 30 days" />
-        <Key items={[{ label: 'Students', color: C.emerald }, { label: 'Teachers', color: C.blue }]} />
-        <LineChart
-          labels={t.labels}
-          max={100}
-          yFormat={v => `${v}%`}
-          sets={[
-            { label: 'Students', data: t.student, color: C.emerald, fill: C.emeraldFill },
-            { label: 'Teachers', data: t.teacher, color: C.blue },
-          ]}
-          tip={i => {
-            const lines = [];
-            if (t.student[i] != null)
-              lines.push({ text: `Students: ${t.student[i]}% · Present ${num(t.studentPresent[i])} · Absent ${num(t.studentAbsent[i])}`, color: C.emerald });
-            if (t.teacher[i] != null)
-              lines.push({ text: `Teachers: ${t.teacher[i]}% · Present ${num(t.teacherPresent[i])} · Absent ${num(t.teacherAbsent[i])}`, color: C.blue });
-            return lines.length ? { title: t.labels[i], lines } : { title: t.labels[i], lines: [{ text: 'Nobody marked' }] };
-          }}
-        />
-      </Card>
+      <HomeCard icon="trending-up-outline" title="Attendance Rate Trend" sub="Daily % · last 30 days">
+        <Caption text="Students" />
+        <RateBars labels={t.labels} rate={t.student} present={t.studentPresent} absent={t.studentAbsent} />
+        <Caption text="Teachers" />
+        <RateBars labels={t.labels} rate={t.teacher} present={t.teacherPresent} absent={t.teacherAbsent} />
+      </HomeCard>
 
       {/* Student split: today's students, present against absent */}
-      <Card>
-        <CardHead icon="pie-chart-outline" title="Student Split" sub={`Today · ${data.today_label}`} />
+      <HomeCard icon="pie-chart-outline" title="Student Split" sub={`Today · ${data.today_label}`}>
         {marked > 0 ? (
-          <Doughnut
+          <RingChart
+            center={`${split.presentPct}%`}
+            caption="present"
             parts={[
-              { label: 'Present', value: split.present, color: C.emeraldPie },
-              { label: 'Absent', value: split.absent, color: C.redPie },
+              { label: 'Present', count: split.present, color: G.teal },
+              { label: 'Absent', count: split.absent, color: G.rose },
             ]}
-            tip={i =>
-              i === 0
-                ? `Present: ${split.presentPct}% (${num(split.present)})`
-                : `Absent: ${split.absentPct}% (${num(split.absent)})`
-            }
           />
         ) : (
           <Note>Student attendance is not marked yet today.</Note>
         )}
-        <CenterFigures
-          items={[
-            { value: `${split.presentPct}%`, label: `Present · ${num(split.present)}`, color: C.emerald600 },
-            { value: `${split.absentPct}%`, label: `Absent · ${num(split.absent)}`, color: C.red500 },
-          ]}
-        />
-      </Card>
+      </HomeCard>
 
       {/* Volume: each month's average attendance %, from 1 April of the session */}
       {(
         [
-          ['Student Attendance Volume', m.student, C.emeraldBar, C.emerald],
-          ['Teacher Attendance Volume', m.teacher, C.blueBar, C.blue],
+          ['Student Attendance Volume', m.student],
+          ['Teacher Attendance Volume', m.teacher],
         ] as const
-      ).map(([title, series, bar, key]) => (
-        <Card key={title}>
-          <CardHead icon="bar-chart-outline" title={title} sub={`Average of the days' % per month · from ${m.from}`} />
-          <Key items={[{ label: 'Attendance %', color: key }]} />
+      ).map(([title, series]) => (
+        <HomeCard key={title} icon="bar-chart-outline" title={title} sub={`Average of the days' % per month · from ${m.from}`}>
           <BarChart
             labels={m.labels}
-            sets={[{ label: 'Attendance', data: series as (number | null)[], color: bar }]}
+            sets={[{ label: 'Attendance', data: series as (number | null)[], color: G.teal }]}
             max={100}
             yFormat={v => `${v}%`}
             tip={i => (series[i] == null ? null : { lines: [{ text: `${series[i]}%` }] })}
           />
-        </Card>
+        </HomeCard>
       ))}
 
       {/* Class-wise ranking */}
-      <Card>
-        <CardHead icon="podium-outline" title="Class-wise Attendance Ranking" sub="Average of each day's attendance % · overall" />
+      <HomeCard icon="podium-outline" title="Class-wise Attendance Ranking" sub="Average of each day's attendance % · overall">
         {a.class_rank.length > 0 ? (
           a.class_rank.map((r, i) => (
-            <RankBar
+            <BarRow
               key={`${r.name}-${i}`}
-              rank={i + 1}
-              label={r.name}
+              label={`${i + 1}. ${r.name}`}
               pct={r.pct}
-              color={bandColor(r.pct, 85, 70)}
+              low={r.pct < 70}
               isLast={i === a.class_rank.length - 1}
             />
           ))
         ) : (
           <Note>No attendance recorded yet.</Note>
         )}
-      </Card>
+      </HomeCard>
     </>
   );
 };
 
+// A student's photo, or the first letter of the name.
+const Face = ({ uri, name }: { uri?: string | null; name: string }) =>
+  uri ? <Image source={{ uri }} style={s.face} /> : <Letter text={name} />;
+
 // ── Student Performance ──────────────────────────────────────────────────────
-const RankerRows = ({ list, tone }: { list: PanelRanker[]; tone: string }) => (
+const RankerRows = ({ list, low }: { list: PanelRanker[]; low?: boolean }) => (
   <>
     {list.map((st, i) => (
       <View key={`${st.rank}-${i}`} style={[s.ranker, i < list.length - 1 && s.rowLine]}>
-        <Text style={s.rankerNo}>{st.rank}</Text>
-        <Avatar uri={st.photo} name={st.name} />
+        <Text style={s.rankerNo} numberOfLines={1} adjustsFontSizeToFit>{st.rank}</Text>
+        <Face uri={st.photo} name={st.name} />
         <View style={s.rankerBody}>
           <Text style={s.rankerName} numberOfLines={1}>
             {st.name}
@@ -318,7 +336,7 @@ const RankerRows = ({ list, tone }: { list: PanelRanker[]; tone: string }) => (
           </Text>
         </View>
         <View style={s.rankerScore}>
-          <Text style={[s.rankerPct, { color: tone }]}>{st.score}%</Text>
+          <Text style={[s.rankerPct, low && s.low]}>{st.score}%</Text>
           <Text style={s.rankerMarks}>
             {Number(st.obtained)} / {Number(st.max)}
           </Text>
@@ -332,7 +350,7 @@ const Performance = ({ data, onFilter }: { data: Data; onFilter: (f: Filters) =>
   const p = data.performance;
   return (
     <>
-      <SectionHeading title="Student Performance" />
+      <GroupTitle title="Student Performance" />
       <View style={s.filters}>
         <Filter
           title="Class"
@@ -353,18 +371,17 @@ const Performance = ({ data, onFilter }: { data: Data; onFilter: (f: Filters) =>
       {/* Ranked on exam marks: the first ten and the last ten */}
       {(
         [
-          ['Top 10 Rankers', p.top, C.emerald600, 'trophy-outline'],
-          ['Bottom 10 Rankers', p.bottom, C.red500, 'trending-down-outline'],
+          ['Top 10 Rankers', p.top, false, 'trophy-outline'],
+          ['Bottom 10 Rankers', p.bottom, true, 'trending-down-outline'],
         ] as const
-      ).map(([title, list, tone, icon]) => (
-        <Card key={title}>
-          <CardHead icon={icon} title={title} />
+      ).map(([title, list, low, icon]) => (
+        <HomeCard key={title} icon={icon} title={title}>
           {list.length > 0 ? (
-            <RankerRows list={list as PanelRanker[]} tone={tone} />
+            <RankerRows list={list as PanelRanker[]} low={low} />
           ) : (
             <Note>{p.top.length ? 'Everyone with exam marks is in the top 10.' : 'No exam marks for the selected filters.'}</Note>
           )}
-        </Card>
+        </HomeCard>
       ))}
     </>
   );
@@ -389,16 +406,15 @@ const Admissions = ({
 
   return (
     <>
-      <SectionHeading title="Admissions & Enquiries" />
+      <GroupTitle title="Admissions & Enquiries" />
 
-      <Card>
-        <CardHead
-          icon="person-add-outline"
-          title="Admissions Trend"
-          sub={`${num(ad.total)} admission${ad.total === 1 ? '' : 's'} · ${
-            tr.dates > shownDates ? `the last ${shownDates} admission dates` : 'counted on admission date'
-          }`}
-        />
+      <HomeCard
+        icon="person-add-outline"
+        title="Admissions Trend"
+        sub={`${num(ad.total)} admission${ad.total === 1 ? '' : 's'} · ${
+          tr.dates > shownDates ? `the last ${shownDates} admission dates` : 'counted on admission date'
+        }`}
+      >
         <View style={s.filters}>
           <Filter
             title="School year"
@@ -410,12 +426,12 @@ const Admissions = ({
         {/* One bar for each date students were admitted on, its number over it */}
         <BarChart
           labels={tr.labels}
-          sets={[{ label: 'Admissions', data: tr.data, color: C.violetBar }]}
+          sets={[{ label: 'Admissions', data: tr.data, color: G.teal }]}
           maxBar={30}
           integer
           rotate={tr.labels.length > 4}
           values={v => num(v)}
-          tip={i => ({ title: tr.labels[i], lines: [{ text: `Admissions: ${tr.data[i]}`, color: C.violetBar }] })}
+          tip={i => ({ title: tr.labels[i], lines: [{ text: `Admissions: ${tr.data[i]}`, color: G.teal }] })}
         />
         {ad.total === 0 && (
           <Note>
@@ -423,34 +439,32 @@ const Admissions = ({
             day their record was created.
           </Note>
         )}
-      </Card>
+      </HomeCard>
 
       {/* Enquiry funnel + the latest */}
-      <Card>
-        <CardHead icon="funnel-outline" title="Enquiry Funnel" />
-        <CenterFigures
-          top={false}
+      <HomeCard icon="funnel-outline" title="Enquiry Funnel">
+        <Figures
           items={[
             { value: String(e.total), label: 'Total' },
-            { value: String(e.responded), label: 'Responded', color: C.emerald600 },
-            { value: String(e.pending), label: 'Pending', color: C.amber600 },
+            { value: String(e.responded), label: 'Responded' },
+            { value: String(e.pending), label: 'Pending', low: e.pending > 0 },
           ]}
         />
         <Text style={s.centerNote}>
           {e.student} student · {e.teacher} teacher · {e.website} website
         </Text>
-        <Progress label="Response rate" value={`${e.rate}%`} pct={e.rate} color="#10B981" />
-        <Text style={s.caption}>LATEST ENQUIRIES</Text>
+        <BarRow label="Response rate" pct={e.rate} isLast />
+        <Caption text="Latest enquiries" />
         {data.enquiries.latest.length > 0 ? (
           data.enquiries.latest.map((q, i) => {
             const tag = ENQUIRY_TAG[q.status] ?? ENQUIRY_TAG.New;
             return (
-              <LineRow
+              <Row
                 key={`${q.name}-${i}`}
-                lead={<Avatar name={q.name} size={32} />}
+                lead={<Letter text={q.name} />}
                 title={q.name}
                 meta={`${q.source} · ${q.time}`}
-                trailing={<Tag text={q.status} color={tag.color} bg={tag.bg} />}
+                trailing={<Tag text={q.status} tone={tag} />}
                 onPress={
                   canEnquiries
                     ? () => navigation.navigate('AdminEnquiries', { screen: 'AdminEnquiriesHome', params: { tab: q.tab } })
@@ -463,25 +477,25 @@ const Admissions = ({
         ) : (
           <Note>No enquiries yet.</Note>
         )}
-      </Card>
+      </HomeCard>
     </>
   );
 };
 
 // ── Fee ──────────────────────────────────────────────────────────────────────
-const ClassBars = ({ bars, colors }: { bars: PanelBars; colors: [string, string] }) => (
+const ClassBars = ({ bars }: { bars: PanelBars }) => (
   <BarChart
     labels={bars.labels}
     sets={[
-      { label: 'Collected', data: bars.collected, color: colors[0] },
-      { label: 'Remaining', data: bars.remaining, color: colors[1] },
+      { label: 'Collected', data: bars.collected, color: G.teal },
+      { label: 'Remaining', data: bars.remaining, color: G.rest },
     ]}
     yFormat={inrAxis}
     tip={i => ({
       title: bars.labels[i],
       lines: [
-        { text: `Collected: ${inrFull(bars.collected[i])}`, color: colors[0] },
-        { text: `Remaining: ${inrFull(bars.remaining[i])}`, color: colors[1] },
+        { text: `Collected: ${inrFull(bars.collected[i])}`, color: G.teal },
+        { text: `Remaining: ${inrFull(bars.remaining[i])}`, color: G.rest },
       ],
     })}
   />
@@ -492,80 +506,77 @@ const Fee = ({ data }: { data: Data }) => {
   const tf = f.transport;
   return (
     <>
-      <SectionHeading title="Fee" />
-      <Card>
-        <StatCells
+      <GroupTitle title="Fee" />
+      <HomeCard icon="cash-outline" title="Fee so far">
+        <StatTiles
           items={[
             { label: 'Total Fee', value: money(f.stats.totalFee) },
-            { label: 'Collected', value: money(f.stats.collected), color: C.emerald600 },
-            { label: 'Remaining', value: money(f.stats.remaining), color: C.red500 },
+            { label: 'Collected', value: money(f.stats.collected) },
+            { label: 'Remaining', value: money(f.stats.remaining), low: f.stats.remaining > 0 },
             { label: 'Transport Fee', value: money(f.stats.transportFee) },
           ]}
         />
-      </Card>
+      </HomeCard>
 
-      <Card>
-        <CardHead icon="bar-chart-outline" title="Fee Collection by Class" sub="Collected vs remaining" />
-        <Key items={[{ label: 'Collected', color: C.emerald }, { label: 'Remaining', color: C.red400 }]} />
-        <ClassBars bars={f.by_class} colors={[C.emeraldBar, C.redBar]} />
-      </Card>
+      <HomeCard icon="bar-chart-outline" title="Fee Collection by Class" sub="Collected vs remaining">
+        <GraphKey items={FEE_KEY} />
+        <ClassBars bars={f.by_class} />
+      </HomeCard>
 
-      <Card>
-        <CardHead icon="speedometer-outline" title="Recovery Rate by Class" />
+      <HomeCard icon="speedometer-outline" title="Recovery Rate by Class">
         {f.rate_by_class.length > 0 ? (
           f.rate_by_class.map((r, i) => (
-            <Progress key={`${r.name}-${i}`} label={r.name} value={`${r.pct}%`} pct={r.pct} color={bandColor(r.pct, 80, 50)} />
+            <BarRow key={`${r.name}-${i}`} label={r.name} pct={r.pct} low={r.pct < 50} isLast={i === f.rate_by_class.length - 1} />
           ))
         ) : (
           <Note>No fee data available.</Note>
         )}
-      </Card>
+      </HomeCard>
 
       {/* Transport: billed off the route's monthly fee, so a pair of its own */}
-      <Card>
-        <CardHead icon="bus-outline" title="Transport Fee" sub={`${tf.rate}% recovered · ${tf.riders} riders`} />
-        <ValueLines
-          rows={[
-            { label: 'Expected', value: money(tf.expected) },
-            { label: 'Collected', value: money(tf.collected) },
-            { label: 'Remaining', value: money(tf.remaining) },
+      <HomeCard icon="bus-outline" title="Transport Fee" sub={`${tf.rate}% recovered · ${tf.riders} riders`}>
+        <RingChart
+          center={`${tf.rate}%`}
+          caption="recovered"
+          parts={[
+            { label: 'Collected', count: tf.collected, text: money(tf.collected), color: G.teal },
+            { label: 'Remaining', count: tf.remaining, text: money(tf.remaining), color: RING.rest },
           ]}
         />
-      </Card>
+        <Figures items={[{ label: 'Expected', value: money(tf.expected) }]} />
+      </HomeCard>
 
-      <Card>
-        <CardHead icon="bar-chart-outline" title="Transport Fee by Class" sub="Collected vs remaining" />
-        <Key items={[{ label: 'Collected', color: 'rgb(14,165,233)' }, { label: 'Remaining', color: 'rgb(251,146,60)' }]} />
+      <HomeCard icon="bar-chart-outline" title="Transport Fee by Class" sub="Collected vs remaining">
+        <GraphKey items={FEE_KEY} />
         {f.transport_class.labels.length > 0 ? (
-          <ClassBars bars={f.transport_class} colors={[C.sky, C.orange]} />
+          <ClassBars bars={f.transport_class} />
         ) : (
           <Note>No transport riders assigned yet.</Note>
         )}
-      </Card>
+      </HomeCard>
 
-      <Card>
-        <CardHead icon="git-branch-outline" title="Transport Fee by Route" sub="Collected vs remaining · fare × each student's months" />
-        <Key items={[{ label: 'Collected', color: 'rgb(14,165,233)' }, { label: 'Remaining', color: 'rgb(251,146,60)' }]} />
+      <HomeCard icon="git-branch-outline" title="Transport Fee by Route" sub="Collected vs remaining · fare × each student's months">
+        <GraphKey items={FEE_KEY} />
         {f.transport_route.labels.length > 0 ? (
           <HBarChart
             labels={f.transport_route.labels}
             sets={[
-              { label: 'Collected', data: f.transport_route.collected, color: C.sky },
-              { label: 'Remaining', data: f.transport_route.remaining, color: C.orange },
+              { label: 'Collected', data: f.transport_route.collected, color: G.teal },
+              { label: 'Remaining', data: f.transport_route.remaining, color: G.rest },
             ]}
             format={inrAxis}
             tip={i => ({
               title: f.transport_route.labels[i],
               lines: [
-                { text: `Collected: ${inrFull(f.transport_route.collected[i])}`, color: C.sky },
-                { text: `Remaining: ${inrFull(f.transport_route.remaining[i])}`, color: C.orange },
+                { text: `Collected: ${inrFull(f.transport_route.collected[i])}`, color: G.teal },
+                { text: `Remaining: ${inrFull(f.transport_route.remaining[i])}`, color: G.rest },
               ],
             })}
           />
         ) : (
           <Note>No transport routes yet.</Note>
         )}
-      </Card>
+      </HomeCard>
     </>
   );
 };
@@ -581,13 +592,13 @@ const WhatsApp = ({ data, onFilter }: { data: Data; onFilter: (f: Filters) => vo
 
   return (
     <>
-      <SectionHeading title="WhatsApp" />
+      <GroupTitle title="WhatsApp" />
 
-      <Card>
+      <HomeCard icon="logo-whatsapp" title="Messages sent">
         <Text style={s.waLine}>
           {wa.switches.map((sw, i) => (
             <Text key={sw.key}>
-              {sw.label}: <Text style={[s.waOn, { color: sw.on ? C.emerald600 : theme.colors.textMuted }]}>{sw.on ? 'On' : 'Off'}</Text>
+              {sw.label}: <Text style={[s.waOn, { color: sw.on ? SITE.teal700 : SITE.hint }]}>{sw.on ? 'On' : 'Off'}</Text>
               {i < wa.switches.length - 1 ? <Text style={s.waDot}> · </Text> : null}
             </Text>
           ))}
@@ -601,43 +612,43 @@ const WhatsApp = ({ data, onFilter }: { data: Data; onFilter: (f: Filters) => vo
             onChange={v => onFilter({ wa_period: String(v), wa_shown: 25 })}
           />
         </View>
-      </Card>
+        <StatTiles items={wa.tiles} />
+      </HomeCard>
 
-      <Card>
-        <StatCells items={wa.tiles} />
-      </Card>
-
-      <Card>
-        <CardHead icon="chatbubble-ellipses-outline" title="Messages a Day" sub={`${wa.label} · ${wa.daily.avg} a day on average`} />
-        <Key items={wa.daily.kinds.map(k => ({ label: k.label, color: WA_COLORS[k.key] ?? C.slate }))} />
+      <HomeCard icon="chatbubble-ellipses-outline" title="Messages a Day" sub={`${wa.label} · ${wa.daily.avg} a day on average`}>
+        <GraphKey items={wa.daily.kinds.map(k => ({ label: k.label, color: WA_COLORS[k.key] ?? CLASS }))} />
         <BarChart
           labels={wa.daily.labels}
           stacked
           integer
           maxBar={22}
-          sets={wa.daily.kinds.map(k => ({ label: k.label, data: k.data, color: WA_COLORS[k.key] ?? C.slate }))}
+          sets={wa.daily.kinds.map(k => ({ label: k.label, data: k.data, color: WA_COLORS[k.key] ?? CLASS }))}
           tip={i => ({
             title: wa.daily.labels[i],
             lines: wa.daily.kinds
               .filter(k => (k.data[i] ?? 0) > 0)
-              .map(k => ({ text: `${k.label}: ${k.data[i]}`, color: WA_COLORS[k.key] ?? C.slate })),
+              .map(k => ({ text: `${k.label}: ${k.data[i]}`, color: WA_COLORS[k.key] ?? CLASS })),
             footer: `Total: ${wa.daily.kinds.reduce((sum, k) => sum + (k.data[i] ?? 0), 0)}`,
           })}
         />
-      </Card>
+      </HomeCard>
 
-      <Card>
-        <CardHead icon="checkmark-done-outline" title="Delivery" />
+      <HomeCard icon="checkmark-done-outline" title="Delivery">
         {wa.delivery.map(d => (
-          <Progress key={d.key} label={d.label} value={`${num(d.count)} (${d.share}%)`} pct={d.share} color={WA_BAR[d.key] ?? C.gray400} />
+          <BarRow
+            key={d.key}
+            label={d.label}
+            pct={d.share}
+            value={`${num(d.count)} (${d.share}%)`}
+            low={d.key === 'failed' && d.count > 0}
+          />
         ))}
-        <ValueLines
-          rows={[{ label: 'Busiest day', value: wa.busiest ? `${wa.busiest.label} · ${num(wa.busiest.count)}` : '—', rule: true }]}
-        />
-      </Card>
+        <View style={s.busiest}>
+          <Caption text="Busiest day" right={wa.busiest ? `${wa.busiest.label} · ${num(wa.busiest.count)}` : '—'} />
+        </View>
+      </HomeCard>
 
-      <Card>
-        <CardHead icon="list-outline" title={`Messages · ${wa.label}`} sub={num(list.count)} />
+      <HomeCard icon="list-outline" title={`Messages · ${wa.label}`} sub={num(list.count)}>
         <View style={s.filtersInCard}>
           <Filter
             title="Kind"
@@ -663,13 +674,13 @@ const WhatsApp = ({ data, onFilter }: { data: Data; onFilter: (f: Filters) => vo
         ) : (
           <>
             {list.rows.map((m, i) => {
-              const st = WA_STATUS[m.status] ?? { label: m.status, color: '#4B5563', bg: '#F3F4F6' };
+              const st = WA_STATUS[m.status] ?? { label: m.status, tone: 'grey' as Tone };
               return (
                 <View key={m.id} style={[s.msg, i < list.rows.length - 1 && s.rowLine]}>
                   <Text style={s.msgNo}>{i + 1}</Text>
                   <View style={s.msgBody}>
                     <View style={s.msgLine}>
-                      <View style={[s.msgDot, { backgroundColor: WA_COLORS[m.feature] ?? C.gray400 }]} />
+                      <View style={[s.msgDot, { backgroundColor: WA_COLORS[m.feature] ?? CLASS }]} />
                       <Text style={s.msgKind} numberOfLines={1}>
                         {m.label}
                       </Text>
@@ -682,7 +693,7 @@ const WhatsApp = ({ data, onFilter }: { data: Data; onFilter: (f: Filters) => vo
                       <Text style={[s.msgMeta, s.msgWhen]}>
                         {m.date} · {m.time}
                       </Text>
-                      <Tag text={st.label} color={st.color} bg={st.bg} />
+                      <Tag text={st.label} tone={st.tone} />
                     </View>
                     {m.status === 'failed' && !!m.error && (
                       <Text style={s.msgError} numberOfLines={2}>
@@ -700,7 +711,7 @@ const WhatsApp = ({ data, onFilter }: { data: Data; onFilter: (f: Filters) => vo
             )}
           </>
         )}
-      </Card>
+      </HomeCard>
     </>
   );
 };
@@ -725,9 +736,8 @@ const Operations = ({
   const options = teachers.map(t => ({ label: t.name || `Teacher #${t.id}`, value: t.id }));
   return (
     <>
-      <SectionHeading title="Operations" />
-      <Card>
-        <CardHead icon="swap-horizontal-outline" title="Today's Absent Teachers — Arrangement" sub={saved ? 'Saved' : null} />
+      <GroupTitle title="Operations" />
+      <HomeCard icon="swap-horizontal-outline" title="Absent Teachers Today" sub={saved ? 'Arrangement · Saved' : 'Arrangement'}>
         {arrangements.length > 0 ? (
           arrangements.map((a, i) => (
             <View key={a.id} style={[s.arr, i < arrangements.length - 1 && s.rowLine]}>
@@ -735,11 +745,7 @@ const Operations = ({
                 <Text style={s.arrClass} numberOfLines={1}>
                   {a.class} · {a.section}
                 </Text>
-                <Tag
-                  text={a.status === 'assigned' ? 'Assigned' : 'Pending'}
-                  color={a.status === 'assigned' ? '#047857' : '#B45309'}
-                  bg={a.status === 'assigned' ? '#ECFDF5' : '#FFFBEB'}
-                />
+                <Tag text={a.status === 'assigned' ? 'Assigned' : 'Pending'} tone={a.status === 'assigned' ? 'teal' : 'red'} />
               </View>
               <Text style={s.arrMeta} numberOfLines={1}>
                 <Text style={s.arrAbsent}>{a.absent_teacher}</Text> · {a.time}
@@ -760,71 +766,71 @@ const Operations = ({
         ) : (
           <Note>All teachers are present today — no arrangements needed.</Note>
         )}
-      </Card>
+      </HomeCard>
     </>
   );
 };
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  scroll: { paddingBottom: 40 },
-  rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
+const LINE = '#edf2f0';
 
-  filters: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginTop: -4 },
-  filtersInCard: { flexDirection: 'row', gap: 10, marginTop: -6, marginBottom: 6 },
+const s = StyleSheet.create({
+  scroll: homeScroll,
+  low: { color: LOW_INK },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: LINE },
+
+  // A Select brings its own space on top.
+  filters: { flexDirection: 'row', gap: 10, marginTop: -14 },
+  filtersInCard: { flexDirection: 'row', gap: 10, marginTop: -4, marginBottom: 8 },
 
   // Rankers
-  ranker: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  rankerNo: { width: 22, fontSize: 12, color: theme.colors.textMuted },
+  face: { width: 38, height: 38, borderRadius: 13, backgroundColor: SITE.teal50 },
+  ranker: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 11 },
+  rankerNo: { width: 26, fontSize: 12.5, fontWeight: '600', color: SITE.muted },
   rankerBody: { flex: 1, minWidth: 0 },
-  rankerName: { fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
-  rankerMeta: { fontSize: 12, color: theme.colors.textMuted, marginTop: 1 },
+  rankerName: { fontSize: 14.5, lineHeight: 20, fontWeight: '600', color: SITE.ink },
+  rankerMeta: { marginTop: 1, fontSize: 12.5, color: SITE.muted },
   rankerScore: { alignItems: 'flex-end' },
-  rankerPct: { fontSize: 14, fontWeight: '700' },
-  rankerMarks: { fontSize: 10, color: theme.colors.textMuted, marginTop: 1 },
+  rankerPct: { fontFamily: FONT_HEADING, fontSize: 15, fontWeight: '700', color: SITE.teal700 },
+  rankerMarks: { marginTop: 1, fontSize: 11, color: SITE.muted },
 
   // Enquiries
-  centerNote: { fontSize: 11, color: theme.colors.textMuted, textAlign: 'center', marginBottom: 4 },
-  caption: { fontSize: 10, fontWeight: '600', letterSpacing: 0.6, color: theme.colors.textMuted, marginTop: 10 },
+  centerNote: { fontSize: 12, textAlign: 'center', color: SITE.muted },
 
   // WhatsApp
-  waLine: { fontSize: 12, lineHeight: 18, color: theme.colors.textSecondary },
+  waLine: { fontSize: 13, lineHeight: 20, color: SITE.text },
   waOn: { fontWeight: '700' },
-  waDot: { color: theme.colors.border },
-  waRate: { fontSize: 12, color: theme.colors.textMuted, marginTop: 4 },
-  msg: { flexDirection: 'row', gap: 10, paddingVertical: 10 },
-  msgNo: { width: 20, fontSize: 12, color: theme.colors.textMuted, paddingTop: 1 },
+  busiest: { paddingBottom: 8 },
+  waRate: { marginTop: 2, fontSize: 12.5, lineHeight: 17, color: SITE.muted },
+  waDot: { color: SITE.hint },
+  msg: { flexDirection: 'row', gap: 10, paddingVertical: 11 },
+  msgNo: { width: 20, paddingTop: 1, fontSize: 12.5, color: SITE.muted },
   msgBody: { flex: 1, gap: 3, minWidth: 0 },
-  msgLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  msgDot: { width: 8, height: 8, borderRadius: 4 },
-  msgKind: { flex: 1, fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
-  msgCharge: { fontSize: 13, color: theme.colors.textMuted },
-  msgCharged: { fontWeight: '700', color: theme.colors.textPrimary },
-  msgMeta: { fontSize: 12, color: theme.colors.textMuted },
+  msgLine: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  msgDot: { width: 9, height: 9, borderRadius: 5 },
+  msgKind: { flex: 1, fontSize: 14.5, fontWeight: '600', color: SITE.ink },
+  msgCharge: { fontSize: 13, color: SITE.muted },
+  msgCharged: { fontWeight: '700', color: SITE.ink },
+  msgMeta: { fontSize: 12.5, color: SITE.muted },
   msgWhen: { flex: 1 },
-  msgError: { fontSize: 11, color: '#B91C1C' },
-  more: { alignItems: 'center', paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border },
-  moreText: { fontSize: 13, fontWeight: '600', color: theme.colors.primary },
+  msgError: { fontSize: 11.5, color: LOW_INK },
+  more: { alignItems: 'center', marginTop: 8, marginBottom: 8, paddingVertical: 11, borderRadius: 999, backgroundColor: SITE.teal50 },
+  moreText: { fontSize: 13, fontWeight: '600', color: SITE.teal700 },
 
   // Operations
-  arr: { paddingVertical: 10, gap: 3 },
+  arr: { paddingVertical: 11, gap: 3 },
   arrHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  arrClass: { flex: 1, fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
-  arrMeta: { fontSize: 12, color: theme.colors.textMuted },
-  arrAbsent: { color: '#DC2626', fontWeight: '500' },
+  arrClass: { flex: 1, fontSize: 14.5, fontWeight: '600', color: SITE.ink },
+  arrMeta: { fontSize: 12.5, color: SITE.muted },
+  arrAbsent: { fontWeight: '600', color: LOW_INK },
   arrPick: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   assign: {
     height: 44,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+    paddingHorizontal: 18,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#111827',
+    backgroundColor: SITE.teal,
   },
   assignOff: { opacity: 0.4 },
-  assignText: { fontSize: 13, fontWeight: '600', color: '#FFFFFF' },
+  assignText: { fontSize: 13, fontWeight: '700', color: SITE.white },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

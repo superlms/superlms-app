@@ -84,6 +84,12 @@ export const pctOrDash = (v: number | null | undefined) => (v == null ? '—' : 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const inr = (n: number) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
 
+// "10 Nov" as a column's two lines, 10 over Nov: eight of them don't fit in one.
+export const weekLines = (label: string) => {
+  const [day, ...rest] = label.split(' ');
+  return { label: day, sub: rest.join(' ') || null };
+};
+
 // "▲ 4% vs Aug", "Level with class" — the change, in words, for a pill or a line.
 export const changeText = (now: number | null | undefined, before: number | null | undefined, vs: string) => {
   if (now == null || before == null) return null;

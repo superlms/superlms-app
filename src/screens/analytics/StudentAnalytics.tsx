@@ -4,35 +4,32 @@ import moment from 'moment';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { Skeleton } from '../../components/Skeleton';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
 import { quietCaps } from '../../utils/quietCaps';
 import { dashboardErrorMessage } from '../../api/dashboardApi';
 import { getStudentAnalytics, type StudentAnalytics as Data } from '../../api/analyticsApi';
 import { getMyAttendance } from '../../api/attendanceApi';
 import { getFeeDashboard, type FeeDashboard } from '../../api/feeApi';
+import { LOW_ATTENDANCE, PASS_MARK, bandFor, deltaOf } from '../home/dashboardUi';
 import {
-  ABSENT,
-  COMPARE,
-  Card,
-  CardHead,
-  Columns,
-  DashError,
-  DashSkeleton,
-  KpiGrid,
-  LOW_ATTENDANCE,
-  LineRow,
-  NEUTRAL,
-  Note,
-  PASS_MARK,
-  PRESENT,
-  PctRow,
-  Pill,
-  SplitBar,
-  bandFor,
-  deltaOf,
-} from '../home/dashboardUi';
-import { CompareBars, FigureRow, Legend, LineChart, MonthGrid, ProgressColumns } from './charts';
-import { Hero, Tabs, changeText, inr, monthLong, monthShort, pctOrDash, plural } from './analyticsUi';
+  BarRow,
+  CLASS,
+  GraphKey,
+  HomeCard,
+  HomeError,
+  HomeSkeleton,
+  KpiCards,
+  LOW_INK,
+  RING,
+  RingChart,
+  Row,
+  Tag,
+  YOU,
+  homeScroll,
+} from '../home/homeLook';
+import { SITE } from '../more/siteLook';
+import { ColumnGraph, CompareBars, DONE_KEY, MonthGrid, ProgressColumns } from './charts';
+import { AnalyticsTabs, HeroCard, Note, StatTiles } from './analyticsLook';
+import { changeText, inr, monthLong, monthShort, pctOrDash, plural, weekLines } from './analyticsUi';
 
 type Tab = 'overview' | 'attendance' | 'exams' | 'homework' | 'quiz' | 'fees' | 'timetable';
 
@@ -56,9 +53,20 @@ const WEEKDAYS: Record<string, string> = {
 };
 
 const YOU_VS_CLASS = [
-  { label: 'You', color: theme.colors.primary, line: true },
-  { label: 'Class average', color: COMPARE, line: true },
+  { label: 'You', color: YOU },
+  { label: 'Class average', color: CLASS },
 ];
+
+// Each exam's score beside the class's.
+const examColumns = (ex: Data['exams']) =>
+  ex.exams.map(e => ({
+    key: String(e.exam_id),
+    label: e.exam_name || 'Exam',
+    sub: e.date ? moment(e.date, 'YYYY-MM-DD').format('MMM') : null,
+    value: e.percentage,
+    versus: e.class_average,
+    low: e.percentage != null && e.percentage < ex.pass_percentage,
+  }));
 
 /**
  * A student's Analytics: an overview of every part, then a tab each for
@@ -109,13 +117,13 @@ const StudentAnalytics = ({ navigation }: { navigation: any }) => {
     }
   };
 
-  const tabs = <Tabs tabs={TABS} active={tab} onChange={setTab} />;
+  const tabs = <AnalyticsTabs tabs={TABS} active={tab} onChange={setTab} />;
 
   if (!data) {
     return (
       <>
         {tabs}
-        {error ? <DashError message={error} onRetry={load} /> : <DashSkeleton kpis={false} />}
+        {error ? <HomeError message={error} onRetry={load} /> : <HomeSkeleton />}
       </>
     );
   }
@@ -176,12 +184,13 @@ const Overview = ({
 
   return (
     <>
-      <KpiGrid
+      <KpiCards
         items={[
           {
             icon: 'calendar-outline',
             label: 'Attendance',
             value: pctOrDash(now?.percentage),
+            bar: now?.percentage,
             note: now && now.working > 0 ? `${now.present} of ${now.working} days · ${monthShort(now.month)}` : 'Not marked yet',
             delta: deltaOf(now?.percentage, before?.percentage, before ? monthShort(before.month) : ''),
             low: now?.percentage != null && now.percentage < LOW_ATTENDANCE,
@@ -191,6 +200,7 @@ const Overview = ({
             icon: 'stats-chart-outline',
             label: 'Score',
             value: pctOrDash(o?.percentage),
+            bar: o?.percentage,
             note: o ? `Grade ${o.grade ?? '—'} · ${plural(o.exams, 'exam')}` : 'No marks yet',
             delta: deltaOf(o?.percentage, o?.class_average, 'class'),
             low: o?.percentage != null && o.percentage < PASS_MARK,
@@ -200,6 +210,7 @@ const Overview = ({
             icon: 'book-outline',
             label: 'Homework',
             value: pctOrDash(hw.percentage),
+            bar: hw.percentage,
             note: hw.total > 0 ? `${hw.pending} pending of ${hw.total}` : 'Nothing set yet',
             onPress: go('homework'),
           },
@@ -207,6 +218,7 @@ const Overview = ({
             icon: 'help-circle-outline',
             label: 'Assignments',
             value: pctOrDash(quiz.accuracy),
+            bar: quiz.accuracy,
             note: quiz.attempted > 0 ? `${quiz.correct} of ${quiz.attempted} right` : 'None answered yet',
             onPress: go('quiz'),
           },
@@ -214,39 +226,29 @@ const Overview = ({
       />
 
       {months.some(m => m.percentage != null) && (
-        <Card>
-          <CardHead icon="calendar-outline" title="Attendance trend" sub="Last six months, you and your class" action="More" onAction={go('attendance')} />
-          <LineChart
-            labels={months.map(m => monthShort(m.month))}
-            series={[
-              { key: 'you', label: 'You', points: months.map(m => m.percentage) },
-              { key: 'class', label: 'Class', points: months.map(m => m.class_average), compare: true },
-            ]}
+        <HomeCard icon="calendar-outline" title="Attendance trend" sub="Last six months, you and your class" action="More" onAction={go('attendance')}>
+          <ColumnGraph
+            data={months.map(m => ({
+              key: m.month,
+              label: monthShort(m.month),
+              value: m.percentage,
+              versus: m.class_average,
+              low: m.percentage != null && m.percentage < LOW_ATTENDANCE,
+            }))}
           />
-          <Legend items={YOU_VS_CLASS} />
-          <View style={s.gap} />
-        </Card>
+          <GraphKey items={YOU_VS_CLASS} />
+        </HomeCard>
       )}
 
       {ex.exams.length > 0 && (
-        <Card>
-          <CardHead icon="trending-up-outline" title="Score trend" sub="Exam by exam, you and your class" action="More" onAction={go('exams')} />
-          <LineChart
-            labels={ex.exams.map(e => e.exam_name || 'Exam')}
-            subs={ex.exams.map(e => (e.date ? moment(e.date, 'YYYY-MM-DD').format('MMM') : null))}
-            series={[
-              { key: 'you', label: 'You', points: ex.exams.map(e => e.percentage) },
-              { key: 'class', label: 'Class', points: ex.exams.map(e => e.class_average), compare: true },
-            ]}
-          />
-          <Legend items={YOU_VS_CLASS} />
-          <View style={s.gap} />
-        </Card>
+        <HomeCard icon="trending-up-outline" title="Score trend" sub="Exam by exam, you and your class" action="More" onAction={go('exams')}>
+          <ColumnGraph data={examColumns(ex)} />
+          <GraphKey items={YOU_VS_CLASS} />
+        </HomeCard>
       )}
 
       {ex.subjects.length > 0 && (
-        <Card>
-          <CardHead icon="library-outline" title="Where you stand" sub="Each subject against the class average" action="More" onAction={go('exams')} />
+        <HomeCard icon="library-outline" title="Where you stand" sub="Each subject against the class average" action="More" onAction={go('exams')}>
           <CompareBars
             rows={ex.subjects.map(sb => ({
               key: sb.subject,
@@ -256,20 +258,19 @@ const Overview = ({
               low: sb.percentage != null && sb.percentage < PASS_MARK,
             }))}
           />
-        </Card>
+        </HomeCard>
       )}
 
       {!!fees && (
-        <Card>
-          <CardHead icon="wallet-outline" title="Fees" sub={`${Math.round(fees.summary.cleared_percent ?? 0)}% cleared`} action="More" onAction={go('fees')} />
-          <PctRow
+        <HomeCard icon="wallet-outline" title="Fees" sub={`${Math.round(fees.summary.cleared_percent ?? 0)}% cleared`} action="More" onAction={go('fees')}>
+          <BarRow
             label="Paid so far"
             pct={Math.round(fees.summary.cleared_percent ?? 0)}
             value={`${inr(fees.summary.total_paid)} of ${inr(fees.summary.total_due)}`}
             meta={fees.summary.remaining > 0 ? `${inr(fees.summary.remaining)} still to pay` : 'Nothing left to pay'}
             isLast
           />
-        </Card>
+        </HomeCard>
       )}
     </>
   );
@@ -298,13 +299,13 @@ const AttendanceTab = ({
   // The calendar: this month, or the month picked from the list.
   const days = month ? monthDays : a.this_month;
   const shown = month ?? now?.month ?? moment().format('YYYY-MM');
-  const count = (st: string) => (days ?? []).filter(d => d.status === st).length;
 
   return (
     <>
-      <Hero
+      <HeroCard
         kicker="Attendance · last six months"
         value={pctOrDash(a.overall.percentage)}
+        ring={a.overall.percentage}
         low={a.overall.percentage != null && a.overall.percentage < LOW_ATTENDANCE}
         band={a.overall.percentage != null ? bandFor(a.overall.percentage) : null}
         caption={a.overall.working > 0 ? `${a.overall.present} of ${a.overall.working} working days present` : 'Nothing marked yet'}
@@ -315,18 +316,19 @@ const AttendanceTab = ({
         ]}
       />
 
-      <Card>
-        <CardHead icon="trending-up-outline" title="Month by month" sub="Tap a month to see its days" action="Open" onAction={() => navigation.navigate('Attendance')} />
-        <LineChart
-          labels={a.months.map(m => monthShort(m.month))}
-          series={[
-            { key: 'you', label: 'You', points: a.months.map(m => m.percentage) },
-            { key: 'class', label: 'Class', points: a.months.map(m => m.class_average), compare: true },
-          ]}
+      <HomeCard icon="trending-up-outline" title="Month by month" sub="Tap a month to see its days" action="Open" onAction={() => navigation.navigate('Attendance')}>
+        <ColumnGraph
+          data={a.months.map(m => ({
+            key: m.month,
+            label: monthShort(m.month),
+            value: m.percentage,
+            versus: m.class_average,
+            low: m.percentage != null && m.percentage < LOW_ATTENDANCE,
+          }))}
         />
-        <Legend items={YOU_VS_CLASS} />
+        <GraphKey items={YOU_VS_CLASS} />
         {[...a.months].reverse().filter(m => m.working > 0 || m.month === now?.month).map((m, i, list) => (
-          <LineRow
+          <Row
             key={m.month}
             title={monthLong(m.month)}
             meta={
@@ -348,10 +350,9 @@ const AttendanceTab = ({
             isLast={i === list.length - 1}
           />
         ))}
-      </Card>
+      </HomeCard>
 
-      <Card>
-        <CardHead icon="calendar-number-outline" title={moment(shown, 'YYYY-MM').format('MMMM YYYY')} sub="Day by day" />
+      <HomeCard icon="calendar-number-outline" title={moment(shown, 'YYYY-MM').format('MMMM YYYY')} sub="Day by day">
         {days == null ? (
           <View style={s.loading}>
             <Skeleton width="100%" height={160} radius={12} />
@@ -359,32 +360,21 @@ const AttendanceTab = ({
         ) : days.length === 0 ? (
           <Note>Couldn’t load this month.</Note>
         ) : (
-          <>
-            <MonthGrid days={days} />
-            <SplitBar
-              parts={[
-                { label: 'Present', value: count('present'), color: PRESENT },
-                { label: 'Absent', value: count('absent'), color: ABSENT },
-                { label: 'Holiday', value: count('holiday'), color: NEUTRAL },
-                { label: 'Not marked', value: count('not_marked'), color: theme.colors.border },
-              ]}
-            />
-          </>
+          <MonthGrid days={days} />
         )}
-      </Card>
+      </HomeCard>
 
       {counted.length > 0 && (
-        <Card>
-          <CardHead
-            icon="today-outline"
-            title="By day of the week"
-            sub={
-              weakest && (weakest.percentage ?? 100) < 100
-                ? `Most often away on ${WEEKDAYS[weakest.day] ?? weakest.day}`
-                : 'Over the last six months'
-            }
-          />
-          <Columns
+        <HomeCard
+          icon="today-outline"
+          title="By day of the week"
+          sub={
+            weakest && (weakest.percentage ?? 100) < 100
+              ? `Most often away on ${WEEKDAYS[weakest.day] ?? weakest.day}`
+              : 'Over the last six months'
+          }
+        >
+          <ColumnGraph
             data={a.weekdays.map(w => ({
               key: w.day,
               label: w.day,
@@ -394,7 +384,7 @@ const AttendanceTab = ({
             }))}
             selected={weakest?.day}
           />
-        </Card>
+        </HomeCard>
       )}
     </>
   );
@@ -406,7 +396,7 @@ const ExamsTab = ({ data, navigation }: { data: Data; navigation: any }) => {
   const o = ex.overall;
   if (!o) {
     return (
-      <Hero kicker="Exams" value="No marks yet" caption="Your scores, and how they compare with your class, appear here once exam marks are published." />
+      <HeroCard kicker="Exams" value="No marks yet" caption="Your scores, and how they compare with your class, appear here once exam marks are published." />
     );
   }
   const best = ex.subjects[0];
@@ -415,9 +405,10 @@ const ExamsTab = ({ data, navigation }: { data: Data; navigation: any }) => {
 
   return (
     <>
-      <Hero
+      <HeroCard
         kicker="Overall score"
         value={pctOrDash(o.percentage)}
+        ring={o.percentage}
         low={o.percentage != null && o.percentage < ex.pass_percentage}
         band={o.grade ? `Grade ${o.grade}${o.remark ? ` · ${o.remark}` : ''}` : null}
         caption={`${Math.round(o.obtained)} of ${Math.round(o.max)} marks · ${plural(o.papers, 'paper')} in ${plural(o.exams, 'exam')}`}
@@ -428,26 +419,18 @@ const ExamsTab = ({ data, navigation }: { data: Data; navigation: any }) => {
         ]}
       />
 
-      <Card>
-        <CardHead icon="trending-up-outline" title="Exam by exam" sub="All subjects together" action="Results" onAction={() => navigation.navigate('Performance')} />
+      <HomeCard icon="trending-up-outline" title="Exam by exam" sub="All subjects together" action="Results" onAction={() => navigation.navigate('Performance')}>
         {ex.exams.length >= 2 && (
           <>
-            <LineChart
-              labels={ex.exams.map(e => e.exam_name || 'Exam')}
-              subs={ex.exams.map(e => (e.date ? moment(e.date, 'YYYY-MM-DD').format('MMM') : null))}
-              series={[
-                { key: 'you', label: 'You', points: ex.exams.map(e => e.percentage) },
-                { key: 'class', label: 'Class', points: ex.exams.map(e => e.class_average), compare: true },
-              ]}
-            />
-            <Legend items={YOU_VS_CLASS} />
+            <ColumnGraph data={examColumns(ex)} />
+            <GraphKey items={YOU_VS_CLASS} />
           </>
         )}
         {[...ex.exams].reverse().map((e, i, list) => {
           const prev = list[i + 1];
           const change = changeText(e.percentage, prev?.percentage, 'previous');
           return (
-            <LineRow
+            <Row
               key={e.exam_id}
               title={e.exam_name || 'Exam'}
               meta={[
@@ -463,19 +446,18 @@ const ExamsTab = ({ data, navigation }: { data: Data; navigation: any }) => {
                   <Text style={[s.trailValue, e.percentage != null && e.percentage < ex.pass_percentage && s.low]}>
                     {pctOrDash(e.percentage)}
                   </Text>
-                  {!!e.grade && <Pill text={e.grade} />}
+                  {!!e.grade && <Tag text={e.grade} />}
                 </View>
               }
               isLast={i === list.length - 1}
             />
           );
         })}
-      </Card>
+      </HomeCard>
 
       {!!ex.latest && ex.latest.papers.length > 0 && (
-        <Card>
-          <CardHead icon="document-text-outline" title={ex.latest.exam_name || 'Latest exam'} sub="Latest exam, paper by paper, against the class" />
-          <Legend items={[{ label: 'You', color: theme.colors.primary }, { label: 'Class average', color: COMPARE }]} />
+        <HomeCard icon="document-text-outline" title={ex.latest.exam_name || 'Latest exam'} sub="Latest exam, paper by paper, against the class">
+          <GraphKey items={YOU_VS_CLASS} />
           <CompareBars
             rows={ex.latest.papers.map(p => ({
               key: p.subject,
@@ -491,19 +473,18 @@ const ExamsTab = ({ data, navigation }: { data: Data; navigation: any }) => {
                 .join(' · '),
             }))}
           />
-        </Card>
+        </HomeCard>
       )}
 
-      <Card>
-        <CardHead icon="library-outline" title="By subject" sub="All exams together · the tick is the class average" />
+      <HomeCard icon="library-outline" title="By subject" sub="All exams together · the tick is the class average">
         {ex.subjects.map((sb, i) => (
-          <PctRow
+          <BarRow
             key={sb.subject}
             label={quietCaps(sb.subject)}
             pct={sb.percentage ?? 0}
             low={sb.percentage != null && sb.percentage < ex.pass_percentage}
             mark={sb.class_average}
-            tag={sb.grade ? <Pill text={sb.grade} /> : null}
+            tag={sb.grade ? <Tag text={sb.grade} /> : null}
             meta={[
               `${Math.round(sb.obtained)} of ${Math.round(sb.max)} marks`,
               sb.class_average != null ? `class ${sb.class_average}%` : null,
@@ -514,17 +495,16 @@ const ExamsTab = ({ data, navigation }: { data: Data; navigation: any }) => {
             isLast={i === ex.subjects.length - 1}
           />
         ))}
-      </Card>
+      </HomeCard>
 
-      <Card>
-        <CardHead icon="ribbon-outline" title="Grades" sub={`Across ${plural(o.papers, 'paper')}`} />
-        <Columns
+      <HomeCard icon="ribbon-outline" title="Grades" sub={`Across ${plural(o.papers, 'paper')}`}>
+        <ColumnGraph
           max={most}
           format={v => String(v)}
           selected={grades.reduce((a, b) => (b.count > a.count ? b : a), grades[0])?.grade}
           data={grades.map(g => ({ key: g.grade, label: g.grade, value: g.count, low: g.grade === 'F' || g.grade === 'AB' }))}
         />
-      </Card>
+      </HomeCard>
     </>
   );
 };
@@ -534,9 +514,10 @@ const HomeworkTab = ({ data, navigation }: { data: Data; navigation: any }) => {
   const hw = data.homework;
   return (
     <>
-      <Hero
+      <HeroCard
         kicker="Homework done"
         value={pctOrDash(hw.percentage)}
+        ring={hw.percentage}
         low={hw.percentage != null && hw.percentage < 50}
         caption={hw.total > 0 ? `${hw.done} done · ${hw.pending} pending of ${hw.total} set for your class` : 'No homework has been set for your class yet.'}
         stats={[
@@ -545,19 +526,16 @@ const HomeworkTab = ({ data, navigation }: { data: Data; navigation: any }) => {
           { label: 'Pending', value: String(hw.pending), low: hw.pending > 0 },
         ]}
       />
-      <Card>
-        <CardHead icon="bar-chart-outline" title="Week by week" sub="Set each week, and how much of it you've done" action="Open" onAction={() => navigation.navigate('Homework')} />
-        <ProgressColumns data={hw.weeks.map(w => ({ key: w.week, label: w.label, total: w.set, done: w.done ?? 0 }))} />
-        <Legend items={[{ label: 'Done', color: theme.colors.primary }, { label: 'Set', color: theme.colors.primary + '40' }]} />
-        <View style={s.gap} />
-      </Card>
+      <HomeCard icon="bar-chart-outline" title="Week by week" sub="Done out of set, each week" action="Open" onAction={() => navigation.navigate('Homework')}>
+        <ProgressColumns data={hw.weeks.map(w => ({ key: w.week, ...weekLines(w.label), total: w.set, done: w.done ?? 0 }))} />
+        <GraphKey items={DONE_KEY} />
+      </HomeCard>
       {hw.by_subject.length > 0 && (
-        <Card>
-          <CardHead icon="library-outline" title="By subject" sub="Done out of set" />
+        <HomeCard icon="library-outline" title="By subject" sub="Done out of set">
           {hw.by_subject.map((sb, i) => {
             const pct = sb.total > 0 ? Math.round((sb.done / sb.total) * 100) : 0;
             return (
-              <PctRow
+              <BarRow
                 key={sb.subject}
                 label={quietCaps(sb.subject)}
                 pct={pct}
@@ -567,7 +545,7 @@ const HomeworkTab = ({ data, navigation }: { data: Data; navigation: any }) => {
               />
             );
           })}
-        </Card>
+        </HomeCard>
       )}
     </>
   );
@@ -579,9 +557,10 @@ const QuizTab = ({ data, navigation }: { data: Data; navigation: any }) => {
   const untried = Math.max(q.available - q.attempted, 0);
   return (
     <>
-      <Hero
+      <HeroCard
         kicker="Assignments · accuracy"
         value={pctOrDash(q.accuracy)}
+        ring={q.accuracy}
         low={q.accuracy != null && q.accuracy < PASS_MARK}
         band={q.accuracy != null ? bandFor(q.accuracy) : null}
         caption={
@@ -589,33 +568,30 @@ const QuizTab = ({ data, navigation }: { data: Data; navigation: any }) => {
             ? `${q.correct} right of ${plural(q.attempted, 'question')} answered`
             : 'Answer the assignment questions for your class to see how you do.'
         }
-      >
-        <FigureRow
-          items={[
-            { label: 'Answered', value: String(q.attempted) },
-            { label: 'Right', value: String(q.correct), good: q.correct > 0 },
-            { label: 'Wrong', value: String(q.attempted - q.correct), low: q.attempted - q.correct > 0 },
-            { label: 'Not tried', value: String(untried) },
-          ]}
-        />
-      </Hero>
+        stats={[
+          { label: 'Answered', value: String(q.attempted) },
+          { label: 'Right', value: String(q.correct) },
+          { label: 'Wrong', value: String(q.attempted - q.correct), low: q.attempted - q.correct > 0 },
+          { label: 'Not tried', value: String(untried) },
+        ]}
+      />
       {q.available > 0 && (
-        <Card>
-          <CardHead icon="help-circle-outline" title="Questions tried" sub={`${q.attempted} of ${q.available} for your class`} action="Open" onAction={() => navigation.navigate('Quiz')} />
-          <SplitBar
+        <HomeCard icon="help-circle-outline" title="Questions tried" sub={`${q.attempted} of ${q.available} for your class`} action="Open" onAction={() => navigation.navigate('Quiz')}>
+          <RingChart
+            center={`${Math.round((q.attempted / q.available) * 100)}%`}
+            caption="tried"
             parts={[
-              { label: 'Right', value: q.correct, color: PRESENT },
-              { label: 'Wrong', value: q.attempted - q.correct, color: ABSENT },
-              { label: 'Not tried', value: untried, color: NEUTRAL },
+              { label: 'Right', count: q.correct, color: RING.good },
+              { label: 'Wrong', count: q.attempted - q.correct, color: RING.bad },
+              { label: 'Not tried', count: untried, color: RING.rest },
             ]}
           />
-        </Card>
+        </HomeCard>
       )}
       {q.by_subject.length > 0 && (
-        <Card>
-          <CardHead icon="library-outline" title="By subject" sub="Right out of answered" />
+        <HomeCard icon="library-outline" title="By subject" sub="Right out of answered">
           {q.by_subject.map((sb, i) => (
-            <PctRow
+            <BarRow
               key={sb.subject}
               label={quietCaps(sb.subject)}
               pct={sb.accuracy ?? 0}
@@ -624,30 +600,30 @@ const QuizTab = ({ data, navigation }: { data: Data; navigation: any }) => {
               isLast={i === q.by_subject.length - 1}
             />
           ))}
-        </Card>
+        </HomeCard>
       )}
     </>
   );
 };
 
 // ── Fees ─────────────────────────────────────────────────────────────────────
-const INSTALLMENT_TONE: Record<string, 'good' | 'bad' | 'accent' | 'neutral'> = {
-  paid: 'good',
-  overdue: 'bad',
-  partial: 'accent',
-  due: 'neutral',
+const INSTALLMENT_TONE: Record<string, 'teal' | 'red' | 'grey'> = {
+  paid: 'teal',
+  overdue: 'red',
+  partial: 'grey',
+  due: 'grey',
 };
 
 const FeesTab = ({ fees, navigation }: { fees: FeeDashboard | null | undefined; navigation: any }) => {
   if (fees === undefined) {
     return (
-      <View style={s.loadingCard}>
-        <Skeleton width="100%" height={180} radius={16} />
+      <View>
+        <Skeleton width="100%" height={180} radius={20} />
       </View>
     );
   }
   if (!fees) {
-    return <Hero kicker="Fees" value="Not available" caption="Your fee details couldn’t be loaded. Pull down to try again." />;
+    return <HeroCard kicker="Fees" value="Not available" caption="Your fee details couldn’t be loaded. Pull down to try again." />;
   }
   const sum = fees.summary;
   const cleared = Math.round(sum.cleared_percent ?? 0);
@@ -668,22 +644,27 @@ const FeesTab = ({ fees, navigation }: { fees: FeeDashboard | null | undefined; 
 
   return (
     <>
-      <Hero
+      <HeroCard
         kicker="Fees cleared"
         value={`${cleared}%`}
+        ring={cleared}
         band={sum.remaining > 0 ? `${inr(sum.remaining)} to pay` : 'All paid'}
         caption={`${inr(sum.total_paid)} paid of ${inr(sum.total_due)}`}
-        stats={[
-          { label: 'Remaining', value: inr(sum.remaining), low: sum.remaining > 0 },
-          { label: 'Late fee', value: inr(sum.total_penalties) },
-          { label: 'Concession', value: inr(sum.concession) },
-        ]}
       />
+      <HomeCard icon="wallet-outline" title="Fee so far">
+        <StatTiles
+          items={[
+            { label: 'Paid', value: inr(sum.total_paid) },
+            { label: 'Remaining', value: inr(sum.remaining), low: sum.remaining > 0 },
+            { label: 'Late fee', value: inr(sum.total_penalties) },
+            { label: 'Concession', value: inr(sum.concession) },
+          ]}
+        />
+      </HomeCard>
       {parts.length > 0 && (
-        <Card>
-          <CardHead icon="pie-chart-outline" title="Paid, by fee" action="Open" onAction={() => navigation.navigate('Fees')} />
+        <HomeCard icon="pie-chart-outline" title="Paid, by fee" action="Open" onAction={() => navigation.navigate('Fees')}>
           {parts.map((p, i) => (
-            <PctRow
+            <BarRow
               key={p.label}
               label={p.label}
               pct={p.due > 0 ? Math.round((p.paid / p.due) * 100) : 100}
@@ -692,21 +673,19 @@ const FeesTab = ({ fees, navigation }: { fees: FeeDashboard | null | undefined; 
               isLast={i === parts.length - 1}
             />
           ))}
-        </Card>
+        </HomeCard>
       )}
-      <Card>
-        <CardHead icon="bar-chart-outline" title="Payments" sub="Paid each month, last six months" />
-        <Columns
+      <HomeCard icon="bar-chart-outline" title="Payments" sub="Paid each month, last six months">
+        <ColumnGraph
           max={most}
           format={v => (v >= 1000 ? `₹${Math.round(v / 100) / 10}k` : v > 0 ? `₹${v}` : '0')}
           data={perMonth.map(p => ({ key: p.m, label: monthShort(p.m), value: p.amount }))}
         />
-      </Card>
+      </HomeCard>
       {(fees.academic?.upcoming?.length ?? 0) > 0 && (
-        <Card>
-          <CardHead icon="receipt-outline" title="Installments" sub="Academic fee" />
+        <HomeCard icon="receipt-outline" title="Installments" sub="Academic fee">
           {fees.academic.upcoming.map((it, i) => (
-            <LineRow
+            <Row
               key={`${it.serial}-${i}`}
               title={it.label}
               meta={[it.due_date ? `Due ${moment(it.due_date).format('D MMM YYYY')}` : null, it.days_overdue > 0 ? `${it.days_overdue} days late` : null]
@@ -715,13 +694,13 @@ const FeesTab = ({ fees, navigation }: { fees: FeeDashboard | null | undefined; 
               trailing={
                 <View style={s.trail}>
                   <Text style={s.trailValue}>{inr(it.payable || it.outstanding || it.amount)}</Text>
-                  <Pill text={it.status.charAt(0).toUpperCase() + it.status.slice(1)} tone={INSTALLMENT_TONE[it.status] ?? 'neutral'} />
+                  <Tag text={it.status.charAt(0).toUpperCase() + it.status.slice(1)} tone={INSTALLMENT_TONE[it.status] ?? 'grey'} />
                 </View>
               }
               isLast={i === fees.academic.upcoming.length - 1}
             />
           ))}
-        </Card>
+        </HomeCard>
       )}
     </>
   );
@@ -731,7 +710,7 @@ const FeesTab = ({ fees, navigation }: { fees: FeeDashboard | null | undefined; 
 const TimetableTab = ({ data, navigation }: { data: Data; navigation: any }) => {
   const t = data.timetable;
   if (t.periods === 0) {
-    return <Hero kicker="Timetable" value="No periods yet" caption="Your class’s week appears here once the timetable is set." />;
+    return <HeroCard kicker="Timetable" value="No periods yet" caption="Your class’s week appears here once the timetable is set." />;
   }
   const most = Math.max(1, ...t.by_day.map(d => d.periods));
   const busiest = [...t.by_day].sort((a, b) => b.periods - a.periods)[0];
@@ -741,7 +720,7 @@ const TimetableTab = ({ data, navigation }: { data: Data; navigation: any }) => 
 
   return (
     <>
-      <Hero
+      <HeroCard
         kicker="Periods a week"
         value={String(t.periods)}
         caption={t.minutes > 0 ? `${hours} h${mins ? ` ${mins} min` : ''} of classes a week${data.class ? ` · ${data.class}` : ''}` : data.class}
@@ -751,15 +730,13 @@ const TimetableTab = ({ data, navigation }: { data: Data; navigation: any }) => 
           { label: 'A day, on average', value: String(Math.round((t.periods / Math.max(1, t.by_day.filter(d => d.periods > 0).length)) * 10) / 10) },
         ]}
       />
-      <Card>
-        <CardHead icon="bar-chart-outline" title="Periods by day" action="Timetable" onAction={() => navigation.navigate('Timetable')} />
-        <Columns max={most} format={v => String(v)} selected={busiest?.day} data={t.by_day.map(d => ({ key: d.day, label: d.day, value: d.periods }))} />
-      </Card>
+      <HomeCard icon="bar-chart-outline" title="Periods by day" action="Timetable" onAction={() => navigation.navigate('Timetable')}>
+        <ColumnGraph max={most} format={v => String(v)} selected={busiest?.day} data={t.by_day.map(d => ({ key: d.day, label: d.day, value: d.periods }))} />
+      </HomeCard>
       {subjects.length > 0 && (
-        <Card>
-          <CardHead icon="library-outline" title="By subject" sub="Periods a week, and their share of the week" />
+        <HomeCard icon="library-outline" title="By subject" sub="Periods a week, and their share of the week">
           {subjects.map((sb, i) => (
-            <PctRow
+            <BarRow
               key={sb.name}
               label={quietCaps(sb.name)}
               pct={Math.round((sb.periods / t.periods) * 100)}
@@ -768,23 +745,17 @@ const TimetableTab = ({ data, navigation }: { data: Data; navigation: any }) => 
               isLast={i === subjects.length - 1}
             />
           ))}
-        </Card>
+        </HomeCard>
       )}
     </>
   );
 };
 
-const __mk_s = () => StyleSheet.create({
-  scroll: { paddingBottom: 32 },
-  low: { color: theme.colors.danger },
-  gap: { height: 6 },
+const s = StyleSheet.create({
+  scroll: homeScroll,
+  low: { color: LOW_INK },
   trail: { alignItems: 'flex-end', gap: 4 },
-  trailValue: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary },
-  trailOn: { fontSize: 11, fontWeight: '600', color: theme.colors.primary },
+  trailValue: { fontSize: 15, fontWeight: '700', color: SITE.ink },
+  trailOn: { fontSize: 11.5, fontWeight: '600', color: SITE.teal700 },
   loading: { paddingVertical: 10 },
-  loadingCard: { paddingHorizontal: 16, paddingTop: 12 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

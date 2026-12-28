@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { FONT_HEADING } from '../../utils/appFont';
 import { HEADER_LINE } from '../../utils/theme';
@@ -22,17 +22,24 @@ export const AttendanceHeader = ({
   title,
   onBack,
   right,
+  busy,
 }: {
   title: string;
   onBack: () => void;
   right?: { icon: string; label: string; onPress: () => void; size?: number };
+  /** A spinner on the right (when there is no button there). */
+  busy?: boolean;
 }) => (
   <View style={s.header}>
     <RoundButton icon="chevron-back" size={20} label="Back" onPress={onBack} />
     <Text style={s.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
       {title}
     </Text>
-    {right ? <RoundButton icon={right.icon} size={right.size ?? 15} label={right.label} onPress={right.onPress} /> : <View style={s.side} />}
+    {right ? (
+      <RoundButton icon={right.icon} size={right.size ?? 15} label={right.label} onPress={right.onPress} />
+    ) : (
+      <View style={s.side}>{busy && <ActivityIndicator size="small" color={SITE.teal} />}</View>
+    )}
   </View>
 );
 
