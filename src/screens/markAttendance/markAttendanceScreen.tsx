@@ -22,25 +22,31 @@ import {
   type AttendanceStudent,
 } from '../../api/attendanceApi';
 import { BarSpace } from '../../components/FloatingBar';
-import { theme, onThemeChange } from '../../utils/theme';
+import { FONT_HEADING } from '../../utils/appFont';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useFocusLoad, useRefresh } from '../../hooks/useRefresh';
-import { DocHeader, DocNoData } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { DocNoData } from '../more/docUi';
+import { SITE, SitePage } from '../more/siteLook';
 import AttendanceDateSheet from './AttendanceDateSheet';
 import {
-  Avatar,
+  ClassCard,
+  ClassCardSkeleton,
   ReviewContent,
   ReviewSkeleton,
+  StudentSkeleton,
+  StudentWho,
   allMarked,
   reviewGroups,
   type MarkStudent,
 } from './markAttendanceUi';
 
 /**
- * Mark Attendance, in the Subjects screens' plain look: the date as a row at
- * the top, then the class. A class already marked for that day opens on its
+ * Mark Attendance, in the sign-in screens' look (user's ask of 2026-12-28): the
+ * white page with its soft teal and olive glow, the date in a pill at the top,
+ * then the class — its figures as they are marked, over a card of students. A class already marked for that day opens on its
  * review, with Edit in the header to change it. Otherwise each student is
  * marked P / A / H (or all at once), and Continue — once every student is
  * marked — leads on to the review, where it is submitted.
@@ -86,45 +92,44 @@ const toMarkStudent = (st: AttendanceStudent): MarkStudent => ({
 });
 
 // ── One student ──────────────────────────────────────────────────────────────
-//   12  (photo)  Aarav Sharma                     (P) (A) (H)
-//                2024/0012
+//   (photo)  Aarav Sharma                          (P) (A) (H)
+//            Roll 12 · 2024/0012
+// The rows make one card between them: the first and last round its corners.
 const StudentRow = ({
   student,
+  first,
   last,
   onChange,
 }: {
   student: MarkStudent;
+  first: boolean;
   last: boolean;
   onChange: (status: AttendanceStatus) => void;
 }) => (
-  <View style={[s.row, !last && s.rowDivider]}>
-    <Text style={s.roll}>{student.rollNo || '—'}</Text>
-    <Avatar name={student.name} photo={student.photo} />
-    <View style={s.body}>
-      <Text style={s.name} numberOfLines={1}>
-        {student.name}
-      </Text>
-      <Text style={s.meta} numberOfLines={1}>
-        {student.admissionNo || '—'}
-      </Text>
-    </View>
-    <View style={s.toggles}>
-      {STATUS_ORDER.map(st => {
-        const active = student.status === st;
-        const cfg = STATUS_CONFIG[st];
-        return (
-          <TouchableOpacity
-            key={st}
-            activeOpacity={0.7}
-            hitSlop={{ top: 6, bottom: 6 }}
-            onPress={() => onChange(st)}
-            // The chosen one in a light tint of its colour.
-            style={[s.toggle, active && { backgroundColor: cfg.color + '1F', borderColor: cfg.color + '66' }]}
-          >
-            <Text style={[s.toggleText, active && { color: cfg.color }]}>{cfg.short}</Text>
-          </TouchableOpacity>
-        );
-      })}
+  <View style={[s.rowCard, first && s.rowFirst, last && s.rowLast]}>
+    <View style={[s.row, !last && s.rowDivider]}>
+      <StudentWho student={student} />
+      <View style={s.toggles}>
+        {STATUS_ORDER.map(st => {
+          const active = student.status === st;
+          const cfg = STATUS_CONFIG[st];
+          return (
+            <TouchableOpacity
+              key={st}
+              activeOpacity={0.7}
+              hitSlop={{ top: 6, bottom: 6 }}
+              onPress={() => onChange(st)}
+              accessibilityRole="button"
+              accessibilityLabel={`${student.name}: ${cfg.full}`}
+              accessibilityState={{ selected: active }}
+              // The chosen one in a light tint of its colour.
+              style={[s.toggle, active && { backgroundColor: cfg.bg, borderColor: cfg.color }]}
+            >
+              <Text style={[s.toggleText, active && { color: cfg.color }]}>{cfg.short}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
     </View>
   </View>
 );
@@ -133,40 +138,38 @@ const StudentRow = ({
 const PillsSkeleton = ({ count }: { count: number }) => (
   <View style={s.skPills}>
     {Array.from({ length: Math.min(count, 4) }, (_, i) => (
-      <Skeleton key={i} width={84} height={32} radius={16} />
+      <Skeleton key={i} width={84} height={36} radius={18} />
     ))}
   </View>
 );
 
-// Marking line for line: the class pills when there are several, "Mark all
-// as" and its buttons, a row per student in the class (seven before the first
-// load), then Continue.
+// Marking as it will be: the class pills when there are several, the class's
+// figures with "Mark all as", and a row per student in the class (seven before
+// the first load).
 const MarkSkeleton = ({ pills, rows }: { pills: number; rows: number }) => {
   const n = rows > 0 ? Math.min(rows, 15) : 7;
   return (
     <View style={s.list}>
       {pills > 1 && <PillsSkeleton count={pills} />}
-      <View style={s.markAll}>
-        <Skeleton width={74} height={13} />
-        <Skeleton width={70} height={28} radius={14} />
-        <Skeleton width={64} height={28} radius={14} />
-        <Skeleton width={68} height={28} radius={14} />
-      </View>
-      {Array.from({ length: n }, (_, i) => (
-        <View key={i} style={[s.row, i < n - 1 && s.rowDivider]}>
-          <View style={s.skRoll}>
-            <Skeleton width={16} height={12} />
-          </View>
-          <Skeleton width={34} height={34} radius={17} />
-          <View style={s.skeletonBody}>
-            <Skeleton width="55%" height={14} />
-            <Skeleton width="30%" height={12} />
-          </View>
-          <Skeleton width={114} height={34} radius={17} />
+      <ClassCardSkeleton>
+        <View style={s.markAll}>
+          <Skeleton width={56} height={13} />
+          {[0, 1, 2].map(i => (
+            <View key={i} style={s.fill}>
+              <Skeleton width="100%" height={34} radius={17} />
+            </View>
+          ))}
         </View>
-      ))}
-      <View style={s.footer}>
-        <Skeleton width="100%" height={48} radius={theme.radius.md} />
+      </ClassCardSkeleton>
+      <View style={s.skList}>
+        {Array.from({ length: n }, (_, i) => (
+          <View key={i} style={[s.rowCard, i === 0 && s.rowFirst, i === n - 1 && s.rowLast]}>
+            <View style={[s.row, i < n - 1 && s.rowDivider]}>
+              <StudentSkeleton />
+              <Skeleton width={114} height={34} radius={17} />
+            </View>
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -212,11 +215,16 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
   const left = students.filter(st => st.status === null).length;
 
   // ── Load the teacher's classes + students for the chosen date ──
+  // Only the latest request lands: with the date changed quickly, a slower
+  // answer for the day before would put that day's marks under the new date.
+  const requestRef = useRef(0);
   const loadClasses = useCallback(async (date: string, quiet = false) => {
+    const id = ++requestRef.current;
     if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await getStudentsForAttendance(date);
+      if (id !== requestRef.current) return;
       const list = res?.classes ?? [];
       setClasses(list);
       setSelectedClassId(prev => {
@@ -225,17 +233,19 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
       });
     } catch (e: any) {
       console.log('[getStudentsForAttendance] Error:', e?.response?.status, e?.message);
+      if (id !== requestRef.current) return;
       setError(attendanceErrorMessage(e));
       setClasses([]);
       setSelectedClassId(null);
     } finally {
-      setLoading(false);
+      if (id === requestRef.current) setLoading(false);
     }
   }, []);
 
   // A Sunday is already a holiday: there is nothing to load or mark.
   useEffect(() => {
     if (sunday) {
+      requestRef.current++; // nor does one still on its way
       setLoading(false);
       setError(null);
       return;
@@ -350,27 +360,38 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
 
   // ── Marking: the pills and "Mark all as" above the students ──
   const renderListHead = () => (
-    <View>
+    <View style={s.head}>
       {renderClassPills()}
       {students.length > 0 && (
-        <View style={s.markAll}>
-          <Text style={s.markAllLabel}>Mark all as</Text>
-          {STATUS_ORDER.map(st => (
-            <TouchableOpacity
-              key={st}
-              activeOpacity={0.6}
-              hitSlop={6}
-              onPress={() => markAll(st)}
-              style={s.markAllBtn}
-            >
-              <Text style={s.markAllText}>{STATUS_CONFIG[st].full}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <ClassCard
+          kicker={classLabel}
+          big={String(students.length - left)}
+          rest={`of ${students.length} marked`}
+          students={students}
+        >
+          <View style={s.markAll}>
+            <Text style={s.markAllLabel}>Mark all</Text>
+            {STATUS_ORDER.map(st => (
+              <TouchableOpacity
+                key={st}
+                activeOpacity={0.6}
+                hitSlop={4}
+                onPress={() => markAll(st)}
+                accessibilityRole="button"
+                accessibilityLabel={`Mark all as ${STATUS_CONFIG[st].full}`}
+                style={s.markAllBtn}
+              >
+                <Text style={s.markAllText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                  {STATUS_CONFIG[st].full}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ClassCard>
       )}
       {feeLocked.length > 0 && (
         <View style={s.locked}>
-          <VectorIcon iconSet="Ionicons" iconName="lock-closed" size={15} color={theme.colors.danger} />
+          <VectorIcon iconSet="Ionicons" iconName="lock-closed" size={15} color={STATUS_CONFIG.absent.color} />
           <Text style={s.lockedText}>
             {feeLocked.length === 1 ? '1 student is' : `${feeLocked.length} students are`} not listed — platform fee not
             paid in the app yet: {feeLocked.slice(0, 3).map(st => st.full_name).join(', ')}
@@ -433,7 +454,7 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
     if (error) {
       return (
         <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
+          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={SITE.hint} />
           <Text style={s.errorText}>{error}</Text>
           <TouchableOpacity onPress={() => loadClasses(selectedDate)} hitSlop={10}>
             <Text style={s.linkText}>Try again</Text>
@@ -464,7 +485,7 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
           showsVerticalScrollIndicator={false}
           refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
-          {renderClassPills()}
+          {classes.length > 1 && <View style={s.pillsGap}>{renderClassPills()}</View>}
           <ReviewContent date={selectedDate} classLabel={classLabel} students={students} />
           <BarSpace />
         </ScrollView>
@@ -482,11 +503,16 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
         renderItem={({ item, index }) => (
           <StudentRow
             student={item}
+            first={index === 0}
             last={index === students.length - 1}
             onChange={st => setStatus(item.id, st)}
           />
         )}
-        ListEmptyComponent={<Text style={s.empty}>No students in this class.</Text>}
+        ListEmptyComponent={
+          <View style={[s.rowCard, s.rowFirst, s.rowLast]}>
+            <Text style={s.empty}>No students in this class.</Text>
+          </View>
+        }
         ListFooterComponent={
           <>
             {renderListFoot()}
@@ -500,31 +526,41 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
   // Edit on a saved review; while editing it, a cross to leave without saving.
   const settled = !sunday && !loading && !refreshing && !error && students.length > 0;
   const headerAction = !settled
-    ? {}
+    ? undefined
     : reviewing
-    ? { rightIcon: 'create-outline', onRightPress: () => setEditing(true) }
+    ? { icon: 'create-outline', label: 'Edit attendance', onPress: () => setEditing(true) }
     : alreadyMarked
-    ? { rightIcon: 'close-outline', onRightPress: cancelEdit }
-    : {};
+    ? { icon: 'close', label: 'Leave without saving', onPress: cancelEdit }
+    : undefined;
 
   return (
-    <View style={s.root}>
-      <DocHeader title={reviewing ? 'Review Attendance' : 'Mark Attendance'} {...headerAction} />
+    <SitePage>
+      <AttendanceHeader
+        title={reviewing ? 'Review Attendance' : 'Mark Attendance'}
+        onBack={() => navigation.goBack()}
+        right={headerAction}
+      />
 
       {/* The day being marked — tap to pick another from the calendar */}
-      <TouchableOpacity style={s.dateRow} activeOpacity={0.6} onPress={() => setDateSheet(true)}>
-        <View style={s.iconSlot}>
-          <VectorIcon iconSet="Ionicons" iconName="calendar-outline" size={20} color={theme.colors.textMuted} />
+      <TouchableOpacity
+        style={s.dateBar}
+        activeOpacity={0.7}
+        onPress={() => setDateSheet(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`${formatLong(selectedDate)}, choose another date`}
+      >
+        <View style={s.dateIcon}>
+          <VectorIcon iconSet="Ionicons" iconName="calendar-outline" size={17} color={SITE.teal700} />
         </View>
-        <View style={s.body}>
-          <Text style={s.name} numberOfLines={1}>
-            {formatLong(selectedDate)}
-          </Text>
-          <Text style={s.meta} numberOfLines={1}>
-            {selectedDate === today ? 'Today' : 'Attendance date'}
-          </Text>
-        </View>
-        <VectorIcon iconSet="Ionicons" iconName="chevron-down" size={16} color={theme.colors.textMuted} />
+        <Text style={s.dateText} numberOfLines={1}>
+          {formatLong(selectedDate)}
+        </Text>
+        {selectedDate === today && (
+          <View style={s.today}>
+            <Text style={s.todayText}>Today</Text>
+          </View>
+        )}
+        <VectorIcon iconSet="Ionicons" iconName="chevron-down" size={15} color={SITE.muted} />
       </TouchableOpacity>
 
       <View key={visit} style={s.fill}>
@@ -539,127 +575,136 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
         onClose={() => setDateSheet(false)}
         onSelect={setSelectedDate}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default MarkAttendanceScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
+const s = StyleSheet.create({
   fill: { flex: 1 },
   fillGrow: { flexGrow: 1 },
 
-  // Date row — a row like a subject's, with the page's hairline under it
-  dateRow: {
+  // The date, in a pill as the sign-in fields are
+  dateBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 20,
-    paddingVertical: 13,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    gap: 10,
+    height: 48,
+    marginHorizontal: 16,
+    marginVertical: 14,
+    paddingLeft: 6,
+    paddingRight: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
   },
-  iconSlot: {
-    width: 40,
-    height: 40,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.background,
+  dateIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: SITE.teal50,
   },
+  dateText: { flex: 1, fontFamily: FONT_HEADING, fontSize: 15, fontWeight: '700', letterSpacing: -0.2, color: SITE.ink },
+  today: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: SITE.teal100 },
+  todayText: { fontSize: 11.5, fontWeight: '600', color: SITE.teal700 },
 
   // List
-  list: { paddingHorizontal: 20, paddingBottom: 40 },
-  classBar: { flexGrow: 0, marginHorizontal: -20 },
-  classStrip: { paddingHorizontal: 20, paddingTop: 12, gap: 8 },
+  list: { paddingHorizontal: 16, paddingBottom: 24 },
+  head: { gap: 14, marginBottom: 14 },
+  pillsGap: { marginBottom: 14 },
+  classBar: { flexGrow: 0, marginHorizontal: -16 },
+  classStrip: { paddingHorizontal: 16, gap: 8 },
   classPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: theme.radius.full,
+    height: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 15,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
   },
-  classPillActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
-  classPillText: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary },
-  classPillTextActive: { color: theme.colors.white },
+  classPillActive: { backgroundColor: SITE.teal, borderColor: SITE.teal },
+  classPillText: { fontSize: 13, fontWeight: '600', color: SITE.muted },
+  classPillTextActive: { color: SITE.white },
 
-  // "Mark all as" — plain blue buttons
+  // "Mark all", at the foot of the class's card
   markAll: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#edf2f0',
   },
-  markAllLabel: { fontSize: 13, color: theme.colors.textMuted, marginRight: 2 },
+  markAllLabel: { fontSize: 13, fontWeight: '600', color: SITE.ink, marginRight: 2 },
+  markAllBtn: {
+    flex: 1,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
+  },
+  markAllText: { fontSize: 13, fontWeight: '600', color: SITE.teal700 },
+
   // Students left out till they pay the platform fee in the app
   locked: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
-    marginTop: 10,
-    padding: 10,
-    borderRadius: theme.radius.sm,
-    backgroundColor: '#FEF2F2',
+    gap: 9,
+    padding: 13,
+    borderRadius: 16,
+    backgroundColor: '#fdeef1',
   },
-  lockedText: { flex: 1, fontSize: 12, lineHeight: 17, color: '#B91C1C' },
-  markAllBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-  },
-  markAllText: { fontSize: 13, fontWeight: '500', color: theme.colors.primary },
+  lockedText: { flex: 1, fontSize: 12.5, lineHeight: 18, color: STATUS_CONFIG.absent.color },
 
   // Row
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  roll: { width: 24, fontSize: 13, color: theme.colors.textMuted },
-  body: { flex: 1, gap: 3 },
-  name: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  meta: { fontSize: 13, color: theme.colors.textSecondary },
+  rowCard: {
+    paddingHorizontal: 14,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: SITE.edge,
+    backgroundColor: SITE.white,
+  },
+  rowFirst: { borderTopWidth: 1, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 3 },
+  rowLast: { borderBottomWidth: 1, borderBottomLeftRadius: 20, borderBottomRightRadius: 20, paddingBottom: 3 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 11 },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: '#edf2f0' },
   toggles: { flexDirection: 'row', gap: 6 },
   toggle: {
     width: 34,
     height: 34,
     borderRadius: 17,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: SITE.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  toggleText: { fontSize: 13, fontWeight: '600', color: theme.colors.textMuted },
+  toggleText: { fontSize: 13, fontWeight: '700', color: SITE.hint },
 
-  empty: { textAlign: 'center', fontSize: 14, color: theme.colors.textMuted, paddingVertical: 30 },
+  empty: { textAlign: 'center', fontSize: 14, color: SITE.muted, paddingVertical: 30 },
 
   // Continue, after the last student
-  footer: { marginTop: 24, gap: 10 },
-  footerHint: { fontSize: 13, color: theme.colors.textMuted, textAlign: 'center' },
-  continueBtn: {
-    height: 48,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  footer: { marginTop: 20, gap: 10 },
+  footerHint: { fontSize: 13, color: SITE.muted, textAlign: 'center' },
+  continueBtn: { height: 50, borderRadius: 999, backgroundColor: SITE.teal, alignItems: 'center', justifyContent: 'center' },
   continueOff: { opacity: 0.45 },
-  continueText: { fontSize: 15, fontWeight: '600', color: theme.colors.white },
+  continueText: { fontSize: 15, fontWeight: '600', color: SITE.white },
 
   // Loading
-  skeletonBody: { flex: 1, gap: 8 },
-  skRoll: { width: 24 },
-  skPills: { flexDirection: 'row', gap: 8, paddingTop: 12 },
+  skPills: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  skList: { marginTop: 14 },
 
   // Error
   centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+  errorText: { fontSize: 14, color: SITE.muted, textAlign: 'center', lineHeight: 20 },
+  linkText: { fontSize: 14, fontWeight: '600', color: SITE.teal700 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

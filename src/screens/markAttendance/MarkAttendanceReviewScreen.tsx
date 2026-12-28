@@ -8,16 +8,16 @@ import {
 import { CommonActions } from '@react-navigation/native';
 import { STATUS_CODE, formatLong } from './markAttendanceData';
 import { attendanceErrorMessage, submitAttendance } from '../../api/attendanceApi';
-import { theme, onThemeChange } from '../../utils/theme';
 import { AppDialog, AppAlert } from '../../components/AppDialog';
-import { DocHeader } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SITE, SitePage } from '../more/siteLook';
 import { ReviewContent, ReviewSkeleton, reviewGroups, type MarkStudent } from './markAttendanceUi';
 import SavingButton, { saveStateOf } from '../../components/SavingButton';
 
 /**
- * Before attendance is saved, in the Subjects screens' plain look: the day,
- * the class and a line of totals, then the students under Present, Absent and
- * Holiday, and Submit attendance after the last of them.
+ * Before attendance is saved, in the sign-in screens' look as Mark Attendance is:
+ * the class and its figures for the day, a card of students each for Present,
+ * Absent and Holiday, and Submit attendance after the last of them.
  */
 const MarkAttendanceReviewScreen = ({ navigation, route }: any) => {
   const date: string = route?.params?.date;
@@ -67,8 +67,8 @@ const MarkAttendanceReviewScreen = ({ navigation, route }: any) => {
   };
 
   return (
-    <View style={s.root}>
-      <DocHeader title="Review Attendance" onBackPress={() => navigation.goBack()} />
+    <SitePage>
+      <AttendanceHeader title="Review Attendance" onBack={() => navigation.goBack()} />
 
       {!ready ? (
         <View style={s.list}>
@@ -98,29 +98,16 @@ const MarkAttendanceReviewScreen = ({ navigation, route }: any) => {
         actions={[{ text: 'Done', onPress: finish }]}
         onRequestClose={finish}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default MarkAttendanceReviewScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  list: { paddingHorizontal: 20, paddingBottom: 40 },
+const s = StyleSheet.create({
+  list: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32 },
 
   // Submit, after the last student
-  submitBtn: {
-    height: 48,
-    marginTop: 24,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnBusy: { opacity: 0.7 },
-  submitText: { fontSize: 15, fontWeight: '600', color: theme.colors.white },
+  submitBtn: { height: 50, marginTop: 20, borderRadius: 999, backgroundColor: SITE.teal },
+  submitText: { fontSize: 15, fontWeight: '600', color: SITE.white },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

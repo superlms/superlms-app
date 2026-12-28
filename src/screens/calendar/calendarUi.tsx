@@ -91,6 +91,7 @@ export const MonthGrid = ({
   onSelectDate,
   onlyMarked,
   disabledDate,
+  accent,
 }: {
   month: moment.Moment;
   selected?: string;
@@ -98,6 +99,8 @@ export const MonthGrid = ({
   onSelectDate?: (date: string) => void;
   onlyMarked?: boolean;
   disabledDate?: (date: string) => boolean;
+  /** Today and the chosen day in a page's own colour, when it isn't the app's. */
+  accent?: string;
 }) => {
   const today = moment().format('YYYY-MM-DD');
 
@@ -148,7 +151,7 @@ export const MonthGrid = ({
                   // background is switched on later can lose its border radius
                   // and draw as a square instead of a circle.
                   key={isSelected ? 'selected' : 'plain'}
-                  style={[s.dayInner, isSelected && s.dayInnerSelected]}
+                  style={[s.dayInner, isSelected && s.dayInnerSelected, isSelected && !!accent && { backgroundColor: accent }]}
                 >
                   <Text
                     style={[
@@ -156,6 +159,7 @@ export const MonthGrid = ({
                       isSunday && s.dayNumSunday,
                       disabled && s.dayNumDisabled,
                       isToday && !isSelected && s.dayNumToday,
+                      isToday && !isSelected && !!accent && { color: accent },
                       isSelected && s.dayNumSelected,
                     ]}
                   >

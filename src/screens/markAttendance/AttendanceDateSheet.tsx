@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import moment from 'moment';
-import { theme, onThemeChange } from '../../utils/theme';
-import { MonthBar, MonthGrid } from '../calendar/calendarUi';
+import VectorIcon from '../../components/VectorIcon';
+import { FONT_HEADING } from '../../utils/appFont';
+import { SITE } from '../more/siteLook';
+import { MonthGrid } from '../calendar/calendarUi';
 
 interface Props {
   visible: boolean;
@@ -13,6 +15,21 @@ interface Props {
   onClose: () => void;
   onSelect: (date: string) => void;
 }
+
+// ‹ or ›, pale once there is no month that way.
+const Arrow = ({ icon, label, on, onPress }: { icon: string; label: string; on: boolean; onPress: () => void }) => (
+  <TouchableOpacity
+    style={[s.arrow, !on && s.arrowOff]}
+    activeOpacity={0.6}
+    hitSlop={6}
+    disabled={!on}
+    onPress={onPress}
+    accessibilityRole="button"
+    accessibilityLabel={label}
+  >
+    <VectorIcon iconSet="Ionicons" iconName={icon} size={17} color={SITE.teal700} />
+  </TouchableOpacity>
+);
 
 const NO_MARKS: Record<string, boolean> = {};
 
@@ -52,17 +69,24 @@ const AttendanceDateSheet = ({ visible, selected, minDate, maxDate, onClose, onS
 
         <View style={[s.sheet, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
           <View style={s.handle} />
-          <Text style={s.title}>Select date</Text>
-
-          <MonthBar
-            label={month.format('MMMM YYYY')}
-            onPrev={() => {
-              if (canPrev) setMonth(m => m.clone().subtract(1, 'month'));
-            }}
-            onNext={() => {
-              if (canNext) setMonth(m => m.clone().add(1, 'month'));
-            }}
-          />
+          <View style={s.head}>
+            <View style={s.headText}>
+              <Text style={s.kicker}>SELECT DATE</Text>
+              <Text style={s.title}>{month.format('MMMM YYYY')}</Text>
+            </View>
+            <Arrow
+              icon="chevron-back"
+              label="Previous month"
+              on={canPrev}
+              onPress={() => setMonth(m => m.clone().subtract(1, 'month'))}
+            />
+            <Arrow
+              icon="chevron-forward"
+              label="Next month"
+              on={canNext}
+              onPress={() => setMonth(m => m.clone().add(1, 'month'))}
+            />
+          </View>
 
           <View style={s.grid}>
             <MonthGrid
@@ -71,6 +95,7 @@ const AttendanceDateSheet = ({ visible, selected, minDate, maxDate, onClose, onS
               marked={NO_MARKS}
               onSelectDate={pick}
               disabledDate={d => d < minDate || d > maxDate}
+              accent={SITE.teal}
             />
           </View>
 
@@ -85,38 +110,23 @@ const AttendanceDateSheet = ({ visible, selected, minDate, maxDate, onClose, onS
 
 export default AttendanceDateSheet;
 
-const __mk_s = () => StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: {
-    backgroundColor: theme.colors.card,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingTop: 10,
-  },
-  handle: {
-    alignSelf: 'center',
+const s = StyleSheet.create({
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(12,38,32,0.3)' },
+  sheet: { backgroundColor: SITE.white, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingTop: 10 },
+  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: SITE.line, marginBottom: 14 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, marginBottom: 10 },
+  headText: { flex: 1 },
+  kicker: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, color: SITE.muted },
+  title: { fontFamily: FONT_HEADING, fontSize: 19, fontWeight: '800', letterSpacing: -0.5, color: SITE.ink },
+  arrow: {
     width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: theme.colors.border,
-    marginBottom: 10,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: SITE.teal50,
   },
-  title: {
-    paddingHorizontal: 20,
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.colors.textPrimary,
-  },
+  arrowOff: { opacity: 0.35 },
   grid: { paddingHorizontal: 20 },
-  note: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    fontSize: 12,
-    lineHeight: 17,
-    color: theme.colors.textMuted,
-  },
+  note: { paddingHorizontal: 20, paddingTop: 10, fontSize: 12, lineHeight: 17, color: SITE.muted },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

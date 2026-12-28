@@ -14,6 +14,7 @@ export interface ClassItem {
   label: string;
 }
 
+// In the website's colours: teal, rose and olive, each on its own pale tint.
 export const STATUS_CONFIG: Record<
   AttendanceStatus,
   { short: string; full: string; color: string; bg: string; icon: string }
@@ -21,22 +22,22 @@ export const STATUS_CONFIG: Record<
   present: {
     short: 'P',
     full: 'Present',
-    color: '#16A34A',
-    bg: '#DCFCE7',
+    color: '#0f766e',
+    bg: '#d8f3ec',
     icon: 'checkmark-circle',
   },
   absent: {
     short: 'A',
     full: 'Absent',
-    color: '#DC2626',
-    bg: '#FEE2E2',
+    color: '#d02c4c',
+    bg: '#fde8ec',
     icon: 'close-circle',
   },
   holiday: {
     short: 'H',
     full: 'Holiday',
-    color: '#6366F1',
-    bg: '#EDE9FE',
+    color: '#5b7a1e',
+    bg: '#eef5e1',
     icon: 'sunny-outline',
   },
 };

@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { theme, onThemeChange } from '../../utils/theme';
+import { FONT_HEADING } from '../../utils/appFont';
+import { SITE } from '../more/siteLook';
 import constant from '../../utils/constant';
 import { Skeleton } from '../../components/Skeleton';
 import { STATUS_CONFIG, formatLong, type AttendanceStatus } from './markAttendanceData';
 
 /**
- * Shared by Mark Attendance and Review Attendance: a student as they are being
- * marked, their photo, and the review — the day, the class, a line of totals,
- * then the students under each status — with its skeleton.
+ * Shared by Mark Attendance and Review Attendance, in the sign-in screens' look
+ * (user's ask of 2026-12-28): a student as they are being marked, their photo,
+ * the card of the class's figures, and the review — that card, then a card of
+ * students under each status — with its skeleton.
  */
 
 export interface MarkStudent {
@@ -67,14 +69,13 @@ export const Avatar = ({ name, photo }: { name: string; photo: string | null }) 
   );
 };
 
-// ── The review ───────────────────────────────────────────────────────────────
+// ── A class's figures ────────────────────────────────────────────────────────
 // Present first, then absent, then holiday; anyone not marked yet comes last.
 type GroupKey = AttendanceStatus | 'unmarked';
 const GROUP_ORDER: GroupKey[] = ['present', 'absent', 'holiday', 'unmarked'];
 
-const groupLabel = (key: GroupKey) => (key === 'unmarked' ? 'Not marked' : STATUS_CONFIG[key].full);
-const groupColor = (key: GroupKey) =>
-  key === 'unmarked' ? theme.colors.textMuted : STATUS_CONFIG[key].color;
+const UNMARKED = { full: 'Not marked', color: SITE.muted, bg: '#f4f7f6' };
+const groupLook = (key: GroupKey) => (key === 'unmarked' ? UNMARKED : STATUS_CONFIG[key]);
 
 export const reviewGroups = (students: MarkStudent[]) =>
   GROUP_ORDER.map(key => ({
@@ -82,13 +83,81 @@ export const reviewGroups = (students: MarkStudent[]) =>
     list: students.filter(st => (st.status ?? 'unmarked') === key),
   })).filter(g => g.list.length > 0);
 
-//   Tue, 15 Sep 2026
-//   Class 5 - A
-//   Present 30   Absent 2
-//
-//   Present · 30
-//   12  (photo)  Aarav Sharma                          Present
-//                2024/0012
+//   CLASS 5 - A
+//   18 of 32 marked
+//   ▬▬▬▬▬▬▬▬▬▬──────
+//   [12 Present] [4 Absent] [2 Holiday] [14 Left]
+export const ClassCard = ({
+  kicker,
+  big,
+  rest,
+  students,
+  children,
+}: {
+  kicker: string;
+  big: string;
+  rest: string;
+  students: MarkStudent[];
+  children?: React.ReactNode;
+}) => {
+  const count = (key: GroupKey) => students.filter(st => (st.status ?? 'unmarked') === key).length;
+  const left = count('unmarked');
+  const total = students.length;
+  const tiles = GROUP_ORDER.filter(k => k !== 'unmarked' || left > 0);
+  return (
+    <View style={s.card}>
+      {!!kicker && (
+        <Text style={s.kicker} numberOfLines={1}>
+          {kicker.toUpperCase()}
+        </Text>
+      )}
+      <View style={s.bigRow}>
+        <Text style={s.big}>{big}</Text>
+        <Text style={s.rest} numberOfLines={1}>
+          {rest}
+        </Text>
+      </View>
+      {/* How the class stands: each status as long as its share */}
+      <View style={s.bar}>
+        {total > 0 &&
+          GROUP_ORDER.filter(k => k !== 'unmarked' && count(k) > 0).map(k => (
+            <View key={k} style={{ flex: count(k), backgroundColor: BAR[k as AttendanceStatus] }} />
+          ))}
+        {left > 0 && <View style={{ flex: left }} />}
+      </View>
+      <View style={s.tiles}>
+        {tiles.map(k => (
+          <View key={k} style={[s.tile, { backgroundColor: groupLook(k).bg }]}>
+            <Text style={[s.tileValue, { color: groupLook(k).color }]}>{count(k)}</Text>
+            <Text style={s.tileLabel} numberOfLines={1}>
+              {k === 'unmarked' ? 'Left' : groupLook(k).full}
+            </Text>
+          </View>
+        ))}
+      </View>
+      {children}
+    </View>
+  );
+};
+
+const BAR: Record<AttendanceStatus, string> = { present: SITE.teal, absent: '#f0506e', holiday: SITE.olive };
+
+// ── A student's photo, name, and roll and admission numbers ──────────────────
+export const StudentWho = ({ student }: { student: MarkStudent }) => (
+  <>
+    <Avatar name={student.name} photo={student.photo} />
+    <View style={s.body}>
+      <Text style={s.name} numberOfLines={1}>
+        {student.name}
+      </Text>
+      <Text style={s.meta} numberOfLines={1}>
+        {`Roll ${student.rollNo || '—'} · ${student.admissionNo || '—'}`}
+      </Text>
+    </View>
+  </>
+);
+
+// ── The review ───────────────────────────────────────────────────────────────
 export const ReviewContent = ({
   date,
   classLabel,
@@ -97,131 +166,127 @@ export const ReviewContent = ({
   date: string;
   classLabel: string;
   students: MarkStudent[];
-}) => {
-  const groups = reviewGroups(students);
-  return (
-    <>
-      <View style={s.intro}>
-        <Text style={s.introTitle}>{formatLong(date)}</Text>
-        {!!classLabel && <Text style={s.meta}>{classLabel}</Text>}
-        <View style={s.totals}>
-          {groups.map(g => (
-            <Text key={g.key} style={s.total}>
-              {groupLabel(g.key)}{' '}
-              <Text style={[s.totalNum, { color: groupColor(g.key) }]}>{g.list.length}</Text>
-            </Text>
-          ))}
+}) => (
+  <View style={s.stack}>
+    <ClassCard
+      kicker={[classLabel, formatLong(date)].filter(Boolean).join(' · ')}
+      big={String(students.length)}
+      rest={students.length === 1 ? 'student' : 'students'}
+      students={students}
+    />
+
+    {reviewGroups(students).map(g => (
+      <View key={g.key} style={[s.card, s.groupCard]}>
+        <View style={s.groupHead}>
+          <Text style={s.groupTitle}>{groupLook(g.key).full}</Text>
+          <View style={[s.pill, { backgroundColor: groupLook(g.key).bg }]}>
+            <Text style={[s.pillText, { color: groupLook(g.key).color }]}>{g.list.length}</Text>
+          </View>
         </View>
+        {g.list.map((st, i) => (
+          <View key={st.id} style={[s.row, i < g.list.length - 1 && s.rowDivider]}>
+            <StudentWho student={st} />
+          </View>
+        ))}
       </View>
+    ))}
+  </View>
+);
 
-      {groups.map(g => (
-        <View key={g.key}>
-          <Text style={s.groupTitle}>
-            {groupLabel(g.key)} · {g.list.length}
-          </Text>
+// ── Loading ──────────────────────────────────────────────────────────────────
+export const StudentSkeleton = () => (
+  <>
+    <Skeleton width={40} height={40} radius={20} />
+    <View style={s.skBody}>
+      <Skeleton width="60%" height={14} />
+      <Skeleton width="42%" height={11} />
+    </View>
+  </>
+);
 
-          {g.list.map((st, i) => (
-            <View key={st.id} style={[s.row, i < g.list.length - 1 && s.rowDivider]}>
-              <Text style={s.roll}>{st.rollNo || '—'}</Text>
-              <Avatar name={st.name} photo={st.photo} />
-              <View style={s.body}>
-                <Text style={s.name} numberOfLines={1}>
-                  {st.name}
-                </Text>
-                <Text style={s.meta} numberOfLines={1}>
-                  {st.admissionNo || '—'}
-                </Text>
-              </View>
-              <Text style={[s.status, { color: groupColor(g.key) }]}>{groupLabel(g.key)}</Text>
-            </View>
-          ))}
+export const ClassCardSkeleton = ({ children }: { children?: React.ReactNode }) => (
+  <View style={s.card}>
+    <Skeleton width={110} height={11} />
+    <Skeleton width={150} height={28} style={s.skBig} />
+    <Skeleton width="100%" height={8} radius={4} />
+    <View style={s.tiles}>
+      {[0, 1, 2].map(i => (
+        <View key={i} style={[s.tile, s.skTile]}>
+          <Skeleton width={26} height={19} />
+          <Skeleton width={46} height={11} />
         </View>
       ))}
-    </>
-  );
-};
+    </View>
+    {children}
+  </View>
+);
 
-// The review line for line: the day, class and totals, then each status
-// heading and its students — `groups` is how many students each heading holds.
+// The review as it will be — `groups` is how many students each status holds.
 export const ReviewSkeleton = ({ groups }: { groups: number[] }) => {
   const shown = groups.length > 0 ? groups : [6];
   return (
-    <>
-      <View style={s.intro}>
-        <Skeleton width="50%" height={15} />
-        <Skeleton width="28%" height={13} />
-        <View style={s.totals}>
-          {shown.map((_, i) => (
-            <Skeleton key={i} width={74} height={13} />
-          ))}
-        </View>
-      </View>
-
+    <View style={s.stack}>
+      <ClassCardSkeleton />
       {shown.map((count, gi) => {
         const n = Math.min(count, 15);
         return (
-          <View key={gi}>
-            <View style={s.skGroupTitle}>
-              <Skeleton width={80} height={12} />
+          <View key={gi} style={[s.card, s.groupCard]}>
+            <View style={s.groupHead}>
+              <Skeleton width={74} height={15} />
+              <Skeleton width={30} height={20} radius={10} />
             </View>
             {Array.from({ length: n }, (_, i) => (
               <View key={i} style={[s.row, i < n - 1 && s.rowDivider]}>
-                <View style={s.skRoll}>
-                  <Skeleton width={16} height={12} />
-                </View>
-                <Skeleton width={34} height={34} radius={17} />
-                <View style={s.skBody}>
-                  <Skeleton width="55%" height={14} />
-                  <Skeleton width="30%" height={12} />
-                </View>
-                <Skeleton width={52} height={13} />
+                <StudentSkeleton />
               </View>
             ))}
           </View>
         );
       })}
-    </>
+    </View>
   );
 };
 
-const __mk_s = () => StyleSheet.create({
-  avatar: { width: 34, height: 34, borderRadius: 17 },
-  avatarFallback: {
-    backgroundColor: theme.colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: { fontSize: 14, fontWeight: '600', color: theme.colors.textSecondary },
+const s = StyleSheet.create({
+  avatar: { width: 40, height: 40, borderRadius: 20 },
+  avatarFallback: { backgroundColor: SITE.teal50, alignItems: 'center', justifyContent: 'center' },
+  avatarInitial: { fontFamily: FONT_HEADING, fontSize: 15, fontWeight: '700', color: SITE.teal700 },
 
-  // The day, the class, the totals
-  intro: {
-    paddingTop: 16,
-    paddingBottom: 14,
-    gap: 3,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+  stack: { gap: 14 },
+  card: {
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: SITE.edge,
+    backgroundColor: SITE.white,
+    boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },
-  introTitle: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  totals: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 6 },
-  total: { fontSize: 13, color: theme.colors.textSecondary },
-  totalNum: { fontWeight: '600' },
+
+  // The class's figures
+  kicker: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, color: SITE.muted },
+  bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 7, marginTop: 2, marginBottom: 10 },
+  big: { fontFamily: FONT_HEADING, fontSize: 32, lineHeight: 40, fontWeight: '800', letterSpacing: -1, color: SITE.teal },
+  rest: { flexShrink: 1, fontSize: 14, fontWeight: '600', color: SITE.ink },
+  bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: SITE.teal100 },
+  tiles: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  tile: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 10, borderRadius: 14 },
+  tileValue: { fontFamily: FONT_HEADING, fontSize: 19, lineHeight: 24, fontWeight: '800', letterSpacing: -0.4 },
+  tileLabel: { fontSize: 11.5, color: SITE.muted },
 
   // A status and its students
-  groupTitle: { fontSize: 12, color: theme.colors.textMuted, paddingTop: 16, paddingBottom: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  roll: { width: 24, fontSize: 13, color: theme.colors.textMuted },
-  body: { flex: 1, gap: 3 },
-  name: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  meta: { fontSize: 13, color: theme.colors.textSecondary },
-  status: { fontSize: 13, fontWeight: '500' },
+  groupCard: { paddingBottom: 4 },
+  groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 2 },
+  groupTitle: { fontFamily: FONT_HEADING, fontSize: 16, fontWeight: '700', letterSpacing: -0.3, color: SITE.ink },
+  pill: { minWidth: 30, alignItems: 'center', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
+  pillText: { fontSize: 12, fontWeight: '700' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 11 },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: '#edf2f0' },
+  body: { flex: 1, gap: 2 },
+  name: { fontSize: 14.5, fontWeight: '600', color: SITE.ink },
+  meta: { fontSize: 12, color: SITE.muted },
 
   // Loading
-  skGroupTitle: { paddingTop: 16, paddingBottom: 6 },
-  skRoll: { width: 24 },
+  skBig: { marginTop: 9, marginBottom: 13 },
+  skTile: { backgroundColor: '#f4f7f6' },
   skBody: { flex: 1, gap: 8 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
