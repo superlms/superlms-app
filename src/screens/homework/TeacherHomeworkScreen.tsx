@@ -3,9 +3,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useFocusLoad } from '../../hooks/useRefresh';
 import { BarSpace } from '../../components/FloatingBar';
-import { theme, onThemeChange } from '../../utils/theme';
-import { quietCaps } from '../../utils/quietCaps';
-import { DocHeader, DocNoData } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SITE, SitePage } from '../more/siteLook';
 import AttachmentPreviewModal from '../announcement/AttachmentPreviewModal';
 import {
   getTeacherHomework,
@@ -14,14 +13,11 @@ import {
   type HomeworkItem,
 } from '../../api/homeworkApi';
 import { getTeacherClassesSubjects } from '../../api/marksApi';
+import { DayCard, HomeworkActions, HomeworkCard, HomeworkDays, HomeworkNote } from './homeworkLook';
 import {
-  DateStrip,
-  DayHead,
-  ErrorBox,
   HOMEWORK_DAYS,
-  HomeworkRow,
-  RowActions,
   SkeletonList,
+  dayTitle,
   homeworkToDraw,
   periodLabel,
   tasks,
@@ -103,79 +99,76 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
   const dayItems = shown.filter(h => h.assigned_date === selected);
   const noSubjectsShown = loading && !loaded ? !!last?.noSubjects : noSubjects;
 
-  // "Mathematics · 10th (A)" — the section as its last letter.
-  const headingFor = (hw: HomeworkItem) => {
+  // "10th (A)" — the section as its last letter.
+  const classOf = (hw: HomeworkItem) => {
     const letter = hw.section?.trim().slice(-1).toUpperCase();
-    return [quietCaps(hw.subject?.name), [hw.standard, letter && `(${letter})`].filter(Boolean).join(' ')]
-      .filter(Boolean)
-      .join(' · ');
+    return [hw.standard, letter && `(${letter})`].filter(Boolean).join(' ');
   };
 
   const canAdd = !noSubjectsShown && !error;
 
+  const add = () => navigation.navigate('AddHomework');
+
   const noSubjectsNote = (skeleton: boolean) => (
-    <DocNoData
+    <HomeworkNote
       icon="book-outline"
       title="No subject assigned"
-      subtitle="No classes or subjects are assigned to you in the timetable yet."
+      text="No classes or subjects are assigned to you in the timetable yet."
       skeleton={skeleton}
     />
   );
 
-  // The chosen day — its heading, then its homework or that there is none.
-  const page = (skeleton: boolean) => (
-    <>
-      <DayHead day={selected} line={dayItems.length > 0 ? tasks(dayItems.length) : null} skeleton={skeleton} />
-
-      {dayItems.length === 0 ? (
-        <DocNoData
-          icon="create-outline"
-          title="No homework"
-          subtitle={
-            selected === todayKey()
-              ? 'Add today’s homework with the + above.'
-              : 'Nothing was set on this day.'
-          }
-          skeleton={skeleton}
-        />
-      ) : (
-        dayItems.map((hw, i) => (
-          <HomeworkRow
+  // The chosen day — what was set, then its homework, or that there is none.
+  const page = (skeleton: boolean) =>
+    dayItems.length === 0 ? (
+      <HomeworkNote
+        icon="create-outline"
+        kicker={dayTitle(selected)}
+        title="No homework"
+        text={selected === todayKey() ? 'You have not set any for today yet.' : 'Nothing was set on this day.'}
+        action={selected === todayKey() ? 'Add homework' : undefined}
+        onAction={add}
+        skeleton={skeleton}
+      />
+    ) : (
+      <>
+        <DayCard day={selected} line={`${tasks(dayItems.length)} set`} total={dayItems.length} skeleton={skeleton} />
+        {dayItems.map(hw => (
+          <HomeworkCard
             key={hw.id}
             hw={hw}
+            who={classOf(hw)}
             period={periodLabel(hw)}
-            heading={headingFor(hw)}
-            isLast={i === dayItems.length - 1}
             onPreviewImage={setPreview}
             skeleton={skeleton}
-            trailing={
-              <RowActions
+            actions={
+              <HomeworkActions
                 skeleton={skeleton}
                 onEdit={() => navigation.navigate('AddHomework', { homework: hw })}
                 onDelete={() => confirmDelete(hw)}
               />
             }
           />
-        ))
-      )}
-    </>
-  );
+        ))}
+      </>
+    );
 
   return (
-    <View style={s.root}>
-      <DocHeader
+    <SitePage>
+      <AttendanceHeader
         title={TITLE}
-        onBackPress={() => navigation.goBack()}
-        rightIcon={canAdd ? 'add' : undefined}
-        onRightPress={canAdd ? () => navigation.navigate('AddHomework') : undefined}
+        onBack={() => navigation.goBack()}
+        right={canAdd ? { icon: 'add', size: 22, label: 'Add homework', onPress: add } : undefined}
       />
 
       {noSubjectsShown && !error ? (
         loading ? (
-          <SkeletonList bare>{noSubjectsNote(true)}</SkeletonList>
+          <SkeletonList bare>
+            <View style={[s.list, s.lone]}>{noSubjectsNote(true)}</View>
+          </SkeletonList>
         ) : (
           <ScrollView
-            contentContainerStyle={s.grow}
+            contentContainerStyle={[s.list, s.lone]}
             refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
           >
             {noSubjectsNote(false)}
@@ -184,18 +177,21 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
         )
       ) : (
         <>
-          <DateStrip selected={selected} onSelect={setSelected} marked={marked} />
-          <View style={s.fullDivider} />
+          <HomeworkDays selected={selected} onSelect={setSelected} marked={marked} />
 
           {loading ? (
-            <SkeletonList>{page(true)}</SkeletonList>
+            <SkeletonList bare>
+              <View style={s.list}>{page(true)}</View>
+            </SkeletonList>
           ) : error && items.length === 0 ? (
-            <ErrorBox message={error} onRetry={reload} />
+            <View style={s.list}>
+              <HomeworkNote icon="cloud-offline-outline" title="Could not load" text={error} action="Try again" onAction={reload} />
+            </View>
           ) : (
             <ScrollView
               style={s.fill}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={[s.list, dayItems.length === 0 && s.grow]}
+              contentContainerStyle={s.list}
               // The skeleton stands in for the spinner.
               refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
             >
@@ -208,24 +204,18 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
 
       <AttachmentPreviewModal
         visible={!!preview}
-        accentColor={theme.colors.primary}
+        accentColor={SITE.teal}
         imageUrl={preview ?? undefined}
         onClose={() => setPreview(null)}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default TeacherHomeworkScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
+const s = StyleSheet.create({
   fill: { flex: 1 },
-  grow: { flexGrow: 1 },
-  fullDivider: { height: 1, backgroundColor: theme.colors.border },
-  list: { paddingHorizontal: 20, paddingBottom: 40 },
+  list: { paddingHorizontal: 16, paddingBottom: 32, gap: 14 },
+  lone: { paddingTop: 14 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

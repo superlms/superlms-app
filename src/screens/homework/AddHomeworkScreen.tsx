@@ -14,10 +14,10 @@ import {
 } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import VectorIcon from '../../components/VectorIcon';
-import { Skeleton, SkeletonText } from '../../components/Skeleton';
-import { theme, onThemeChange } from '../../utils/theme';
+import { Skeleton } from '../../components/Skeleton';
 import { quietCaps } from '../../utils/quietCaps';
-import { DocHeader, DocNoData } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SITE, SitePage } from '../more/siteLook';
 import { getTeacherClassesSubjects, marksErrorMessage, type ClassSubject } from '../../api/marksApi';
 import {
   createHomework,
@@ -25,7 +25,7 @@ import {
   homeworkErrorMessage,
   type HomeworkItem,
 } from '../../api/homeworkApi';
-import { ErrorBox } from './homeworkUi';
+import { FieldName, FormField, HomeworkNote, formStyles } from './homeworkLook';
 import { AppAlert } from '../../components/AppDialog';
 import SavingButton, { afterTick, saveStateOf, useSavedFlash } from '../../components/SavingButton';
 
@@ -47,7 +47,7 @@ const ownTriple = (hw: HomeworkItem): ClassSubject => ({
   label: [hw.subject?.name, hw.standard, hw.section].filter(Boolean).join(' · '),
 });
 
-// The attachment already on the homework, as a chip. Its kind comes from the
+// The attachment already on the homework. Its kind comes from the
 // server; the name from the URL is only read for its extension.
 const savedFile = (hw: HomeworkItem): PickedFile => ({
   uri: hw.file_url ?? '',
@@ -64,7 +64,7 @@ const tripleLabel = (t: ClassSubject) => {
 const sameTriple = (a: ClassSubject | null, b: ClassSubject) =>
   !!a && a.standard_id === b.standard_id && a.section_id === b.section_id && a.subject_id === b.subject_id;
 
-// What the attachment chip says — Image, PDF, or File for anything else — and
+// What the attachment is called — Image, PDF, or File for anything else — and
 // its icon. Never the file's name.
 const fileKind = (f: PickedFile) => {
   const ext = f.name.includes('.') ? (f.name.split('.').pop() ?? '').toLowerCase() : '';
@@ -81,76 +81,46 @@ const fileKind = (f: PickedFile) => {
 const FieldSkeleton = ({
   style,
   radius,
-  hug,
   children,
 }: {
   style: StyleProp<ViewStyle>;
   radius: number;
-  // Only as wide as what it holds (the attachment chip).
-  hug?: boolean;
   children: React.ReactNode;
 }) => (
-  <View style={hug && s.skHug}>
-    <View style={[style, s.skUnseenBox]}>{children}</View>
-    <Skeleton radius={radius} style={s.skFill} />
+  <View style={formStyles.wrap}>
+    <View style={[style, s.unseen]}>{children}</View>
+    <View style={s.skFill}>
+      <Skeleton radius={radius} style={s.skBox} />
+    </View>
   </View>
 );
 
-// The form while the classes load, at the size it will arrive: each label as a
-// bar, and each field as tall as what it will hold — the homework being edited,
-// or the placeholders — then its attachment, if it has one, and the button.
-const FormSkeleton = ({ editing }: { editing?: HomeworkItem }) => {
-  const kept = editing?.file_url ? fileKind(savedFile(editing)) : null;
-  return (
-    <View
-      style={s.form}
-      pointerEvents="none"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <View>
-        <SkeletonText style={s.label}>Class and subject</SkeletonText>
-        <FieldSkeleton style={[s.field, s.picker]} radius={theme.radius.md}>
-          <Text style={[s.pickerText, s.unseen]} numberOfLines={1}>
-            {editing ? tripleLabel(ownTriple(editing)) : 'Choose a class and subject'}
-          </Text>
-          <VectorIcon iconSet="Ionicons" iconName="chevron-down" size={16} color="transparent" />
-        </FieldSkeleton>
-      </View>
-
-      <View>
-        <SkeletonText style={s.label}>Title</SkeletonText>
-        <FieldSkeleton style={s.field} radius={theme.radius.md}>
-          <Text style={[s.fieldText, s.unseen]}>
-            {editing?.title?.replace(/\n/g, ' ') || 'e.g. Chapter 3 Exercise'}
-          </Text>
-        </FieldSkeleton>
-      </View>
-
-      <View>
-        <SkeletonText style={s.label}>Description</SkeletonText>
-        <FieldSkeleton style={[s.field, s.fieldMulti]} radius={theme.radius.md}>
-          <Text style={[s.fieldText, s.fieldMultiText, s.unseen]}>
-            {editing?.description || 'What should the class do?'}
-          </Text>
-        </FieldSkeleton>
-      </View>
-
-      {!!kept && (
-        <View>
-          <SkeletonText style={s.label}>Attachment</SkeletonText>
-          <FieldSkeleton style={s.chip} radius={theme.radius.full} hug>
-            <VectorIcon iconSet="Feather" iconName={kept.icon} size={14} color="transparent" />
-            <Text style={[s.chipText, s.unseen]}>{kept.label}</Text>
-            <VectorIcon iconSet="Ionicons" iconName="close" size={16} color="transparent" />
-          </FieldSkeleton>
-        </View>
-      )}
-
-      <Skeleton width="100%" height={48} radius={theme.radius.md} />
+// The form while the classes load, at the size it will arrive: each field as tall
+// as what it will hold — the homework being edited, or the placeholders.
+const FormSkeleton = ({ editing }: { editing?: HomeworkItem }) => (
+  <View
+    style={s.form}
+    pointerEvents="none"
+    accessibilityElementsHidden
+    importantForAccessibility="no-hide-descendants"
+  >
+    <View style={s.card}>
+      <FieldSkeleton style={formStyles.field} radius={27}>
+        <Text style={s.fieldText} numberOfLines={1}>
+          {editing ? tripleLabel(ownTriple(editing)) : 'Choose a class and subject'}
+        </Text>
+      </FieldSkeleton>
+      <FieldSkeleton style={formStyles.field} radius={27}>
+        <Text style={s.fieldText}>{editing?.title?.replace(/\n/g, ' ') || 'e.g. Chapter 3 Exercise'}</Text>
+      </FieldSkeleton>
+      <FieldSkeleton style={[formStyles.field, formStyles.tall]} radius={24}>
+        <Text style={[s.fieldText, s.tallText]}>{editing?.description || 'What should the class do?'}</Text>
+      </FieldSkeleton>
+      <Skeleton width="100%" height={70} radius={20} />
     </View>
-  );
-};
+    <Skeleton width="100%" height={52} radius={26} />
+  </View>
+);
 
 // Opened with `{ homework }` it edits that homework; without, it adds a new one.
 const AddHomeworkScreen = ({ navigation, route }: any) => {
@@ -162,7 +132,8 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
 
   const [selected, setSelected] = useState<ClassSubject | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  // Where the class field sits in the form, so its menu can open over it.
+  // Where the class field sits in the form's card, so its menu can open over it.
+  const [cardY, setCardY] = useState(0);
   const [pickerY, setPickerY] = useState(0);
   const [pickerFieldY, setPickerFieldY] = useState(0);
   const [title, setTitle] = useState(editing?.title ?? '');
@@ -252,19 +223,26 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
     }
   };
 
-  const formReady = !loadingTriples && !triplesError && triples.length > 0;
   const shownFile = file ?? keptFile;
 
   const renderBody = () => {
     if (loadingTriples) return <FormSkeleton editing={editing} />;
-    if (triplesError) return <ErrorBox message={triplesError} onRetry={loadTriples} />;
+    if (triplesError) {
+      return (
+        <View style={s.lone}>
+          <HomeworkNote icon="cloud-offline-outline" title="Could not load" text={triplesError} action="Try again" onAction={loadTriples} />
+        </View>
+      );
+    }
     if (triples.length === 0) {
       return (
-        <DocNoData
-          icon="book-outline"
-          title="No subject assigned"
-          subtitle="No classes or subjects are assigned to you in the timetable yet."
-        />
+        <View style={s.lone}>
+          <HomeworkNote
+            icon="book-outline"
+            title="No subject assigned"
+            text="No classes or subjects are assigned to you in the timetable yet."
+          />
+        </View>
       );
     }
 
@@ -276,75 +254,82 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Class and subject */}
-          <View onLayout={e => setPickerY(e.nativeEvent.layout.y)}>
-            <Text style={s.label}>Class and subject</Text>
-            <TouchableOpacity
-              style={[s.field, s.picker]}
-              activeOpacity={0.7}
-              onLayout={e => setPickerFieldY(e.nativeEvent.layout.y)}
-              onPress={() => setPickerOpen(true)}
-            >
-              <Text style={[s.pickerText, !selected && s.placeholder]} numberOfLines={1}>
-                {selected ? tripleLabel(selected) : 'Choose a class and subject'}
-              </Text>
-              <VectorIcon iconSet="Ionicons" iconName="chevron-down" size={16} color={theme.colors.textMuted} />
-            </TouchableOpacity>
-          </View>
+          <View style={s.card} onLayout={e => setCardY(e.nativeEvent.layout.y)}>
+            {/* Class and subject */}
+            <View style={formStyles.wrap} onLayout={e => setPickerY(e.nativeEvent.layout.y)}>
+              <TouchableOpacity
+                style={[formStyles.field, s.picker, (!!selected || pickerOpen) && formStyles.fieldOn]}
+                activeOpacity={0.7}
+                onLayout={e => setPickerFieldY(e.nativeEvent.layout.y)}
+                onPress={() => setPickerOpen(true)}
+                accessibilityRole="button"
+              >
+                <Text style={[s.pickerText, !selected && s.placeholder]} numberOfLines={1}>
+                  {selected ? tripleLabel(selected) : 'Choose a class and subject'}
+                </Text>
+                <VectorIcon iconSet="Ionicons" iconName="chevron-down" size={16} color={selected ? SITE.teal700 : SITE.hint} />
+              </TouchableOpacity>
+              <FieldName label="Class and subject" on={!!selected} />
+            </View>
 
-          {/* Title — the box grows a line at a time as the title wraps */}
-          <View>
-            <Text style={s.label}>Title</Text>
-            <TextInput
-              style={s.field}
+            {/* Title — the box grows a line at a time as the title wraps */}
+            <FormField
+              label="Title"
               value={title}
               // Still one line of text, however it is pasted.
               onChangeText={t => setTitle(t.replace(/\n/g, ' '))}
               placeholder="e.g. Chapter 3 Exercise"
-              placeholderTextColor={theme.colors.textMuted}
-              multiline
-              scrollEnabled={false}
-              textAlignVertical="top"
               submitBehavior="submit"
               returnKeyType="next"
               onSubmitEditing={() => descRef.current?.focus()}
             />
-          </View>
 
-          {/* Description — grows with the text too */}
-          <View>
-            <Text style={s.label}>Description</Text>
-            <TextInput
+            {/* Description — grows with the text too */}
+            <FormField
               ref={descRef}
-              style={[s.field, s.fieldMulti]}
+              label="Description"
+              tall
               value={desc}
               onChangeText={setDesc}
               placeholder="What should the class do?"
-              placeholderTextColor={theme.colors.textMuted}
-              multiline
-              scrollEnabled={false}
-              textAlignVertical="top"
             />
-          </View>
 
-          {/* Attachment — added from the header; shown here as a chip. A new
-              file stands in for the one the homework already has. */}
-          {!!shownFile && (
-            <View>
-              <Text style={s.label}>Attachment</Text>
-              <View style={s.chip}>
-                <VectorIcon iconSet="Feather" iconName={fileKind(shownFile).icon} size={14} color={theme.colors.primary} />
-                <Text style={s.chipText}>{fileKind(shownFile).label}</Text>
-                <TouchableOpacity
-                  onPress={() => (file ? setFile(null) : setKeptFile(null))}
-                  hitSlop={10}
-                  activeOpacity={0.6}
-                >
-                  <VectorIcon iconSet="Ionicons" iconName="close" size={16} color={theme.colors.textMuted} />
-                </TouchableOpacity>
+            {/* Attachment — a new file stands in for the one the homework already has. */}
+            <TouchableOpacity
+              style={[s.attach, !!shownFile && s.attachOn]}
+              activeOpacity={0.7}
+              onPress={pickFile}
+              accessibilityRole="button"
+            >
+              <View style={s.attachIcon}>
+                <VectorIcon
+                  iconSet={shownFile ? 'Feather' : 'Ionicons'}
+                  iconName={shownFile ? fileKind(shownFile).icon : 'attach-outline'}
+                  size={shownFile ? 18 : 20}
+                  color={SITE.teal700}
+                />
               </View>
-            </View>
-          )}
+              <View style={s.fill}>
+                <Text style={s.attachTitle}>
+                  {shownFile ? `${fileKind(shownFile).label} attached` : 'Add an attachment'}
+                </Text>
+                <Text style={s.attachSub}>{shownFile ? 'Tap to change it' : 'A photo or video from your gallery'}</Text>
+              </View>
+              {!!shownFile && (
+                <TouchableOpacity
+                  style={s.attachRemove}
+                  onPress={() => (file ? setFile(null) : setKeptFile(null))}
+                  hitSlop={8}
+                  activeOpacity={0.6}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove attachment"
+                >
+                  <VectorIcon iconSet="Ionicons" iconName="close" size={17} color={SITE.muted} />
+                </TouchableOpacity>
+              )}
+            </TouchableOpacity>
+
+          </View>
 
           {/* Post — right under the form, as Submit Query is on Contact School */}
           <SavingButton
@@ -363,7 +348,7 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
           {pickerOpen && (
             <>
               <Pressable style={s.backdrop} onPress={() => setPickerOpen(false)} />
-              <View style={[s.menu, { top: pickerY + pickerFieldY }]}>
+              <View style={[s.menu, { top: cardY + pickerY + pickerFieldY }]}>
                 <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                   {triples.map((t, i) => {
                     const active = sameTriple(selected, t);
@@ -379,7 +364,7 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
                       >
                         <Text style={[s.optionText, active && s.optionTextActive]}>{tripleLabel(t)}</Text>
                         {active && (
-                          <VectorIcon iconSet="Ionicons" iconName="checkmark" size={16} color={theme.colors.primary} />
+                          <VectorIcon iconSet="Ionicons" iconName="checkmark" size={16} color={SITE.teal} />
                         )}
                       </TouchableOpacity>
                     );
@@ -394,104 +379,92 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
   };
 
   return (
-    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <DocHeader
-        title={editing ? 'Edit Homework' : 'New Homework'}
-        onBackPress={() => navigation.goBack()}
-        rightIcon={formReady ? 'attach-outline' : undefined}
-        onRightPress={formReady ? pickFile : undefined}
-      />
-      {renderBody()}
-    </KeyboardAvoidingView>
+    <SitePage>
+      <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <AttendanceHeader title={editing ? 'Edit Homework' : 'New Homework'} onBack={() => navigation.goBack()} />
+        {renderBody()}
+      </KeyboardAvoidingView>
+    </SitePage>
   );
 };
 
 export default AddHomeworkScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
+const s = StyleSheet.create({
   fill: { flex: 1 },
 
   // Form — grows to the full height so the class menu's backdrop covers it.
-  form: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 28, gap: 22 },
-  label: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary, marginBottom: 8 },
-  // White field with a light grey outline.
-  field: {
-    backgroundColor: theme.colors.card,
+  form: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32, gap: 16 },
+  card: {
+    padding: 14,
+    paddingTop: 10,
+    gap: 13,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: theme.colors.textPrimary,
+    borderColor: SITE.edge,
+    backgroundColor: SITE.white,
+    boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },
-  fieldMulti: { minHeight: 120, lineHeight: 22 },
+  lone: { paddingHorizontal: 16, paddingTop: 14 },
 
   // Class picker
-  picker: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 },
-  pickerText: { flex: 1, fontSize: 15, color: theme.colors.textPrimary },
-  placeholder: { color: theme.colors.textMuted },
+  picker: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pickerText: { flex: 1, fontSize: 15, color: SITE.ink },
+  placeholder: { color: SITE.hint },
 
   // Class menu, over the field
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   menu: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    // Over the field: the page's side, the card's edge and its padding.
+    left: 31,
+    right: 31,
     maxHeight: 320,
-    backgroundColor: theme.colors.card,
-    borderRadius: theme.radius.md,
+    paddingHorizontal: 18,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: theme.colors.background,
-    paddingHorizontal: 14,
-    shadowColor: theme.colors.shadow,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 8,
+    borderColor: SITE.edge,
+    backgroundColor: SITE.white,
+    boxShadow: '0 18px 40px -14px rgba(12,38,32,0.35)',
   },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13 },
-  optionDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  optionText: { flex: 1, fontSize: 15, color: theme.colors.textPrimary },
-  optionTextActive: { color: theme.colors.primary, fontWeight: '500' },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 },
+  optionDivider: { borderBottomWidth: 1, borderBottomColor: '#edf2f0' },
+  optionText: { flex: 1, fontSize: 15, color: SITE.ink },
+  optionTextActive: { color: SITE.teal700, fontWeight: '600' },
 
-  // Attachment chip: the file's kind and a cross, as on Contact School
-  chip: {
-    alignSelf: 'flex-start',
+  // Attachment
+  attach: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.background,
+    gap: 12,
+    padding: 14,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
   },
-  chipText: { fontSize: 13, fontWeight: '500', color: theme.colors.textPrimary },
+  attachOn: { borderStyle: 'solid', borderColor: SITE.teal },
+  attachIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: SITE.teal50 },
+  attachTitle: { fontSize: 14, fontWeight: '600', color: SITE.ink },
+  attachSub: { marginTop: 1, fontSize: 12.5, color: SITE.muted },
+  attachRemove: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f4f7f6' },
 
-  // Post — the Contact School submit button; the form's gap spaces it
+  // Post — the sign-in button
   postBtn: {
-    height: 48,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.primary,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: SITE.teal,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  postBtnBusy: { opacity: 0.7 },
-  postText: { fontSize: 15, fontWeight: '600', color: theme.colors.white },
+  postText: { fontSize: 16, fontWeight: '600', color: SITE.white },
 
   // Loading: the fields' text as it will sit in them, unseen, under a grey box
   fieldText: { fontSize: 15 },
-  fieldMultiText: { lineHeight: 22 },
+  tallText: { lineHeight: 22 },
   // Hidden by opacity: on Android a transparent colour draws text and borders black.
   unseen: { opacity: 0 },
-  skUnseenBox: { opacity: 0 },
-  skFill: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
-  skHug: { alignSelf: 'flex-start' },
+  skFill: { position: 'absolute', top: 7, left: 0, right: 0, bottom: 0 },
+  skBox: { width: '100%', height: '100%' },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

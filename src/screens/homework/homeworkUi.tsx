@@ -20,7 +20,9 @@ import type { HomeworkItem } from '../../api/homeworkApi';
 import { AppAlert } from '../../components/AppDialog';
 
 /**
- * The pieces the student and teacher homework screens share.
+ * What the homework pages share: the days, their words, what a loading page is
+ * drawn from — and the plain rows the admin's list is made of. The student's and
+ * teacher's pages take their cards from homeworkLook.
  *
  * The last fortnight as a row of dated pills, then the chosen day's homework as
  * plain rows on hairlines: its period and file, whose it is, the task itself.
@@ -39,7 +41,7 @@ export const dayKey = (d: moment.Moment) => d.format('YYYY-MM-DD');
 export const todayKey = () => dayKey(moment());
 
 // The last fortnight (or `count` days), ending today.
-const recentDays = (count = HOMEWORK_DAYS) =>
+export const recentDays = (count = HOMEWORK_DAYS) =>
   Array.from({ length: count }, (_, i) =>
     moment().startOf('day').subtract(count - 1 - i, 'days'),
   );
@@ -69,7 +71,7 @@ export const openFile = async (url?: string | null) => {
 };
 
 // ── Text and icons, or their skeletons ───────────────────────────────────────
-const Words = ({
+export const Words = ({
   skeleton,
   style,
   children,
@@ -80,7 +82,7 @@ const Words = ({
 }) =>
   skeleton ? <SkeletonText style={style}>{children}</SkeletonText> : <Text style={style}>{children}</Text>;
 
-const Glyph = ({
+export const Glyph = ({
   skeleton,
   ...icon
 }: {
@@ -156,54 +158,6 @@ export const DayHead = ({
     <Words skeleton={skeleton} style={s.dayTitle}>{dayTitle(day)}</Words>
     {!!line && <Words skeleton={skeleton} style={s.dayLine}>{line}</Words>}
   </View>
-);
-
-// ── A section of the day: a student's Completed ─────────────────────────────
-export const SectionTitle = ({
-  title,
-  first,
-  skeleton,
-}: {
-  title: string;
-  first?: boolean;
-  skeleton?: boolean;
-}) => (
-  <Words skeleton={skeleton} style={[s.sectionTitle, first && s.sectionTitleFirst]}>
-    {title}
-  </Words>
-);
-
-// ── The tick a student marks homework complete with ─────────────────────────
-// A box to tick: empty and grey while still to do, filled green once done —
-// Present's green on Mark Attendance.
-const TICK = 21;
-const TICK_GREEN = '#16A34A';
-
-export const CompleteTick = ({
-  done,
-  onPress,
-  skeleton,
-}: {
-  done: boolean;
-  onPress?: () => void;
-  skeleton?: boolean;
-}) => (
-  <TouchableOpacity
-    hitSlop={10}
-    activeOpacity={0.6}
-    disabled={done || !onPress || skeleton}
-    onPress={onPress}
-    accessibilityRole="checkbox"
-    accessibilityState={{ checked: done }}
-    accessibilityLabel={done ? 'Completed' : 'Mark as complete'}
-  >
-    <Glyph
-      skeleton={skeleton}
-      iconName={done ? 'checkbox' : 'square-outline'}
-      size={TICK}
-      color={done ? TICK_GREEN : theme.colors.textMuted}
-    />
-  </TouchableOpacity>
 );
 
 // ── A teacher's edit and delete ──────────────────────────────────────────────
@@ -400,16 +354,6 @@ export const useLastHomework = (who: 'student' | 'teacher') => {
   return [last, rememberHomework] as const;
 };
 
-export const ErrorBox = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
-  <View style={s.centeredBox}>
-    <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-    <Text style={s.errorText}>{message}</Text>
-    <TouchableOpacity onPress={onRetry} hitSlop={10}>
-      <Text style={s.linkText}>Try again</Text>
-    </TouchableOpacity>
-  </View>
-);
-
 const __mk_s = () => StyleSheet.create({
   // Days
   stripBar: { flexGrow: 0 },
@@ -439,8 +383,6 @@ const __mk_s = () => StyleSheet.create({
   dayHead: { paddingTop: 14, paddingBottom: 4 },
   dayTitle: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary },
   dayLine: { fontSize: 12, color: theme.colors.textMuted, marginTop: 2 },
-  sectionTitle: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary, marginTop: 22, marginBottom: 2 },
-  sectionTitleFirst: { marginTop: 10 },
 
   // Row: the top line with its actions, then full-width lines
   row: { paddingVertical: 14, gap: 3 },
@@ -463,11 +405,6 @@ const __mk_s = () => StyleSheet.create({
   skeleton: { flex: 1, overflow: 'hidden' },
   // Hidden by opacity: on Android a transparent text colour draws as black.
   unseen: { opacity: 0 },
-
-  // Error
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
 });
 
 // Themed stylesheets — rebuilt on light/dark toggle.

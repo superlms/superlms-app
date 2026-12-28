@@ -1,16 +1,12 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useFocusLoad } from '../../hooks/useRefresh';
 import { BarSpace } from '../../components/FloatingBar';
-import { theme, onThemeChange } from '../../utils/theme';
 import { quietCaps } from '../../utils/quietCaps';
-import { DocHeader, DocNoData } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SITE, SitePage } from '../more/siteLook';
 import AttachmentPreviewModal from '../announcement/AttachmentPreviewModal';
 import {
   getStudentHomework,
@@ -18,15 +14,11 @@ import {
   markHomeworkComplete,
   type HomeworkItem,
 } from '../../api/homeworkApi';
+import { CompleteButton, DayCard, HomeworkCard, HomeworkDays, HomeworkNote, HomeworkSection } from './homeworkLook';
 import {
-  CompleteTick,
-  DateStrip,
-  DayHead,
-  ErrorBox,
   HOMEWORK_DAYS,
-  HomeworkRow,
-  SectionTitle,
   SkeletonList,
+  dayTitle,
   homeworkToDraw,
   periodLabel,
   tasks,
@@ -125,90 +117,77 @@ const StudentHomeworkScreen = ({ navigation }: any) => {
   const pending = dayItems.filter(h => !h.is_completed);
   const completed = dayItems.filter(h => h.is_completed);
 
-  // "Mathematics · Ms. Patel"
-  const headingFor = (hw: HomeworkItem) =>
-    [quietCaps(hw.subject?.name), hw.assigned_by].filter(Boolean).join(' · ');
-
-  // The chosen day — its heading, then its homework or that there is none.
-  const page = (skeleton: boolean) => (
-    <>
-      <DayHead
-        day={selected}
+  // The chosen day — how it stands, then its homework, or that there is none.
+  const page = (skeleton: boolean) =>
+    dayItems.length === 0 ? (
+      <HomeworkNote
+        icon="create-outline"
+        kicker={dayTitle(selected)}
+        title="No homework"
+        text={selected === todayKey() ? 'Nothing has been set for today.' : 'Nothing was set on this day.'}
         skeleton={skeleton}
-        line={
-          dayItems.length > 0
-            ? [tasks(dayItems.length), completed.length > 0 ? `${completed.length} completed` : null]
-                .filter(Boolean)
-                .join(' · ')
-            : null
-        }
       />
-
-      {dayItems.length === 0 ? (
-        <DocNoData
-          icon="create-outline"
-          title="No homework"
-          subtitle={
-            selected === todayKey()
-              ? 'Nothing has been set for today.'
-              : 'Nothing was set on this day.'
-          }
+    ) : (
+      <>
+        <DayCard
+          day={selected}
+          line={`${completed.length} of ${tasks(dayItems.length)} completed`}
+          done={completed.length}
+          total={dayItems.length}
           skeleton={skeleton}
         />
-      ) : (
-        <>
-          {pending.map((hw, i) => (
-            <HomeworkRow
-              key={hw.id}
-              hw={hw}
-              period={periodLabel(hw)}
-              heading={headingFor(hw)}
-              trailing={<CompleteTick done={false} onPress={() => setConfirm(hw)} skeleton={skeleton} />}
-              isLast={i === pending.length - 1}
-              onPreviewImage={setPreview}
-              skeleton={skeleton}
-            />
-          ))}
 
-          {completed.length > 0 && (
-            <>
-              <SectionTitle title="Completed" first={pending.length === 0} skeleton={skeleton} />
-              {completed.map((hw, i) => (
-                <HomeworkRow
-                  key={hw.id}
-                  hw={hw}
-                  period={periodLabel(hw)}
-                  heading={headingFor(hw)}
-                  trailing={<CompleteTick done skeleton={skeleton} />}
-                  done
-                  isLast={i === completed.length - 1}
-                  onPreviewImage={setPreview}
-                  skeleton={skeleton}
-                />
-              ))}
-            </>
-          )}
-        </>
-      )}
-    </>
-  );
+        {pending.map(hw => (
+          <HomeworkCard
+            key={hw.id}
+            hw={hw}
+            who={hw.assigned_by}
+            period={periodLabel(hw)}
+            actions={<CompleteButton done={false} onPress={() => setConfirm(hw)} skeleton={skeleton} />}
+            onPreviewImage={setPreview}
+            skeleton={skeleton}
+          />
+        ))}
+
+        {completed.length > 0 && (
+          <>
+            <HomeworkSection title="Completed" skeleton={skeleton} />
+            {completed.map(hw => (
+              <HomeworkCard
+                key={hw.id}
+                hw={hw}
+                who={hw.assigned_by}
+                period={periodLabel(hw)}
+                actions={<CompleteButton done skeleton={skeleton} />}
+                done
+                onPreviewImage={setPreview}
+                skeleton={skeleton}
+              />
+            ))}
+          </>
+        )}
+      </>
+    );
 
   return (
-    <View style={s.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
+    <SitePage>
+      <AttendanceHeader title={TITLE} onBack={() => navigation.goBack()} />
 
-      <DateStrip selected={selected} onSelect={setSelected} marked={marked} />
-      <View style={s.fullDivider} />
+      <HomeworkDays selected={selected} onSelect={setSelected} marked={marked} />
 
       {loading ? (
-        <SkeletonList>{page(true)}</SkeletonList>
+        <SkeletonList bare>
+          <View style={s.list}>{page(true)}</View>
+        </SkeletonList>
       ) : error && items.length === 0 ? (
-        <ErrorBox message={error} onRetry={reload} />
+        <View style={s.list}>
+          <HomeworkNote icon="cloud-offline-outline" title="Could not load" text={error} action="Try again" onAction={reload} />
+        </View>
       ) : (
         <ScrollView
           style={s.fill}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[s.list, dayItems.length === 0 && s.grow]}
+          contentContainerStyle={s.list}
           // The skeleton stands in for the spinner.
           refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
         >
@@ -220,7 +199,7 @@ const StudentHomeworkScreen = ({ navigation }: any) => {
       {/* Image attachment */}
       <AttachmentPreviewModal
         visible={!!preview}
-        accentColor={theme.colors.primary}
+        accentColor={SITE.teal}
         imageUrl={preview ?? undefined}
         onClose={() => setPreview(null)}
       />
@@ -236,21 +215,13 @@ const StudentHomeworkScreen = ({ navigation }: any) => {
         ]}
         onRequestClose={() => setConfirm(null)}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default StudentHomeworkScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
+const s = StyleSheet.create({
   fill: { flex: 1 },
-  grow: { flexGrow: 1 },
-  fullDivider: { height: 1, backgroundColor: theme.colors.border },
-  list: { paddingHorizontal: 20, paddingBottom: 40 },
-
+  list: { paddingHorizontal: 16, paddingBottom: 32, gap: 14 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

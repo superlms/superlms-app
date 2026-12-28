@@ -25,14 +25,14 @@ export const AttendanceHeader = ({
 }: {
   title: string;
   onBack: () => void;
-  right?: { icon: string; label: string; onPress: () => void };
+  right?: { icon: string; label: string; onPress: () => void; size?: number };
 }) => (
   <View style={s.header}>
     <RoundButton icon="chevron-back" size={20} label="Back" onPress={onBack} />
     <Text style={s.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
       {title}
     </Text>
-    {right ? <RoundButton icon={right.icon} size={15} label={right.label} onPress={right.onPress} /> : <View style={s.side} />}
+    {right ? <RoundButton icon={right.icon} size={right.size ?? 15} label={right.label} onPress={right.onPress} /> : <View style={s.side} />}
   </View>
 );
 
