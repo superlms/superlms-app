@@ -11,7 +11,7 @@ import { DateBlock, LineRow, Pill } from './dashboardUi';
 
 // The day an exam starts. Older servers send only "25 Sep - 28 Sep 2026", whose
 // first half takes the year of the second.
-const startOf = (exam: DashExam): moment.Moment | null => {
+export const startOf = (exam: DashExam): moment.Moment | null => {
   if (exam.start_date) {
     const d = moment(exam.start_date.slice(0, 10), 'YYYY-MM-DD', true);
     return d.isValid() ? d : null;

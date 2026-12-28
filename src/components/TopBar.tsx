@@ -15,6 +15,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { HEADER_LINE, theme, onThemeChange } from '../utils/theme';
+import { FONT_HEADING } from '../utils/appFont';
+import { SITE, useSiteLook } from '../screens/more/siteLook';
 import VectorIcon from './VectorIcon';
 import AccountSwitcherSheet from './AccountSwitcherSheet';
 import { getActiveAccount, upsertAccount } from '../utils/accountStore';
@@ -49,7 +51,7 @@ const getGreeting = () => {
  * notifications and the profile photo — plain icons on white, with a thin line
  * under it like every other header. Without a photo, the profile is a plain
  * outline icon like the bell beside it. The admin's bar shows messages there
- * instead.
+ * instead. On a page in the website's look its glow shows through the bar.
  */
 const TopBar = ({ userName, onBellPress, onAvatarPress, onMessagePress, school }: TopBarProps) => {
   const navigation = useNavigation<any>();
@@ -60,6 +62,8 @@ const TopBar = ({ userName, onBellPress, onAvatarPress, onMessagePress, school }
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
   const [avatarBroken, setAvatarBroken] = useState(false);
   const schoolMode = school !== undefined;
+  const site = useSiteLook();
+  const ink = site ? SITE.ink : theme.colors.textPrimary;
 
   const refreshAccount = useCallback(async () => {
     // Paint instantly from local data: the switcher's active account, or the
@@ -123,21 +127,21 @@ const TopBar = ({ userName, onBellPress, onAvatarPress, onMessagePress, school }
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, site && styles.siteContainer]}>
       {/* White status-bar tint with dark icons. */}
-      <StatusBar translucent backgroundColor={theme.colors.statusBar} barStyle="dark-content" />
+      <StatusBar translucent backgroundColor={site ? 'transparent' : theme.colors.statusBar} barStyle="dark-content" />
       {/* Paint the safe-area inset (notch / status-bar strip) white. */}
-      <View style={[styles.statusBackdrop, { top: -insets.top, height: insets.top }]} />
+      {!site && <View style={[styles.statusBackdrop, { top: -insets.top, height: insets.top }]} />}
 
       <View style={styles.wrap}>
         <TouchableOpacity onPress={openDrawer} activeOpacity={0.6} hitSlop={8} style={styles.iconBtn}>
-          <VectorIcon iconSet="Feather" iconName="menu" size={21} color={theme.colors.textPrimary} />
+          <VectorIcon iconSet="Feather" iconName="menu" size={21} color={ink} />
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.userInfo} activeOpacity={0.6} onPress={() => setSwitcherOpen(true)}>
-          <Text style={styles.greeting}>{getGreeting()}</Text>
+          <Text style={[styles.greeting, site && styles.siteGreeting]}>{getGreeting()}</Text>
           <View style={styles.nameRow}>
-            <Text style={schoolMode ? styles.schoolName : styles.userName} numberOfLines={1}>
+            <Text style={[schoolMode ? styles.schoolName : styles.userName, site && styles.siteName]} numberOfLines={1}>
               {schoolMode ? school?.name || 'School' : displayName || 'Account'}
             </Text>
             <VectorIcon iconSet="Feather" iconName="chevron-down" size={17} color={theme.colors.textMuted} />
@@ -145,7 +149,7 @@ const TopBar = ({ userName, onBellPress, onAvatarPress, onMessagePress, school }
         </TouchableOpacity>
 
         <TouchableOpacity onPress={onBellPress} activeOpacity={0.6} hitSlop={8} style={styles.iconBtn}>
-          <VectorIcon iconSet="Ionicons" iconName="notifications-outline" size={21} color={theme.colors.textPrimary} />
+          <VectorIcon iconSet="Ionicons" iconName="notifications-outline" size={21} color={ink} />
           {unreadCount > 0 && (
             <View style={styles.bellBadge}>
               <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
@@ -155,7 +159,7 @@ const TopBar = ({ userName, onBellPress, onAvatarPress, onMessagePress, school }
 
         {onMessagePress ? (
           <TouchableOpacity onPress={onMessagePress} activeOpacity={0.6} hitSlop={8} style={styles.iconBtn}>
-            <VectorIcon iconSet="Ionicons" iconName="chatbubble-ellipses-outline" size={21} color={theme.colors.textPrimary} />
+            <VectorIcon iconSet="Ionicons" iconName="chatbubble-ellipses-outline" size={21} color={ink} />
           </TouchableOpacity>
         ) : avatarUri && !avatarBroken ? (
           <TouchableOpacity onPress={onAvatarPress} activeOpacity={0.7} style={styles.avatar}>
@@ -163,7 +167,7 @@ const TopBar = ({ userName, onBellPress, onAvatarPress, onMessagePress, school }
           </TouchableOpacity>
         ) : (
           <TouchableOpacity onPress={onAvatarPress} activeOpacity={0.6} hitSlop={8} style={styles.iconBtn}>
-            <VectorIcon iconSet="Ionicons" iconName="person-circle-outline" size={24} color={theme.colors.textPrimary} />
+            <VectorIcon iconSet="Ionicons" iconName="person-circle-outline" size={24} color={ink} />
           </TouchableOpacity>
         )}
       </View>
@@ -188,6 +192,9 @@ const __mk_styles = () => StyleSheet.create({
     paddingBottom: 10,
     ...HEADER_LINE,
   },
+  siteContainer: { backgroundColor: 'transparent' },
+  siteGreeting: { color: SITE.muted },
+  siteName: { fontFamily: FONT_HEADING, fontWeight: '700', letterSpacing: -0.3, color: SITE.ink },
   wrap: {
     flexDirection: 'row',
     alignItems: 'center',
