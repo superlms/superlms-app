@@ -3,6 +3,7 @@ import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'r
 import { useFocusEffect } from '@react-navigation/native';
 import VectorIcon from '../../components/VectorIcon';
 import AppRefreshControl from '../../components/AppRefreshControl';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr } from '../../utils/filePickers';
 import { DocHeader, DocNoData } from '../more/docUi';
@@ -144,6 +145,7 @@ const AdminStudentsListScreen = ({ navigation, route }: any) => {
               subtitle={search.trim() ? 'Nothing in this section matches the search.' : 'Add students with + on the Students page.'}
             />
           }
+          ListFooterComponent={<BarSpace />}
           renderItem={({ item, index }) => (
             <StudentListRow
               student={item}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import VectorIcon from '../components/VectorIcon';
+import { BAR_HEIGHT } from '../components/FloatingBar';
 
 /**
  * The sidebar and the bottom bar in the superlms.in website's colours (as the
@@ -17,32 +18,39 @@ export const NAV = {
   activeBg: 'rgba(13,148,136,0.10)',
   // Between the sidebar's rows.
   line: '#edf2f0',
-  // Above the bottom bar.
-  edge: '#e5eae8',
+  // Around the bottom bar.
+  barEdge: 'rgba(13,148,136,0.14)',
   rose: '#f0506e',
   white: '#ffffff',
 };
 
 // ── The bottom bar ─────────────────────────────────────────────────────────────
-// White with a hairline above; the tab in use has its filled icon and its label
-// in teal (no pill behind it — user's ask of 2026-11-28), the rest are outlined
-// and grey-green.
+// A white pill floating over the page (components/FloatingBar), in the sign-in
+// screens' look: the teal hairline and soft shadow of their back button. The tab
+// in use has its filled icon and its label in teal on a rounded box of the same
+// teal, pale (user's ask of 2026-12-28); the rest are outlined and grey-green.
 export const TAB_BAR_OPTIONS = {
   tabBarStyle: {
     backgroundColor: NAV.white,
-    borderTopColor: NAV.edge,
+    borderColor: NAV.barEdge,
+    borderWidth: 1,
     borderTopWidth: 1,
-    height: 70,
-    paddingTop: 6,
+    borderRadius: 999,
+    height: BAR_HEIGHT,
+    paddingHorizontal: 8,
+    boxShadow: '0 3px 12px -3px rgba(12,38,32,0.2)',
   },
-  tabBarItemStyle: { alignItems: 'center' as const, justifyContent: 'center' as const },
+  // The item clips the box behind the tab in use to its rounded corners.
+  tabBarItemStyle: { marginVertical: 6, marginHorizontal: 1, borderRadius: 16, overflow: 'hidden' as const },
+  tabBarActiveBackgroundColor: NAV.activeBg,
+  tabBarIconStyle: { height: 22, marginTop: 2 },
   tabBarActiveTintColor: NAV.teal700,
   tabBarInactiveTintColor: NAV.muted,
-  tabBarLabelStyle: { fontSize: 11, fontWeight: '600' as const, marginTop: 2, letterSpacing: -0.1 },
+  tabBarLabelStyle: { fontSize: 9.5, fontWeight: '600' as const, marginTop: 1, letterSpacing: -0.1 },
 };
 
 export const TabIcon = ({ name, focused }: { name: string; focused: boolean }) => (
-  <VectorIcon iconSet="Ionicons" iconName={name} size={22} color={focused ? NAV.teal700 : NAV.muted} />
+  <VectorIcon iconSet="Ionicons" iconName={name} size={19} color={focused ? NAV.teal700 : NAV.muted} />
 );
 
 // ── The sidebar's rows ─────────────────────────────────────────────────────────

@@ -6,6 +6,7 @@ import VectorIcon from '../../components/VectorIcon';
 import TopBar from '../../components/TopBar';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
+import { BarSpace, useBarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import { dashboardErrorMessage } from '../../api/dashboardApi';
 import { getPanelHome, type PanelHome } from '../../api/adminPanelApi';
@@ -21,6 +22,8 @@ import { useAdminProfile } from './useAdminProfile';
  * seconds they swell and tilt while a soft ring spreads out behind the button.
  */
 const AssistButton = ({ onPress }: { onPress: () => void }) => {
+  // Above the bottom bar, which floats over the page.
+  const barSpace = useBarSpace();
   const twinkle = useRef(new Animated.Value(0)).current;
   const ring = useRef(new Animated.Value(0)).current;
 
@@ -53,7 +56,7 @@ const AssistButton = ({ onPress }: { onPress: () => void }) => {
   };
 
   return (
-    <View style={s.assist}>
+    <View style={[s.assist, { bottom: 16 + barSpace }]}>
       <Animated.View pointerEvents="none" style={[s.assistRing, ringMotion]} />
       <TouchableOpacity
         style={s.assistButton}
@@ -636,6 +639,7 @@ const AdminDashboardScreen = ({ navigation }: any) => {
             </>
           )}
         </Card>
+        <BarSpace />
       </ScrollView>
 
       {assist}

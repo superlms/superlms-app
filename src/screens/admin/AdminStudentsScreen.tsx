@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, TouchableOpac
 import { useFocusEffect } from '@react-navigation/native';
 import VectorIcon from '../../components/VectorIcon';
 import AppRefreshControl from '../../components/AppRefreshControl';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr } from '../../utils/filePickers';
 import { DocHeader, DocNoData } from '../more/docUi';
@@ -226,7 +227,12 @@ const AdminStudentsScreen = ({ navigation }: any) => {
         onEndReached={findMore}
         onEndReachedThreshold={0.4}
         ListHeaderComponent={list.length > 0 ? <ListCount text={`${plural(foundTotal, 'student')} found`} /> : null}
-        ListFooterComponent={loadingMore ? <ActivityIndicator style={s.more} size="small" color={theme.colors.primary} /> : null}
+        ListFooterComponent={
+          <>
+            {loadingMore ? <ActivityIndicator style={s.more} size="small" color={theme.colors.primary} /> : null}
+            <BarSpace />
+          </>
+        }
         ListEmptyComponent={
           <DocNoData icon="search-outline" title="No students found" subtitle="No student’s name, mobile, admission number or email matches the search." />
         }
@@ -265,6 +271,7 @@ const AdminStudentsScreen = ({ navigation }: any) => {
         ListEmptyComponent={
           <DocNoData icon="school-outline" title="No classes yet" subtitle="Add the school’s classes under Standards first." />
         }
+        ListFooterComponent={<BarSpace />}
         renderItem={({ item, index }) => {
           const secs = sectionsOf(item.id, from);
           const meta = [

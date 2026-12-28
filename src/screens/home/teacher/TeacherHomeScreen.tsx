@@ -5,6 +5,7 @@ import moment from 'moment';
 import TopBar from '../../../components/TopBar';
 import AppRefreshControl from '../../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../../hooks/useRefresh';
+import { BarSpace } from '../../../components/FloatingBar';
 import { theme, onThemeChange } from '../../../utils/theme';
 import { quietCaps } from '../../../utils/quietCaps';
 import {
@@ -357,6 +358,7 @@ const TeacherHomeScreen = () => {
             ))}
           </Card>
         )}
+        <BarSpace />
       </ScrollView>
     </View>
   );

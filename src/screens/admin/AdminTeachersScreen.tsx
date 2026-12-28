@@ -3,6 +3,7 @@ import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'r
 import { useFocusEffect } from '@react-navigation/native';
 import VectorIcon from '../../components/VectorIcon';
 import AppRefreshControl from '../../components/AppRefreshControl';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr } from '../../utils/filePickers';
 import { DocHeader, DocNoData } from '../more/docUi';
@@ -133,6 +134,7 @@ const AdminTeachersScreen = ({ navigation }: any) => {
             <DocNoData icon="person-add-outline" title="No teachers yet" subtitle="Tap + to add the school’s first teacher." />
           )
         }
+        ListFooterComponent={<BarSpace />}
         renderItem={({ item, index }) => (
           <TeacherListRow
             teacher={item}

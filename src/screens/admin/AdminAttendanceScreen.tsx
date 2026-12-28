@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import { DocHeader } from '../more/docUi';
 import { TITLE } from './adminAttendanceUi';
@@ -56,6 +57,7 @@ const AdminAttendanceScreen = ({ navigation }: any) => (
           </View>
         </TouchableOpacity>
       ))}
+      <BarSpace />
     </ScrollView>
   </View>
 );

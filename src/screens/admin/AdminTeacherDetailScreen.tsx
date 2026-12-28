@@ -15,6 +15,7 @@ import { HeaderIconButton } from '../../components/Header';
 import { Skeleton, SkeletonText } from '../../components/Skeleton';
 import { UploadStatus } from '../../components/TransferToast';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr, pickImage, takePhoto } from '../../utils/filePickers';
 import { DocHeader } from '../more/docUi';
@@ -320,6 +321,7 @@ const AdminTeacherDetailScreen = ({ navigation, route }: any) => {
           <Blocks d={d} />
 
           <View style={s.tail} />
+          <BarSpace />
         </ScrollView>
       )}
 

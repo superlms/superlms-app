@@ -6,6 +6,7 @@ import TopBar from '../../../components/TopBar';
 import VectorIcon from '../../../components/VectorIcon';
 import AppRefreshControl from '../../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../../hooks/useRefresh';
+import { BarSpace } from '../../../components/FloatingBar';
 import { theme, onThemeChange } from '../../../utils/theme';
 import { quietCaps } from '../../../utils/quietCaps';
 import {
@@ -359,6 +360,7 @@ const StudentHomeScreen = () => {
             ))}
           </Card>
         )}
+        <BarSpace />
       </ScrollView>
     </View>
   );

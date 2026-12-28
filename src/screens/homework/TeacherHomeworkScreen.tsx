@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useFocusLoad } from '../../hooks/useRefresh';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import { quietCaps } from '../../utils/quietCaps';
 import { DocHeader, DocNoData } from '../more/docUi';
@@ -178,6 +179,7 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
             refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
           >
             {noSubjectsNote(false)}
+            <BarSpace />
           </ScrollView>
         )
       ) : (
@@ -198,6 +200,7 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
               refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
             >
               {page(false)}
+              <BarSpace />
             </ScrollView>
           )}
         </>

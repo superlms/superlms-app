@@ -4,6 +4,7 @@ import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import type { Day } from './timetableData';
 import { DaySelector, PeriodRow, currentPeriodId, dateForDay, defaultDay, schoolToday } from './timetableUi';
@@ -113,6 +114,7 @@ const TeacherTimetableScreen = ({ navigation }: any) => {
               ))}
             </>
           )}
+          <BarSpace />
         </ScrollView>
       )}
     </View>

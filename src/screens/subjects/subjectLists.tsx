@@ -11,6 +11,7 @@ import { Skeleton, SkeletonIcon, SkeletonText } from '../../components/Skeleton'
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import { DocHeader, DocNoData } from '../more/docUi';
 import {
@@ -239,6 +240,7 @@ const ListBody = ({
         items.length > 0 ? <Text style={s.count}>{plural(items.length, 'subject')}</Text> : null
       }
       ListEmptyComponent={<DocNoData icon="albums-outline" title={empty.title} subtitle={empty.subtitle} />}
+      ListFooterComponent={<BarSpace />}
       renderItem={({ item, index }) => (
         <SubjectRow
           image={item.image}

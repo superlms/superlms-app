@@ -13,6 +13,7 @@ import VectorIcon from '../../components/VectorIcon';
 import { HeaderIconButton } from '../../components/Header';
 import { Skeleton, SkeletonText } from '../../components/Skeleton';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr, pickImage, takePhoto } from '../../utils/filePickers';
 import { DocHeader } from '../more/docUi';
@@ -312,6 +313,7 @@ const AdminStudentDetailScreen = ({ navigation, route }: any) => {
           <Blocks d={d} />
 
           <View style={s.tail} />
+          <BarSpace />
         </ScrollView>
       )}
 

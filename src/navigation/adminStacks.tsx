@@ -1,5 +1,6 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { aboveBar } from '../components/FloatingBar';
 
 // Students
 import AdminStudentsScreen from '../screens/admin/AdminStudentsScreen';
@@ -187,8 +188,15 @@ import AdminSeatingDatesheetFormScreen from '../screens/admin/AdminSeatingDatesh
 const Stack = createNativeStackNavigator();
 const opts = { headerShown: false } as const;
 
+// The four stacks that are tabs, under the floating bottom bar: these pages scroll
+// on beneath it (each ends in a <BarSpace />), every other page ends above it.
+const studentsLayout = aboveBar(['AdminStudentsHome', 'AdminStudentSections', 'AdminStudentsList', 'AdminStudentDetail']);
+const teachersLayout = aboveBar(['AdminTeachersHome', 'AdminTeacherDetail']);
+const attendanceLayout = aboveBar(['AdminAttendanceHome']);
+const feesLayout = aboveBar(['AdminFeesHome']);
+
 export const AdminStudentsStack = () => (
-  <Stack.Navigator screenOptions={opts}>
+  <Stack.Navigator screenOptions={opts} screenLayout={studentsLayout}>
     <Stack.Screen name="AdminStudentsHome" component={AdminStudentsScreen} />
     <Stack.Screen name="AdminStudentSections" component={AdminStudentSectionsScreen} />
     <Stack.Screen name="AdminStudentsList" component={AdminStudentsListScreen} />
@@ -200,7 +208,7 @@ export const AdminStudentsStack = () => (
 );
 
 export const AdminTeachersStack = () => (
-  <Stack.Navigator screenOptions={opts}>
+  <Stack.Navigator screenOptions={opts} screenLayout={teachersLayout}>
     <Stack.Screen name="AdminTeachersHome" component={AdminTeachersScreen} />
     <Stack.Screen name="AdminTeacherDetail" component={AdminTeacherDetailScreen} />
     <Stack.Screen name="AdminTeacherForm" component={AdminTeacherFormScreen} />
@@ -210,7 +218,7 @@ export const AdminTeachersStack = () => (
 );
 
 export const AdminAttendanceStack = () => (
-  <Stack.Navigator screenOptions={opts}>
+  <Stack.Navigator screenOptions={opts} screenLayout={attendanceLayout}>
     <Stack.Screen name="AdminAttendanceHome" component={AdminAttendanceScreen} />
     <Stack.Screen name="AdminTeacherAttendance" component={AdminTeacherAttendanceScreen} />
     <Stack.Screen name="AdminStudentAttendance" component={AdminStudentAttendanceScreen} />
@@ -287,7 +295,7 @@ export const AdminPayrollStack = () => (
 );
 
 export const AdminFeesStack = () => (
-  <Stack.Navigator screenOptions={opts}>
+  <Stack.Navigator screenOptions={opts} screenLayout={feesLayout}>
     <Stack.Screen name="AdminFeesHome" component={AdminFeesScreen} />
     <Stack.Screen name="AdminFeeStudents" component={AdminFeeStudentsScreen} />
     <Stack.Screen name="AdminFeeStudent" component={AdminFeeStudentScreen} />

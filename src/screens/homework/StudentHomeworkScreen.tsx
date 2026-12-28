@@ -7,6 +7,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useFocusLoad } from '../../hooks/useRefresh';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import { quietCaps } from '../../utils/quietCaps';
 import { DocHeader, DocNoData } from '../more/docUi';
@@ -212,6 +213,7 @@ const StudentHomeworkScreen = ({ navigation }: any) => {
           refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
         >
           {page(false)}
+          <BarSpace />
         </ScrollView>
       )}
 

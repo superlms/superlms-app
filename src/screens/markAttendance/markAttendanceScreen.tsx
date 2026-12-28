@@ -21,6 +21,7 @@ import {
   type AttendanceClass,
   type AttendanceStudent,
 } from '../../api/attendanceApi';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
@@ -410,6 +411,7 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
             title="Sunday is a holiday"
             subtitle={`${formatLong(selectedDate)} is a Sunday, already marked as a holiday. Choose another date to mark attendance.`}
           />
+          <BarSpace />
         </ScrollView>
       );
     }
@@ -450,6 +452,7 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
             title="No class assigned"
             subtitle="No classes are assigned to you for attendance. Please contact the administrator."
           />
+          <BarSpace />
         </ScrollView>
       );
     }
@@ -463,6 +466,7 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
         >
           {renderClassPills()}
           <ReviewContent date={selectedDate} classLabel={classLabel} students={students} />
+          <BarSpace />
         </ScrollView>
       );
     }
@@ -483,7 +487,12 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
           />
         )}
         ListEmptyComponent={<Text style={s.empty}>No students in this class.</Text>}
-        ListFooterComponent={renderListFoot()}
+        ListFooterComponent={
+          <>
+            {renderListFoot()}
+            <BarSpace />
+          </>
+        }
       />
     );
   };

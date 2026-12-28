@@ -3,6 +3,7 @@ import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native
 import { useFocusEffect } from '@react-navigation/native';
 import VectorIcon from '../../components/VectorIcon';
 import AppRefreshControl from '../../components/AppRefreshControl';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr } from '../../utils/filePickers';
 import { DocHeader, DocNoData } from '../more/docUi';
@@ -92,6 +93,7 @@ const AdminStudentSectionsScreen = ({ navigation, route }: any) => {
           ListEmptyComponent={
             <DocNoData icon="grid-outline" title="No sections in this class" subtitle="Add its sections under Standards first." />
           }
+          ListFooterComponent={<BarSpace />}
           renderItem={({ item, index }) => (
             <GroupRow
               letter={item.name.slice(0, 2).toUpperCase()}

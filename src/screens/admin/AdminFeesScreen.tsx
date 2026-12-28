@@ -4,6 +4,7 @@ import VectorIcon from '../../components/VectorIcon';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { Skeleton, SkeletonIcon, SkeletonText } from '../../components/Skeleton';
 import { useFocusLoad, useRefresh } from '../../hooks/useRefresh';
+import { BarSpace } from '../../components/FloatingBar';
 import { theme, onThemeChange } from '../../utils/theme';
 import { FeeAnalytics, getFeeAnalytics, getQrRequests } from '../../api/adminFeeApi';
 import { DocHeader } from '../more/docUi';
@@ -121,6 +122,7 @@ const AdminFeesScreen = ({ navigation }: any) => {
         showsVerticalScrollIndicator={false}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListHeaderComponent={<ListCount skeleton={!loaded} text={count} />}
+        ListFooterComponent={<BarSpace />}
         renderItem={({ item, index }) => (
           <SectionRow
             item={item}

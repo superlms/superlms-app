@@ -1,6 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { TouchableOpacity } from 'react-native';
+import { floatingBar } from '../components/FloatingBar';
 import { TAB_BAR_OPTIONS, TabIcon } from './navLook';
 
 import StudentHomeScreen from '../screens/home/student/StudentHomeScreen';
@@ -32,13 +33,15 @@ const TabNavigator = ({ route }: any) => {
 
   return (
     <Tab.Navigator
+      // Floats over the page; the pages leave it room (components/FloatingBar).
+      tabBar={floatingBar}
       // The root SafeAreaView already pads the bottom inset; without this the
       // tab bar adds it again and doubles the gap.
       safeAreaInsets={{ bottom: 0 }}
       screenOptions={({ route }) => ({
         headerShown: false,
 
-        // The website's look (navLook): white bar, the tab in use on a teal pill.
+        // The website's look (navLook): a white pill, the tab in use on a pale teal box.
         ...TAB_BAR_OPTIONS,
 
         tabBarButton: props => <NoRippleButton {...props} />,
