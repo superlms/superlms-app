@@ -13,6 +13,10 @@ export interface MyAttendanceDay {
   date: string; // YYYY-MM-DD
   day: number;
   status: MyAttendanceStatus;
+  /** "HH:mm", the day's first punch on the school's machine; null with none. Biometric schools only. */
+  punch_time?: string | null;
+  /** The machine marked it Half Day (counted with the absences, as ever). Biometric schools only. */
+  half_day?: boolean;
 }
 
 export interface MyAttendanceSummary {
@@ -28,6 +32,8 @@ export interface MyAttendanceSummary {
 export interface MyAttendance {
   month: string; // YYYY-MM
   role: string;
+  /** The school takes attendance on a machine: its days carry their punch times. */
+  biometric?: boolean;
   days: MyAttendanceDay[];
   summary: MyAttendanceSummary;
 }

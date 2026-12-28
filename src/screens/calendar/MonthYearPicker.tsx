@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import moment from 'moment';
 import VectorIcon from '../../components/VectorIcon';
 import { theme, onThemeChange } from '../../utils/theme';
+import { FONT_HEADING } from '../../utils/appFont';
 import { MONTHS, YEAR_RANGE } from './calendarTypes';
 
 const { width } = Dimensions.get('window');
@@ -23,7 +24,7 @@ interface Props {
   current: moment.Moment;
   onClose: () => void;
   onSelect: (m: moment.Moment) => void;
-  /** The chosen month's colour, where the page has one of its own. */
+  /** A page in the sign-in screens' look gives its colour: round months, the website's heading font. */
   accent?: string;
 }
 
@@ -82,7 +83,7 @@ const MonthYearPicker = ({ visible, current, onClose, onSelect, accent }: Props)
               />
             </TouchableOpacity>
 
-            <Text style={s.yearText}>{year}</Text>
+            <Text style={[s.yearText, !!accent && s.yearTextSite]}>{year}</Text>
 
             <TouchableOpacity
               style={s.yearArrow}
@@ -112,7 +113,7 @@ const MonthYearPicker = ({ visible, current, onClose, onSelect, accent }: Props)
                   key={m}
                   onPress={() => pick(i)}
                   activeOpacity={0.6}
-                  style={[s.cell, shown && s.cellShown, shown && !!accent && { backgroundColor: accent }]}
+                  style={[s.cell, !!accent && s.cellSite, shown && s.cellShown, shown && !!accent && { backgroundColor: accent }]}
                 >
                   <Text
                     style={[
@@ -167,6 +168,8 @@ const __mk_s = () => StyleSheet.create({
   yearArrow: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   yearText: { fontSize: 16, fontWeight: '600', color: theme.colors.textPrimary },
 
+  yearTextSite: { fontFamily: FONT_HEADING, fontSize: 18, fontWeight: '800', letterSpacing: -0.4 },
+
   divider: { height: 1, backgroundColor: theme.colors.border, marginHorizontal: -20 },
 
   // Month grid
@@ -178,6 +181,7 @@ const __mk_s = () => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  cellSite: { paddingVertical: 11, borderRadius: 999, backgroundColor: '#f4f7f6' },
   cellShown: { backgroundColor: theme.colors.primary },
   cellText: { fontSize: 15, color: theme.colors.textPrimary },
   cellTextThisMonth: { color: theme.colors.primary, fontWeight: '600' },

@@ -16,6 +16,7 @@ import {
   getMyAttendance,
   attendanceErrorMessage,
   type MyAttendance,
+  type MyAttendanceDay,
   type MyAttendanceStatus,
 } from '../../api/attendanceApi';
 
@@ -23,7 +24,8 @@ import {
  * A student's month of attendance, in the sign-in screens' look (user's ask of
  * 2026-12-28): the white page with its soft teal and olive glow, their round
  * back button, headings in the website's display face, teal accents — the month
- * in a pill, the calendar in one white card, the month's figures in another.
+ * and its calendar in one white card, its figures in another, and at a school
+ * on biometric attendance each day with its punch time in a third.
  */
 const TITLE = 'Attendance';
 
@@ -39,7 +41,10 @@ const TONE: Record<AttendanceStatus, { ink: string; fill: string | null }> = {
   not_marked: { ink: SITE.text, fill: null },
   upcoming: { ink: SITE.hint, fill: null },
 };
+const HALF_DAY = { label: 'Half day', ink: '#a15c07', fill: '#fdf0d5' };
 
+// "07:52" from the server, as a clock says it.
+const punchAt = (hm: string) => moment(hm, 'HH:mm').format('h:mm A');
 
 // The month as weeks starting on Monday, with null for the neighbouring
 // months' days.
@@ -53,6 +58,49 @@ const monthWeeks = (month: moment.Moment) => {
   }
   while (days.length % 7 !== 0) days.push(null);
   return chunkWeeks(days);
+};
+
+// ── The month's name (tap to choose another) and the arrows beside it ────────
+const MonthHead = ({ month, onPick, onShift }: { month: moment.Moment; onPick: () => void; onShift: (delta: number) => void }) => (
+  <View style={s.monthHead}>
+    <TouchableOpacity
+      style={s.monthName}
+      activeOpacity={0.6}
+      onPress={onPick}
+      accessibilityRole="button"
+      accessibilityLabel={`${month.format('MMMM YYYY')}, choose a month`}
+    >
+      <Text style={s.monthText} numberOfLines={1}>
+        {month.format('MMMM YYYY')}
+      </Text>
+      <VectorIcon iconSet="Ionicons" iconName="chevron-down" size={15} color={SITE.muted} />
+    </TouchableOpacity>
+    <TouchableOpacity style={s.monthArrow} activeOpacity={0.6} hitSlop={4} onPress={() => onShift(-1)} accessibilityRole="button" accessibilityLabel="Previous month">
+      <VectorIcon iconSet="Ionicons" iconName="chevron-back" size={17} color={SITE.teal700} />
+    </TouchableOpacity>
+    <TouchableOpacity style={s.monthArrow} activeOpacity={0.6} hitSlop={4} onPress={() => onShift(1)} accessibilityRole="button" accessibilityLabel="Next month">
+      <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={17} color={SITE.teal700} />
+    </TouchableOpacity>
+  </View>
+);
+
+// ── One day of the list: its date, when it was punched, and its status ───────
+const DayRow = ({ day, status, last }: { day: MyAttendanceDay; status: AttendanceStatus; last: boolean }) => {
+  const look = day.half_day && status === 'absent' ? HALF_DAY : { ...TONE[status], label: STATUS_META[status].label };
+  return (
+    <View style={[s.dayRow, !last && s.dayRule]}>
+      <View style={s.dayBody}>
+        <Text style={s.dayDate}>{moment(day.date).format('ddd, D MMM')}</Text>
+        <View style={s.punchLine}>
+          {!!day.punch_time && <VectorIcon iconSet="Ionicons" iconName="time-outline" size={13} color={SITE.teal700} />}
+          <Text style={s.punchText}>{day.punch_time ? `Punched at ${punchAt(day.punch_time)}` : 'No punch'}</Text>
+        </View>
+      </View>
+      <View style={[s.status, { backgroundColor: look.fill ?? '#f1f4f3' }]}>
+        <Text style={[s.statusText, { color: look.ink }]}>{look.label}</Text>
+      </View>
+    </View>
+  );
 };
 
 // ── The month, with each day wearing its status ──────────────────────────────
@@ -131,12 +179,13 @@ const AttendanceGrid = ({
 // ── Loading ──────────────────────────────────────────────────────────────────
 // The page as it will be, for the month being loaded: the calendar's card with a
 // circle on each of its days, in its real weeks, then the card of figures.
-const AttendanceSkeleton = ({ month, legendCount }: { month: moment.Moment; legendCount: number }) => {
+const AttendanceSkeleton = ({ month, legendCount, head }: { month: moment.Moment; legendCount: number; head: React.ReactNode }) => {
   const weeks = useMemo(() => monthWeeks(month), [month]);
 
   return (
     <View style={s.scroll}>
       <View style={s.card}>
+        {head}
         <View style={s.weekRow}>
           {WEEK_LABELS.map((_, i) => (
             <View key={i} style={[s.cell, s.skWeekLabel]}>
@@ -162,13 +211,16 @@ const AttendanceSkeleton = ({ month, legendCount }: { month: moment.Moment; lege
 
       <View style={[s.card, s.figures]}>
         <View style={s.pctRow}>
-          <Skeleton width={104} height={34} />
-          <Skeleton width={110} height={13} />
+          <View style={s.pctText}>
+            <Skeleton width={140} height={15} />
+            <Skeleton width={110} height={12} />
+          </View>
+          <Skeleton width={78} height={30} />
         </View>
         <Skeleton width="100%" height={8} radius={4} />
         <View style={s.stats}>
           {[0, 1, 2, 3].map(i => (
-            <View key={i} style={[s.stat, s.skStat]}>
+            <View key={i} style={[s.stat, i > 0 && s.statRule]}>
               <Skeleton width={26} height={20} />
               <Skeleton width={46} height={11} />
             </View>
@@ -275,6 +327,12 @@ const AttendanceScreen = ({ navigation, route }: any) => {
 
   const stats = figureTiles({ working: workDays, present: presentDays, absent: absentDays, holiday: holidayDays });
 
+  // Every day so far of a biometric school's month, the latest first.
+  const punchDays = useMemo(
+    () => (resp?.biometric ? resp.days.filter(d => d.date <= moment().format('YYYY-MM-DD')).reverse() : []),
+    [resp],
+  );
+
   // What the tints mean: present, absent and holiday always, leave only in a
   // month that has one.
   const legend = useMemo(() => {
@@ -292,6 +350,8 @@ const AttendanceScreen = ({ navigation, route }: any) => {
     setCurrentMonth(m => m.clone().add(delta, 'month'));
   };
 
+  const head = <MonthHead month={currentMonth} onPick={() => setPickerVisible(true)} onShift={shiftMonth} />;
+
   return (
     <SitePage>
       <AttendanceHeader
@@ -300,29 +360,18 @@ const AttendanceScreen = ({ navigation, route }: any) => {
         right={{ icon: 'stats-chart', label: 'Attendance analytics', onPress: openAnalytics }}
       />
 
-      {/* ‹  December 2026 ⌄  › */}
-      <View style={s.monthBar}>
-        <TouchableOpacity style={s.monthArrow} activeOpacity={0.6} hitSlop={6} onPress={() => shiftMonth(-1)} accessibilityLabel="Previous month">
-          <VectorIcon iconSet="Ionicons" iconName="chevron-back" size={17} color={SITE.teal700} />
-        </TouchableOpacity>
-        <TouchableOpacity style={s.monthName} activeOpacity={0.6} onPress={() => setPickerVisible(true)}>
-          <Text style={s.monthText}>{currentMonth.format('MMMM YYYY')}</Text>
-          <VectorIcon iconSet="Ionicons" iconName="chevron-down" size={14} color={SITE.muted} />
-        </TouchableOpacity>
-        <TouchableOpacity style={s.monthArrow} activeOpacity={0.6} hitSlop={6} onPress={() => shiftMonth(1)} accessibilityLabel="Next month">
-          <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={17} color={SITE.teal700} />
-        </TouchableOpacity>
-      </View>
-
       {loading || refreshing ? (
-        <AttendanceSkeleton month={currentMonth} legendCount={legend.length || 3} />
+        <AttendanceSkeleton month={currentMonth} legendCount={legend.length || 3} head={head} />
       ) : error ? (
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={SITE.hint} />
-          <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => load()} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
+        <View style={s.scroll}>
+          <View style={s.card}>{head}</View>
+          <View style={s.centeredBox}>
+            <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={SITE.hint} />
+            <Text style={s.errorText}>{error}</Text>
+            <TouchableOpacity onPress={() => load()} hitSlop={10}>
+              <Text style={s.linkText}>Try again</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ) : (
         <ScrollView
@@ -331,6 +380,7 @@ const AttendanceScreen = ({ navigation, route }: any) => {
           refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
           <View style={s.card}>
+            {head}
             <AttendanceGrid
               month={currentMonth}
               statusFor={statusFor}
@@ -363,20 +413,20 @@ const AttendanceScreen = ({ navigation, route }: any) => {
           {/* The month in numbers */}
           <View style={[s.card, s.figures]}>
             <View style={s.pctRow}>
-              <Text style={s.pct}>{presentPct}%</Text>
               <View style={s.pctText}>
-                <Text style={s.pctCaption}>present this month</Text>
+                <Text style={s.cardTitle}>Present this month</Text>
                 <Text style={s.pctSub}>
                   {workDays > 0 ? `${presentDays} of ${workDays} working days` : 'Nothing marked yet'}
                 </Text>
               </View>
+              <Text style={[s.pct, workDays === 0 && s.pctNone]}>{presentPct}%</Text>
             </View>
             <View style={s.bar}>
               <View style={[s.barFill, { width: barWidth }]} />
             </View>
             <View style={s.stats}>
-              {stats.map(x => (
-                <View key={x.label} style={[s.stat, { backgroundColor: x.fill }]}>
+              {stats.map((x, i) => (
+                <View key={x.label} style={[s.stat, i > 0 && s.statRule]}>
                   <Text style={[s.statValue, { color: x.ink }]}>{x.value}</Text>
                   <Text style={s.statLabel} numberOfLines={1}>
                     {x.label}
@@ -385,6 +435,16 @@ const AttendanceScreen = ({ navigation, route }: any) => {
               ))}
             </View>
           </View>
+
+          {/* Day by day, with the punch — a school on biometric attendance */}
+          {punchDays.length > 0 && (
+            <View style={[s.card, s.daysCard]}>
+              <Text style={s.cardTitle}>Day by day</Text>
+              {punchDays.map((d, i) => (
+                <DayRow key={d.date} day={d} status={statusFor(d.date)} last={i === punchDays.length - 1} />
+              ))}
+            </View>
+          )}
           <BarSpace />
         </ScrollView>
       )}
@@ -406,22 +466,12 @@ const AttendanceScreen = ({ navigation, route }: any) => {
 export default AttendanceScreen;
 
 const s = StyleSheet.create({
-  scroll: { paddingHorizontal: 16, paddingBottom: 24, gap: 14 },
+  scroll: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24, gap: 14 },
 
-  // The month, in a pill as the sign-in fields are
-  monthBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 46,
-    marginHorizontal: 16,
-    marginTop: 14,
-    marginBottom: 14,
-    paddingHorizontal: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: SITE.line,
-    backgroundColor: SITE.white,
-  },
+  // The month, at the head of its calendar
+  monthHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, paddingBottom: 8 },
+  monthName: { flex: 1, minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  monthText: { flexShrink: 1, fontFamily: FONT_HEADING, fontSize: 18, fontWeight: '800', letterSpacing: -0.4, color: SITE.ink },
   monthArrow: {
     width: 34,
     height: 34,
@@ -430,8 +480,6 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: SITE.teal50,
   },
-  monthName: { flex: 1, height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  monthText: { fontFamily: FONT_HEADING, fontSize: 15, fontWeight: '700', letterSpacing: -0.2, color: SITE.ink },
 
   card: {
     paddingHorizontal: 12,
@@ -484,22 +532,32 @@ const s = StyleSheet.create({
   statusText: { fontSize: 12, fontWeight: '600' },
 
   // The month in numbers
-  figures: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16 },
-  pctRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12 },
-  pct: { fontFamily: FONT_HEADING, fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: -1, color: SITE.teal },
-  pctText: { flex: 1, gap: 1 },
-  pctCaption: { fontSize: 13.5, fontWeight: '600', color: SITE.ink },
-  pctSub: { fontSize: 12, color: SITE.muted },
+  cardTitle: { fontFamily: FONT_HEADING, fontSize: 16, fontWeight: '700', letterSpacing: -0.3, color: SITE.ink },
+  figures: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14 },
+  pctRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+  pctText: { flex: 1, gap: 2 },
+  pctSub: { fontSize: 12.5, color: SITE.muted },
+  pct: { fontFamily: FONT_HEADING, fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.9, color: SITE.teal },
+  pctNone: { color: SITE.hint },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: SITE.teal100 },
   barFill: { height: '100%', borderRadius: 4, backgroundColor: SITE.teal },
-  stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  stat: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 10, borderRadius: 14 },
+  stats: { flexDirection: 'row', marginTop: 16 },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statRule: { borderLeftWidth: 1, borderLeftColor: '#edf2f0' },
   statValue: { fontFamily: FONT_HEADING, fontSize: 19, lineHeight: 24, fontWeight: '800', letterSpacing: -0.4 },
-  statLabel: { fontSize: 11.5, color: SITE.muted },
+  statLabel: { fontSize: 12, color: SITE.muted },
+
+  // Day by day
+  daysCard: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
+  dayRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  dayRule: { borderBottomWidth: 1, borderBottomColor: '#edf2f0' },
+  dayBody: { flex: 1, gap: 2 },
+  dayDate: { fontSize: 14, fontWeight: '600', color: SITE.ink },
+  punchLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  punchText: { fontSize: 12.5, color: SITE.muted },
 
   // Loading
   skWeekLabel: { paddingVertical: 8 },
-  skStat: { backgroundColor: '#f4f7f6' },
   skEmptyDay: { width: DAY, height: DAY },
 
   // Error
