@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, Text, View } from 'react-native';
 import moment from 'moment';
 import { AppAlert } from '../../components/AppDialog';
-import { theme, onThemeChange } from '../../utils/theme';
-import { Card, CardHead } from '../home/dashboardUi';
+import { SITE } from '../more/siteLook';
 import { AutopaySummary, cancelAutopay, getAutopay, setupAutopay } from '../../api/autopayApi';
 import { FeeButton } from './qrUi';
 import { inr } from './feesUi';
+import { FeeCard, ROSE, ROW_LINE } from './feesLook';
 
 /**
  * Fees → Overview: Autopay (PhonePe UPI AutoPay). Only where the school has it.
@@ -103,12 +103,11 @@ const AutopayCard = () => {
   // ── On ──
   if (m && (m.status === 'active' || m.status === 'paused' || m.status === 'cancelling')) {
     return (
-      <Card>
-        <CardHead
-          icon="repeat-outline"
-          title={m.status === 'active' ? 'Autopay is on' : `Autopay · ${m.status_label}`}
-          sub={`Each installment up to ${inr(m.max_amount)} is paid from your bank on its own`}
-        />
+      <FeeCard
+        icon="repeat-outline"
+        title={m.status === 'active' ? 'Autopay is on' : `Autopay · ${m.status_label}`}
+        sub={`Each installment up to ${inr(m.max_amount)} is paid from your bank on its own`}
+      >
         {told ? (
           <View style={s.line}>
             <Text style={s.lineLabel}>{told.label}</Text>
@@ -145,28 +144,26 @@ const AutopayCard = () => {
             <FeeButton outline label="Stop Autopay" icon="close-circle-outline" onPress={stop} busy={busy === 'cancel'} busyLabel="Stopping" />
           </View>
         )}
-      </Card>
+      </FeeCard>
     );
   }
 
   // ── Waiting for approval ──
   if (m && m.status === 'pending') {
     return (
-      <Card>
-        <CardHead icon="repeat-outline" title="Autopay · waiting for approval" sub="Approve it in your UPI app to turn it on" />
+      <FeeCard icon="repeat-outline" title="Autopay · waiting for approval" sub="Approve it in your UPI app to turn it on">
         <View style={s.btns}>
           <FeeButton label="I’ve approved it — check" icon="refresh-outline" onPress={check} busy={busy === 'check'} busyLabel="Checking" />
           <FeeButton outline label="Set up again" icon="repeat-outline" onPress={setup} busy={busy === 'setup'} busyLabel="Opening" />
         </View>
-      </Card>
+      </FeeCard>
     );
   }
 
   // ── Off ──
   if (!data.available) return null;
   return (
-    <Card>
-      <CardHead icon="repeat-outline" title="Autopay" sub="Pay each installment on its own via UPI AutoPay" />
+    <FeeCard icon="repeat-outline" title="Autopay" sub="Pay each installment on its own via UPI AutoPay">
       <Text style={s.text}>
         Approve once in your UPI app. Each installment is then paid from your bank on its due date — you get a message a
         day before. Up to {inr(data.suggested_max ?? data.max_allowed)} a time. Stop it whenever you like.
@@ -182,30 +179,26 @@ const AutopayCard = () => {
       <View style={s.btns}>
         <FeeButton label="Set up Autopay" icon="repeat-outline" onPress={setup} busy={busy === 'setup'} busyLabel="Opening" />
       </View>
-    </Card>
+    </FeeCard>
   );
 };
 
 export default AutopayCard;
 
-const __mk_s = () => StyleSheet.create({
-  text: { fontSize: 12, color: theme.colors.textMuted, lineHeight: 18, marginTop: 8 },
+const s = StyleSheet.create({
+  text: { fontSize: 12.5, color: SITE.muted, lineHeight: 18, marginTop: 8 },
   line: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: ROW_LINE,
   },
-  lineLabel: { flex: 1, fontSize: 13, color: theme.colors.textPrimary },
-  lineValue: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary },
-  good: { color: theme.colors.success },
-  bad: { color: theme.colors.danger },
-  btns: { gap: 10, paddingTop: 12 },
+  lineLabel: { flex: 1, fontSize: 13.5, color: SITE.ink },
+  lineValue: { fontSize: 13, fontWeight: '600', color: SITE.ink },
+  good: { color: SITE.teal700 },
+  bad: { color: ROSE },
+  btns: { gap: 10, paddingTop: 14 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

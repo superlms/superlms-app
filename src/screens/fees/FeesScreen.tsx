@@ -1,24 +1,13 @@
 import React, { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import moment from 'moment';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { AppAlert } from '../../components/AppDialog';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { BarSpace } from '../../components/FloatingBar';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader, DocNoData } from '../more/docUi';
-import {
-  Card,
-  CardHead,
-  DashSkeleton,
-  KpiGrid,
-  MiniStats,
-  Note,
-  PageLine,
-  PctRow,
-  type Kpi,
-} from '../home/dashboardUi';
-import { Tabs } from '../analytics/analyticsUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { DocNoData } from '../more/docUi';
+import { SITE, SitePage } from '../more/siteLook';
 import {
   AcademicFees,
   FeeDashboard,
@@ -33,13 +22,16 @@ import {
   getFeeQr,
 } from '../../api/feeApi';
 import { transportReceiptUrl } from '../../api/transportApi';
-import { AmountRows, InstallmentRow, MonthLine, ReceiptRow, inr } from './feesUi';
+import { FeeCard, FeeHero, FeeNote, FeeShare, FeeTabs, FeesSkeleton, type FeeTile } from './feesLook';
+import { AmountRows, InstallmentRow, MonthGrid, ReceiptRow, dateText, inr } from './feesUi';
 import { FeeButton, PayOptions, QrImage, QrRequestRow, openUpiApp } from './qrUi';
 import AutopayCard from './AutopayCard';
 
 /**
- * A student's fees, in the dashboards' way: white cards on the page's grey,
- * each with a small accent icon, and four headline figures to open on.
+ * A student's fees, in the sign-in screens' look (user's ask of 2026-12-28), as
+ * Attendance is: the white page with its soft teal and olive glow, their round
+ * back button, the sections in one pill, and white rounded cards. Each section
+ * opens on what is left to pay, large, over how much of it is cleared.
  *
  *   Overview   what is left, what is paid, the next installment, and the
  *              transport fee (the late fee, without a route); the school's
@@ -101,52 +93,34 @@ const Overview = ({
   const sent = pay.qr?.requests ?? [];
   const pending = pay.qr?.pending_count ?? 0;
 
-  const kpis: Kpi[] = [
+  const tiles: FeeTile[] = [
     {
-      icon: 'wallet-outline',
-      label: 'To pay',
-      value: inr(sm.remaining),
-      note: sm.remaining > 0 ? `of ${inr(sm.total_due)} this year` : 'Nothing left this year',
-      low: overdue,
-      onPress: a ? go('academic') : undefined,
-    },
-    {
-      icon: 'checkmark-done-outline',
-      label: 'Paid',
-      value: inr(sm.total_paid),
-      note: `${Math.round(sm.cleared_percent ?? 0)}% cleared`,
-    },
-    {
-      icon: 'calendar-outline',
       label: 'Next due',
       value: next ? inr(next.payable) : '—',
       note: next
         ? `${next.label}${next.due_date ? ` · ${moment(next.due_date).format('D MMM')}` : ''}`
         : 'No installment due',
-      low: next?.status === 'overdue',
+      tone: next?.status === 'overdue' ? 'rose' : undefined,
       onPress: next ? () => pay.academic(next) : undefined,
     },
     tr
       ? {
-          icon: 'bus-outline',
           label: 'Transport',
           value: inr(tr.totals.remaining),
           note:
             tr.totals.remaining > 0
               ? `${inr(tr.totals.paid)} paid of ${inr(tr.totals.annual_fee)}`
               : `Paid in full · ${inr(tr.totals.annual_fee)}`,
-          low: tr.totals.remaining > 0,
+          tone: tr.totals.remaining > 0 ? undefined : 'teal',
           onPress: go('transport'),
         }
       : qr || sent.length > 0
       ? {
-          icon: 'time-outline',
           label: 'With the school',
           value: inr(pay.qr?.pending_amount ?? 0),
           note: pending > 0 ? `${pending} ${pending === 1 ? 'payment' : 'payments'} to be checked` : 'Nothing waiting',
         }
       : {
-          icon: 'alert-circle-outline',
           label: 'Late fee',
           value: inr(penalties?.total_penalty ?? sm.total_penalties ?? 0),
           note: penalties?.count ? `On ${penalties.count} ${penalties.count === 1 ? 'payment' : 'payments'}` : 'None charged',
@@ -163,17 +137,24 @@ const Overview = ({
 
   return (
     <>
-      {!!a?.academic_year && <PageLine text={`Academic year ${a.academic_year}`} />}
-      <KpiGrid items={kpis} />
+      <FeeHero
+        kicker={a?.academic_year ? `Left to pay · ${a.academic_year}` : 'Left to pay'}
+        value={inr(sm.remaining)}
+        caption={sm.remaining > 0 ? `of ${inr(sm.total_due)} this year` : 'Nothing left this year'}
+        late={overdue}
+        pct={sm.cleared_percent ?? 0}
+        barLeft={`${inr(sm.total_paid)} paid`}
+        tiles={tiles}
+        onPress={a ? go('academic') : undefined}
+      />
 
       {/* How to pay — the school's QR, there to scan */}
       {sm.remaining > 0 && (
-        <Card flush>
-          <CardHead
-            icon={qr ? 'qr-code-outline' : 'card-outline'}
-            title="Pay fees"
-            sub={qr ? 'On the school’s UPI QR — straight to the school' : 'UPI, card or net banking'}
-          />
+        <FeeCard
+          icon={qr ? 'qr-code-outline' : 'card-outline'}
+          title="Pay fees"
+          sub={qr ? 'On the school’s UPI QR — straight to the school' : 'UPI, card or net banking'}
+        >
           {qr ? (
             <>
               {!!qr.image_url && <QrImage url={qr.image_url} onPress={() => onOpenImage(qr.image_url!, 'School QR')} />}
@@ -201,7 +182,7 @@ const Overview = ({
               onOnline={() => pay.academicOnline(next)}
             />
           )}
-        </Card>
+        </FeeCard>
       )}
 
       {/* Autopay — PhonePe UPI AutoPay, where the school has it */}
@@ -209,35 +190,33 @@ const Overview = ({
 
       {/* Paid, by fee */}
       {parts.length > 0 && (
-        <Card>
-          <CardHead icon="pie-chart-outline" title="Paid, by fee" sub={`${inr(sm.total_paid)} of ${inr(sm.total_due)}`} />
+        <FeeCard icon="pie-chart-outline" title="Paid, by fee" sub={`${inr(sm.total_paid)} of ${inr(sm.total_due)}`}>
           {parts.map((p, i) => {
             const left = Math.max(0, p.due - p.paid);
             return (
-              <TouchableOpacity key={p.label} activeOpacity={0.7} onPress={go(p.key)}>
-                <PctRow
-                  label={p.label}
-                  pct={p.due > 0 ? Math.round((p.paid / p.due) * 100) : 100}
-                  value={`${inr(p.paid)} / ${inr(p.due)}`}
-                  meta={left > 0 ? `${inr(left)} left` : 'Paid in full'}
-                  isLast={i === parts.length - 1}
-                />
-              </TouchableOpacity>
+              <FeeShare
+                key={p.label}
+                label={p.label}
+                pct={p.due > 0 ? Math.round((p.paid / p.due) * 100) : 100}
+                value={`${inr(p.paid)} / ${inr(p.due)}`}
+                meta={left > 0 ? `${inr(left)} left` : 'Paid in full'}
+                onPress={go(p.key)}
+                isLast={i === parts.length - 1}
+              />
             );
           })}
-        </Card>
+        </FeeCard>
       )}
 
       {/* The fee structure, and where it stands */}
       {!!at && a.structures.length > 0 && (
-        <Card>
-          <CardHead
-            icon="list-outline"
-            title="Fee structure"
-            sub={a.academic_year ? `Academic fee · year ${a.academic_year}` : 'Academic fee'}
-            action="Details"
-            onAction={go('academic')}
-          />
+        <FeeCard
+          icon="list-outline"
+          title="Fee structure"
+          sub={a.academic_year ? `Academic fee · year ${a.academic_year}` : 'Academic fee'}
+          action="Details"
+          onAction={go('academic')}
+        >
           <AmountRows
             rows={[
               ...a.structures.map(it => ({ label: it.fee_name, value: inr(it.amount) })),
@@ -247,49 +226,44 @@ const Overview = ({
               { label: 'Remaining', value: inr(at.remaining), total: true, danger: at.remaining > 0 },
             ]}
           />
-        </Card>
+        </FeeCard>
       )}
 
       {/* The transport fee, month by month — only for a student on a route */}
       {!!tr && months.length > 0 && (
-        <Card>
-          <CardHead
-            icon="bus-outline"
-            title="Transport, month by month"
-            sub={`${inr(tr.totals.monthly_fee)} a month · ${tr.route.route_name}`}
-            action="Details"
-            onAction={go('transport')}
-          />
-          {months.map((m, i) => (
-            <MonthLine key={m.key} m={m} isLast={i === months.length - 1} />
-          ))}
-        </Card>
+        <FeeCard
+          icon="bus-outline"
+          title="Transport, month by month"
+          sub={`${inr(tr.totals.monthly_fee)} a month · ${tr.route.route_name}`}
+          action="Details"
+          onAction={go('transport')}
+        >
+          <MonthGrid months={months} />
+        </FeeCard>
       )}
 
       {/* Every installment of the year */}
       {installments.length > 0 && (
-        <Card>
-          <CardHead
-            icon="receipt-outline"
-            title="Installments"
-            sub={`Academic fee · ${installments.length} this year`}
-          />
+        <FeeCard
+          icon="receipt-outline"
+          title="Installments"
+          sub={`Academic fee · ${installments.length} this year`}
+        >
           {installments.map((it, i) => (
             <InstallmentRow key={it.serial} item={it} onPay={pay.academic} isLast={i === installments.length - 1} />
           ))}
-        </Card>
+        </FeeCard>
       )}
 
       {/* Sent on the school's QR */}
       {sent.length > 0 && (
-        <Card>
-          <CardHead
-            icon="paper-plane-outline"
-            title="Sent to the school"
-            sub={pending > 0 ? `${pending} being checked` : 'Payments on the school QR'}
-            action={sent.length > 3 ? (allSent ? 'Less' : 'All') : undefined}
-            onAction={() => setAllSent(v => !v)}
-          />
+        <FeeCard
+          icon="paper-plane-outline"
+          title="Sent to the school"
+          sub={pending > 0 ? `${pending} being checked` : 'Payments on the school QR'}
+          action={sent.length > 3 ? (allSent ? 'Less' : 'All') : undefined}
+          onAction={() => setAllSent(v => !v)}
+        >
           {shownSent.map((r, i) => (
             <QrRequestRow
               key={r.id}
@@ -298,14 +272,13 @@ const Overview = ({
               isLast={i === shownSent.length - 1}
             />
           ))}
-        </Card>
+        </FeeCard>
       )}
 
       {/* Latest receipts */}
-      <Card>
-        <CardHead icon="document-text-outline" title="Recent payments" sub={payments.length ? `Last on ${day(payments[0]?.payment_date)}` : null} />
+      <FeeCard icon="document-text-outline" title="Recent payments" sub={payments.length ? `Last on ${day(payments[0]?.payment_date)}` : null}>
         {payments.length === 0 ? (
-          <Note>No payments recorded yet.</Note>
+          <FeeNote>No payments recorded yet.</FeeNote>
         ) : (
           payments
             .slice(0, 5)
@@ -319,7 +292,7 @@ const Overview = ({
               />
             ))
         )}
-      </Card>
+      </FeeCard>
     </>
   );
 };
@@ -340,22 +313,18 @@ const Academic = ({
 
   return (
     <>
-      <Card flush>
-        <CardHead icon="school-outline" title="Academic fee" sub={a.academic_year ? `Year ${a.academic_year}` : null} />
-        <PctRow
-          label="Cleared"
-          pct={pct}
-          value={`${pct}%`}
-          meta={`${inr(t.paid)} paid of ${inr(t.net_due)}`}
-          isLast
-        />
-        <MiniStats
-          items={[
-            { label: 'Payable', value: inr(t.net_due) },
-            { label: 'Paid', value: inr(t.paid) },
-            { label: 'Remaining', value: inr(t.remaining), low: t.remaining > 0 },
-          ]}
-        />
+      <FeeHero
+        kicker={a.academic_year ? `Academic fee · ${a.academic_year}` : 'Academic fee'}
+        value={inr(t.remaining)}
+        caption={t.remaining > 0 ? 'left to pay' : 'Nothing left this year'}
+        late={next?.status === 'overdue'}
+        pct={pct}
+        barLeft={`${inr(t.paid)} paid of ${inr(t.net_due)}`}
+        tiles={[
+          { label: 'Payable', value: inr(t.net_due) },
+          { label: 'Paid', value: inr(t.paid), tone: 'teal' },
+        ]}
+      >
         {t.remaining > 0 && (
           <PayOptions
             qr={pay.qr?.qr}
@@ -364,23 +333,21 @@ const Academic = ({
             onOnline={() => pay.academicOnline()}
           />
         )}
-      </Card>
+      </FeeHero>
 
-      <Card>
-        <CardHead icon="calendar-outline" title="Installments" sub={a.upcoming.length ? `${a.upcoming.length} this year` : null} />
+      <FeeCard icon="calendar-outline" title="Installments" sub={a.upcoming.length ? `${a.upcoming.length} this year` : null}>
         {a.upcoming.length === 0 ? (
-          <Note>No installment schedule has been set.</Note>
+          <FeeNote>No installment schedule has been set.</FeeNote>
         ) : (
           a.upcoming.map((it, i) => (
             <InstallmentRow key={it.serial} item={it} onPay={pay.academic} isLast={i === a.upcoming.length - 1} />
           ))
         )}
-      </Card>
+      </FeeCard>
 
-      <Card>
-        <CardHead icon="list-outline" title="Fee structure" />
+      <FeeCard icon="list-outline" title="Fee structure">
         {a.structures.length === 0 ? (
-          <Note>No fee items have been set.</Note>
+          <FeeNote>No fee items have been set.</FeeNote>
         ) : (
           <AmountRows
             rows={[
@@ -390,18 +357,17 @@ const Academic = ({
             ]}
           />
         )}
-      </Card>
+      </FeeCard>
 
-      <Card>
-        <CardHead icon="document-text-outline" title="Payments" sub={a.paid.length ? `${a.paid.length} this year` : null} />
+      <FeeCard icon="document-text-outline" title="Payments" sub={a.paid.length ? `${a.paid.length} this year` : null}>
         {a.paid.length === 0 ? (
-          <Note>No academic payments yet.</Note>
+          <FeeNote>No academic payments yet.</FeeNote>
         ) : (
           a.paid.map((p, i) => (
             <ReceiptRow key={p.id} p={p} onOpen={() => onOpenReceipt(p)} isLast={i === a.paid.length - 1} />
           ))
         )}
-      </Card>
+      </FeeCard>
     </>
   );
 };
@@ -421,16 +387,17 @@ const Transport = ({
 
   return (
     <>
-      <Card flush>
-        <CardHead icon="bus-outline" title={tr.route.route_name} sub={`${inr(t.monthly_fee)} a month · ${t.months_count} months`} />
-        <PctRow label="Cleared" pct={pct} value={`${pct}%`} meta={`${inr(t.paid)} paid of ${inr(t.annual_fee)}`} isLast />
-        <MiniStats
-          items={[
-            { label: 'For the year', value: inr(t.annual_fee) },
-            { label: 'Paid', value: inr(t.paid) },
-            { label: 'Remaining', value: inr(t.remaining), low: t.remaining > 0 },
-          ]}
-        />
+      <FeeHero
+        kicker={`Transport · ${tr.route.route_name}`}
+        value={inr(t.remaining)}
+        caption={`${t.remaining > 0 ? 'left to pay' : 'Nothing left this year'} · ${inr(t.monthly_fee)} a month, ${t.months_count} months`}
+        pct={pct}
+        barLeft={`${inr(t.paid)} paid of ${inr(t.annual_fee)}`}
+        tiles={[
+          { label: 'For the year', value: inr(t.annual_fee) },
+          { label: 'Paid', value: inr(t.paid), tone: 'teal' },
+        ]}
+      >
         {t.remaining > 0 && (
           <PayOptions
             qr={pay.qr?.qr}
@@ -441,31 +408,29 @@ const Transport = ({
             onOnline={pay.transportOnline}
           />
         )}
-      </Card>
+      </FeeHero>
 
-      <Card>
-        <CardHead icon="calendar-outline" title="Month by month" />
+      <FeeCard icon="calendar-outline" title="Month by month">
         {tr.schedule.length === 0 ? (
-          <Note>No months have been set.</Note>
+          <FeeNote>No months have been set.</FeeNote>
         ) : (
-          tr.schedule.map((m, i) => <MonthLine key={m.key} m={m} isLast={i === tr.schedule.length - 1} />)
+          <MonthGrid months={tr.schedule} />
         )}
-      </Card>
+      </FeeCard>
 
-      <Card>
-        <CardHead
-          icon="document-text-outline"
-          title="Payments"
-          sub={tr.paid.length ? `Last on ${day(tr.paid[0]?.payment_date)}` : null}
-        />
+      <FeeCard
+        icon="document-text-outline"
+        title="Payments"
+        sub={tr.paid.length ? `Last on ${day(tr.paid[0]?.payment_date)}` : null}
+      >
         {tr.paid.length === 0 ? (
-          <Note>No transport payments yet.</Note>
+          <FeeNote>No transport payments yet.</FeeNote>
         ) : (
           tr.paid.map((p, i) => (
             <ReceiptRow key={p.id} p={p} onOpen={() => onOpenReceipt(p)} isLast={i === tr.paid.length - 1} />
           ))
         )}
-      </Card>
+      </FeeCard>
     </>
   );
 };
@@ -474,33 +439,31 @@ const Transport = ({
 const Penalties = ({ p }: { p: FeePenalties | null }) => {
   if (!p || p.count === 0) {
     return (
-      <Card flush>
-        <CardHead icon="checkmark-circle-outline" title="No penalties" />
-        <Note>Nothing has been charged for paying late.</Note>
-      </Card>
+      <FeeCard icon="checkmark-circle-outline" title="No penalties">
+        <FeeNote>Nothing has been charged for paying late.</FeeNote>
+      </FeeCard>
     );
   }
 
   return (
     <>
-      <Card flush>
-        <CardHead icon="alert-circle-outline" title="Late payment penalties" sub={`${inr(p.penalty_per_day)} for each day late`} />
-        <MiniStats
-          items={[
-            { label: 'Charged', value: inr(p.total_penalty), low: true },
-            { label: p.count === 1 ? 'Payment' : 'Payments', value: String(p.count) },
-            { label: 'A day late', value: inr(p.penalty_per_day) },
-          ]}
-        />
-      </Card>
-      <Card>
-        <CardHead icon="list-outline" title="Charged on" />
+      <FeeHero
+        kicker="Late payment penalties"
+        value={inr(p.total_penalty)}
+        caption={`${inr(p.penalty_per_day)} for each day late`}
+        late
+        tiles={[
+          { label: p.count === 1 ? 'Payment' : 'Payments', value: String(p.count) },
+          { label: 'A day late', value: inr(p.penalty_per_day) },
+        ]}
+      />
+      <FeeCard icon="list-outline" title="Charged on">
         <AmountRows
           rows={p.items.map(it => ({
             label: [
               it.receipt_number,
               it.fee_type === 'transport' ? 'Transport' : 'Academic',
-              it.payment_date,
+              dateText(it.payment_date),
               `on ${inr(it.base_amount)}`,
             ]
               .filter(Boolean)
@@ -509,7 +472,7 @@ const Penalties = ({ p }: { p: FeePenalties | null }) => {
             danger: true,
           }))}
         />
-      </Card>
+      </FeeCard>
     </>
   );
 };
@@ -638,10 +601,9 @@ const FeesScreen = ({ navigation }: any) => {
       return a ? (
         <Academic a={a} pay={pay} onOpenReceipt={openReceipt} />
       ) : (
-        <Card flush>
-          <CardHead icon="school-outline" title="No academic fees" />
-          <Note>No academic fees have been set for you.</Note>
-        </Card>
+        <FeeCard icon="school-outline" title="No academic fees">
+          <FeeNote>No academic fees have been set for you.</FeeNote>
+        </FeeCard>
       );
     }
     if (current === 'transport' && tr) return <Transport tr={tr} pay={pay} onOpenReceipt={openReceipt} />;
@@ -658,12 +620,12 @@ const FeesScreen = ({ navigation }: any) => {
   })();
 
   return (
-    <View style={s.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
-      <Tabs tabs={tabs} active={current} onChange={setTab} />
+    <SitePage>
+      <AttendanceHeader title={TITLE} onBack={() => navigation.goBack()} />
+      <FeeTabs tabs={tabs} active={current} onChange={setTab} />
 
       {loading && !refreshing ? (
-        <DashSkeleton />
+        <FeesSkeleton />
       ) : !dashboard && current !== 'penalties' ? (
         <DocNoData
           icon="cash-outline"
@@ -680,20 +642,15 @@ const FeesScreen = ({ navigation }: any) => {
           <BarSpace />
         </ScrollView>
       )}
-    </View>
+    </SitePage>
   );
 };
 
 export default FeesScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  scroll: { flexGrow: 1, paddingBottom: 32 },
+const s = StyleSheet.create({
+  scroll: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 24, gap: 14 },
 
-  payBtns: { gap: 10, paddingTop: 12 },
-  qrText: { fontSize: 12, color: theme.colors.textMuted, lineHeight: 18, marginTop: 10 },
+  payBtns: { gap: 10, paddingTop: 14 },
+  qrText: { fontSize: 12, color: SITE.muted, lineHeight: 18, marginTop: 10 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

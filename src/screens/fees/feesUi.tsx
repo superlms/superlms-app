@@ -1,4 +1,5 @@
 import React from 'react';
+import moment from 'moment';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -10,18 +11,38 @@ import {
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import { theme, onThemeChange } from '../../utils/theme';
+import { FONT_HEADING } from '../../utils/appFont';
+import { SITE, useSiteLook } from '../more/siteLook';
+import { AMBER, AMBER_FILL, QUIET_FILL, ROSE, ROSE_FILL, ROW_LINE, whole } from './feesLook';
 import type { Installment, InstallmentStatus, MonthRow, PaymentRow } from '../../api/feeApi';
 
 /**
  * The pieces the fee screens share. Money reads as a document: the figure that
  * matters large, then plain rows. The only colour is what needs paying — an
  * overdue installment, a pending month, a penalty — and the one Pay button.
+ *
+ * The rows of the student's Fees (installments, months, receipts) are in the
+ * sign-in screens' look, as that page is; AmountRows takes it there too and
+ * keeps its own on the admin's screens.
  */
 
 export const inr = (n: number) =>
   `₹ ${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
-const capitalise = (v?: string | null) => (v ? v.charAt(0).toUpperCase() + v.slice(1) : '');
+// "bank_transfer" → "Bank transfer"; a mode already as printed stays as it is.
+const modeText = (v?: string | null) => {
+  if (!v) return '';
+  if (v.toLowerCase() === 'upi') return 'UPI';
+  const words = v.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+// "2026-10-15" → "15 Oct 2026"; anything else as the server wrote it.
+export const dateText = (v?: string | null) => {
+  if (!v) return null;
+  const d = moment(v, 'YYYY-MM-DD', true);
+  return d.isValid() ? d.format('D MMM YYYY') : v;
+};
 
 // ── Buttons ──────────────────────────────────────────────────────────────────
 export const PayButton = ({
@@ -100,18 +121,35 @@ export const AmountRows = ({
   rows,
 }: {
   rows: { label: string; value: string; danger?: boolean; total?: boolean }[];
-}) => (
-  <View>
-    {rows.map((r, i) => (
-      <View key={`${r.label}-${i}`} style={[s.amountRow, i < rows.length - 1 && s.rowDivider]}>
-        <Text style={[s.amountLabel, r.total && s.amountLabelTotal]}>{r.label}</Text>
-        <Text style={[s.amountValue, r.total && s.amountValueTotal, r.danger && s.danger]}>{r.value}</Text>
-      </View>
-    ))}
-  </View>
-);
+}) => {
+  const web = useSiteLook();
+  return (
+    <View>
+      {rows.map((r, i) => (
+        <View
+          key={`${r.label}-${i}`}
+          style={[s.amountRow, i < rows.length - 1 && s.rowDivider, web && i < rows.length - 1 && w.divider]}
+        >
+          <Text style={[s.amountLabel, web && w.amountLabel, r.total && s.amountLabelTotal, web && r.total && w.amountTotal]}>
+            {r.label}
+          </Text>
+          <Text
+            style={[
+              s.amountValue,
+              web && w.amountValue,
+              r.total && s.amountValueTotal,
+              r.danger && (web ? w.late : s.danger),
+            ]}
+          >
+            {r.value}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+};
 
-//   RCPT-2026-0142                                     ₹ 12,000  [↓]
+//   RCPT-2026-0142                                     ₹ 12,000  (↓)
 //   Academic · UPI · 12 Sep 2026
 // The icon after the amount opens the receipt, where the school issues one.
 export const ReceiptRow = ({
@@ -125,40 +163,54 @@ export const ReceiptRow = ({
   onOpen?: () => void;
   isLast: boolean;
 }) => (
-  <View style={[s.row, !isLast && s.rowDivider]}>
-    <View style={s.rowBody}>
-      <Text style={s.rowTitle} numberOfLines={1}>
+  <View style={[w.row, !isLast && w.divider]}>
+    <View style={w.body}>
+      <Text style={w.title} numberOfLines={1}>
         {p.receipt_number}
       </Text>
-      <Text style={s.rowMeta} numberOfLines={1}>
+      <Text style={w.meta} numberOfLines={2}>
         {[
           showType ? (p.fee_type === 'transport' ? 'Transport' : 'Academic') : null,
-          capitalise(p.payment_mode),
-          p.payment_date,
-          p.penalty_amount > 0 ? `incl. ${inr(p.penalty_amount)} penalty` : null,
+          modeText(p.payment_mode),
+          dateText(p.payment_date),
+          p.penalty_amount > 0 ? whole(`incl. ${inr(p.penalty_amount)} penalty`) : null,
         ]
           .filter(Boolean)
           .join(' · ')}
       </Text>
     </View>
-    <Text style={s.rowAmount}>{inr(p.amount)}</Text>
+    <Text style={w.amount}>{inr(p.amount)}</Text>
     {!!onOpen && (
-      <TouchableOpacity style={s.receipt} onPress={onOpen} hitSlop={10} activeOpacity={0.6}>
-        <VectorIcon iconSet="Ionicons" iconName="download-outline" size={18} color={theme.colors.primary} />
+      <TouchableOpacity
+        style={w.receipt}
+        onPress={onOpen}
+        hitSlop={8}
+        activeOpacity={0.6}
+        accessibilityRole="button"
+        accessibilityLabel={`Receipt ${p.receipt_number}`}
+      >
+        <VectorIcon iconSet="Ionicons" iconName="download-outline" size={16} color={SITE.teal700} />
       </TouchableOpacity>
     )}
   </View>
 );
 
-const INSTALLMENT_LABEL: Record<InstallmentStatus, string> = {
-  paid: 'Paid',
-  partial: 'Partly paid',
-  due: 'Due',
-  overdue: 'Overdue',
+/** A status in words, on its tint. */
+export const StatusPill = ({ text, ink, fill }: { text: string; ink: string; fill: string }) => (
+  <View style={[w.pill, { backgroundColor: fill }]}>
+    <Text style={[w.pillText, { color: ink }]}>{text}</Text>
+  </View>
+);
+
+const INSTALLMENT: Record<InstallmentStatus, { label: string; ink: string; fill: string }> = {
+  paid: { label: 'Paid', ink: SITE.teal700, fill: SITE.teal100 },
+  partial: { label: 'Partly paid', ink: AMBER, fill: AMBER_FILL },
+  due: { label: 'Due', ink: SITE.ink, fill: QUIET_FILL },
+  overdue: { label: 'Overdue', ink: ROSE, fill: ROSE_FILL },
 };
 
-//   Term 2                                              ₹ 12,000
-//   Due 15 Oct · 3 days late · ₹ 60 penalty              OVERDUE  ›
+//   2nd Installment                                     ₹ 12,000
+//   Due 15 Oct 2026 · 3 days late · ₹ 60 penalty       (Overdue)  ›
 export const InstallmentRow = ({
   item,
   onPay,
@@ -171,9 +223,10 @@ export const InstallmentRow = ({
   const paid = item.status === 'paid';
   const overdue = item.status === 'overdue';
   const canPay = !paid && item.payable > 0;
+  const status = INSTALLMENT[item.status] ?? INSTALLMENT.due;
 
   const meta = [
-    item.due_date ? `Due ${item.due_date}` : null,
+    item.due_date ? `Due ${dateText(item.due_date)}` : null,
     !paid && item.days_overdue > 0
       ? `${item.days_overdue} ${item.days_overdue === 1 ? 'day' : 'days'} late`
       : null,
@@ -185,23 +238,19 @@ export const InstallmentRow = ({
 
   const body = (
     <>
-      <View style={s.rowBody}>
-        <Text style={[s.rowTitle, paid && s.muted]}>{item.label}</Text>
-        {!!meta && <Text style={[s.rowMeta, overdue && s.danger]}>{meta}</Text>}
+      <View style={w.body}>
+        <Text style={[w.title, paid && w.quiet]}>{item.label}</Text>
+        {!!meta && <Text style={[w.meta, overdue && w.late]}>{whole(meta)}</Text>}
       </View>
-      <View style={s.rowRight}>
-        <Text style={[s.rowAmount, paid && s.muted]}>{inr(paid ? item.amount : item.payable)}</Text>
-        <Text style={[s.status, overdue && s.danger, item.status === 'due' && s.accent]}>
-          {INSTALLMENT_LABEL[item.status].toUpperCase()}
-        </Text>
+      <View style={w.right}>
+        <Text style={[w.amount, paid && w.quiet]}>{inr(paid ? item.amount : item.payable)}</Text>
+        <StatusPill text={status.label} ink={status.ink} fill={status.fill} />
       </View>
-      {canPay && (
-        <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={16} color={theme.colors.textMuted} />
-      )}
+      {canPay && <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={14} color={SITE.hint} />}
     </>
   );
 
-  const style = [s.row, !isLast && s.rowDivider];
+  const style = [w.row, !isLast && w.divider];
   return canPay ? (
     <TouchableOpacity style={style} activeOpacity={0.6} onPress={() => onPay(item)}>
       {body}
@@ -211,31 +260,44 @@ export const InstallmentRow = ({
   );
 };
 
-const MONTH_LABEL: Record<string, string> = {
-  paid: 'Paid',
-  partial: 'Partly paid',
-  pending: 'Pending',
-  no_transport: '—',
+const MONTH: Record<string, { label: string; ink: string; fill: string }> = {
+  paid: { label: 'Paid', ink: SITE.teal700, fill: SITE.teal50 },
+  partial: { label: 'Partly paid', ink: AMBER, fill: AMBER_FILL },
+  pending: { label: 'Pending', ink: ROSE, fill: QUIET_FILL },
+  no_transport: { label: 'Not billed', ink: SITE.muted, fill: QUIET_FILL },
 };
 
-//   September                         ₹ 1,200            Pending
-export const MonthLine = ({ m, isLast }: { m: MonthRow; isLast: boolean }) => (
-  <View style={[s.monthRow, !isLast && s.rowDivider]}>
-    <Text style={[s.monthName, m.status === 'no_transport' && s.muted]}>{m.month}</Text>
-    <Text style={s.monthAmount}>
-      {m.status === 'no_transport' ? '—' : inr(m.status === 'paid' ? m.amount : m.outstanding)}
-    </Text>
-    <Text
-      style={[
-        s.monthStatus,
-        m.status === 'pending' && s.monthStatusDue,
-        m.status === 'partial' && s.monthStatusPartial,
-      ]}
-    >
-      {MONTH_LABEL[m.status] ?? '—'}
-    </Text>
-  </View>
-);
+/**
+ * The transport year, three months to a row: each month's fee — what is left of
+ * it until it is paid — on the tint of where it stands.
+ */
+export const MonthGrid = ({ months }: { months: MonthRow[] }) => {
+  // Empty places keep a last row of one or two in line with the rest.
+  const spare = (3 - (months.length % 3)) % 3;
+  return (
+    <View style={w.months}>
+      {months.map(m => {
+        const st = MONTH[m.status] ?? MONTH.no_transport;
+        return (
+          <View key={m.key} style={[w.month, { backgroundColor: st.fill }]}>
+            <Text style={w.monthName} numberOfLines={1}>
+              {m.month}
+            </Text>
+            <Text style={w.monthAmount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+              {m.status === 'no_transport' ? '—' : inr(m.status === 'paid' ? m.amount : m.outstanding)}
+            </Text>
+            <Text style={[w.monthStatus, { color: st.ink }]} numberOfLines={1}>
+              {st.label}
+            </Text>
+          </View>
+        );
+      })}
+      {Array.from({ length: spare }, (_, i) => (
+        <View key={`spare-${i}`} style={w.month} />
+      ))}
+    </View>
+  );
+};
 
 export const Note = ({ children }: { children: React.ReactNode }) => (
   <Text style={s.note}>{children}</Text>
@@ -258,8 +320,6 @@ export const FeeSkeleton = () => (
 
 const __mk_s = () => StyleSheet.create({
   danger: { color: theme.colors.danger },
-  accent: { color: theme.colors.primary },
-  muted: { color: theme.colors.textMuted },
 
   // Pay
   payAction: { marginTop: 18 },
@@ -293,27 +353,12 @@ const __mk_s = () => StyleSheet.create({
 
   // Rows
   rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13 },
-  rowBody: { flex: 1, gap: 3 },
-  rowTitle: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  rowMeta: { fontSize: 12, color: theme.colors.textMuted },
-  rowRight: { alignItems: 'flex-end', gap: 3 },
-  receipt: { marginLeft: 2, padding: 2 },
-  rowAmount: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary },
-  status: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: theme.colors.textMuted },
 
   amountRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 12 },
   amountLabel: { flex: 1, fontSize: 14, color: theme.colors.textSecondary },
   amountLabelTotal: { color: theme.colors.textPrimary, fontWeight: '500' },
   amountValue: { fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
   amountValueTotal: { fontWeight: '700' },
-
-  monthRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13 },
-  monthName: { flex: 1, fontSize: 14, color: theme.colors.textPrimary },
-  monthAmount: { width: 96, textAlign: 'right', fontSize: 14, color: theme.colors.textSecondary },
-  monthStatus: { width: 88, textAlign: 'right', fontSize: 13, color: theme.colors.textMuted },
-  monthStatusDue: { color: theme.colors.danger, fontWeight: '500' },
-  monthStatusPartial: { color: theme.colors.textPrimary, fontWeight: '500' },
 
   note: { fontSize: 13, color: theme.colors.textMuted, paddingVertical: 12 },
 
@@ -325,3 +370,37 @@ const __mk_s = () => StyleSheet.create({
 // Themed stylesheets — rebuilt on light/dark toggle.
 let s = __mk_s();
 onThemeChange(() => { s = __mk_s(); });
+
+// The student's Fees, in the website's colours.
+const w = StyleSheet.create({
+  divider: { borderBottomWidth: 1, borderBottomColor: ROW_LINE },
+  late: { color: ROSE },
+  quiet: { color: SITE.muted },
+
+  amountLabel: { color: SITE.muted },
+  amountTotal: { color: SITE.ink, fontWeight: '600' },
+  amountValue: { color: SITE.ink },
+
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
+  body: { flex: 1, gap: 3 },
+  title: { fontSize: 14, fontWeight: '600', color: SITE.ink },
+  meta: { fontSize: 12, lineHeight: 16, color: SITE.muted },
+  right: { alignItems: 'flex-end', gap: 5 },
+  amount: { fontSize: 14, fontWeight: '700', color: SITE.ink },
+  receipt: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: SITE.teal50,
+  },
+  pill: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
+  pillText: { fontSize: 11, fontWeight: '600' },
+
+  months: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  month: { flexGrow: 1, flexBasis: '30%', gap: 1, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 14 },
+  monthName: { fontSize: 12, color: SITE.muted },
+  monthAmount: { fontFamily: FONT_HEADING, fontSize: 15, lineHeight: 21, fontWeight: '800', letterSpacing: -0.3, color: SITE.ink },
+  monthStatus: { fontSize: 11, fontWeight: '600' },
+});

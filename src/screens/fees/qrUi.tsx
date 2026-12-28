@@ -4,9 +4,11 @@ import moment from 'moment';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import SavingButton from '../../components/SavingButton';
 import { theme, onThemeChange } from '../../utils/theme';
-import { DateBlock, LineRow, Pill } from '../home/dashboardUi';
+import { FONT_HEADING } from '../../utils/appFont';
+import { SITE, useSiteLook } from '../more/siteLook';
 import type { QrPaymentRequest, SchoolQr } from '../../api/feeApi';
-import { inr } from './feesUi';
+import { StatusPill, inr } from './feesUi';
+import { AMBER, AMBER_FILL, QUIET_FILL, ROSE, ROSE_FILL, ROW_LINE } from './feesLook';
 import { startTransfer } from '../../utils/transfers';
 
 /**
@@ -20,6 +22,7 @@ import { startTransfer } from '../../utils/transfers';
 // Busy, a button says so the app's way (SavingButton): a light sweeping across
 // while it sends, filling up as a screenshot goes up, and an arrow falling
 // into a tray while the QR comes down (`busyKind="download"`).
+// On a page in the website's look it is the sign-in screens' teal pill.
 export const FeeButton = ({
   label,
   icon,
@@ -41,21 +44,25 @@ export const FeeButton = ({
   busyKind?: 'save' | 'download';
   disabled?: boolean;
   compact?: boolean;
-}) => (
-  <SavingButton
-    label={label}
-    icon={icon}
-    onPress={onPress}
-    busy={busy}
-    busyLabel={busyLabel}
-    busyKind={busyKind}
-    disabled={disabled}
-    compact={compact}
-    variant={outline ? 'outline' : 'solid'}
-    style={[s.btn, outline && s.btnOutline, compact && s.btnCompact]}
-    textStyle={[s.btnText, outline && s.btnTextOutline, compact && s.btnTextCompact]}
-  />
-);
+}) => {
+  const web = useSiteLook();
+  return (
+    <SavingButton
+      label={label}
+      icon={icon}
+      onPress={onPress}
+      busy={busy}
+      busyLabel={busyLabel}
+      busyKind={busyKind}
+      disabled={disabled}
+      compact={compact}
+      variant={outline ? 'outline' : 'solid'}
+      tint={web ? SITE.teal700 : undefined}
+      style={[s.btn, outline && s.btnOutline, compact && s.btnCompact, web && w.btn, web && outline && w.btnOutline]}
+      textStyle={[s.btnText, outline && s.btnTextOutline, compact && s.btnTextCompact, web && outline && w.btnTextOutline]}
+    />
+  );
+};
 
 /**
  * The school's QR itself, big enough to scan from another phone — the Fees
@@ -63,10 +70,11 @@ export const FeeButton = ({
  * screen.
  */
 export const QrImage = ({ url, onPress }: { url: string; onPress?: () => void }) => {
+  const web = useSiteLook();
   const body = (
     <>
-      <Image source={{ uri: url }} style={s.qr} resizeMode="contain" />
-      <Text style={s.qrHint}>Tap to enlarge · scan it from another phone</Text>
+      <Image source={{ uri: url }} style={[s.qr, web && w.qr]} resizeMode="contain" />
+      <Text style={[s.qrHint, web && w.qrHint]}>Tap to enlarge · scan it from another phone</Text>
     </>
   );
   return onPress ? (
@@ -97,9 +105,10 @@ export const PayOptions = ({
   qrLabel?: string;
   onlineLabel?: string;
 }) => {
+  const web = useSiteLook();
   const online = !qr || gatewayReady;
   return (
-    <View style={s.payOptions}>
+    <View style={[s.payOptions, web && w.payOptions]}>
       {!!qr && <FeeButton label={qrLabel} icon="qr-code-outline" onPress={onQr} />}
       {online && <FeeButton label={onlineLabel} icon="card-outline" onPress={onOnline} outline={!!qr} />}
     </View>
@@ -107,10 +116,10 @@ export const PayOptions = ({
 };
 
 // ── A payment sent to the school ─────────────────────────────────────────────
-const STATUS: Record<string, { text: string; tone: 'accent' | 'good' | 'bad' }> = {
-  pending: { text: 'Checking', tone: 'accent' },
-  approved: { text: 'Approved', tone: 'good' },
-  rejected: { text: 'Not accepted', tone: 'bad' },
+const STATUS: Record<string, { text: string; ink: string; fill: string }> = {
+  pending: { text: 'Checking', ink: AMBER, fill: AMBER_FILL },
+  approved: { text: 'Approved', ink: SITE.teal700, fill: SITE.teal100 },
+  rejected: { text: 'Not accepted', ink: ROSE, fill: ROSE_FILL },
 };
 
 const day = (iso?: string | null) => (iso ? moment(iso).format('D MMM') : '');
@@ -140,16 +149,26 @@ export const QrRequestRow = ({
           .join(' · ')
       : [r.utr ? `UTR ${r.utr}` : 'Screenshot sent', `sent ${day(r.submitted_at)}`, 'the school is checking'].join(' · ');
 
+  const paidOn = moment(r.paid_on);
   return (
-    <LineRow
-      lead={<DateBlock iso={r.paid_on} accent={r.status === 'pending'} />}
-      title={`${inr(amount)} · ${kind}${forWhat ? ` · ${forWhat}` : ''}`}
-      meta={meta}
-      metaLines={2}
-      trailing={<Pill text={st.text} tone={st.tone} />}
+    <TouchableOpacity
+      style={[w.row, !isLast && w.divider]}
+      activeOpacity={0.6}
+      disabled={!onPress}
       onPress={onPress}
-      isLast={isLast}
-    />
+    >
+      <View style={w.date}>
+        <Text style={w.dateDay}>{paidOn.isValid() ? paidOn.format('D') : '—'}</Text>
+        {paidOn.isValid() && <Text style={w.dateMonth}>{paidOn.format('MMM')}</Text>}
+      </View>
+      <View style={w.body}>
+        <Text style={w.title}>{`${inr(amount)} · ${kind}${forWhat ? ` · ${forWhat}` : ''}`}</Text>
+        <Text style={w.meta} numberOfLines={2}>
+          {meta}
+        </Text>
+      </View>
+      <StatusPill text={st.text} ink={st.ink} fill={st.fill} />
+    </TouchableOpacity>
   );
 };
 
@@ -251,3 +270,22 @@ const __mk_s = () => StyleSheet.create({
 // Themed stylesheets — rebuilt on light/dark toggle.
 let s = __mk_s();
 onThemeChange(() => { s = __mk_s(); });
+
+// On the student's Fees, in the website's colours.
+const w = StyleSheet.create({
+  btn: { borderRadius: 999, backgroundColor: SITE.teal },
+  btnOutline: { backgroundColor: SITE.white, borderColor: SITE.line },
+  btnTextOutline: { color: SITE.teal700 },
+  payOptions: { paddingTop: 14, paddingBottom: 0 },
+  qr: { borderRadius: 18, borderWidth: 1, borderColor: SITE.edge },
+  qrHint: { color: SITE.muted },
+
+  divider: { borderBottomWidth: 1, borderBottomColor: ROW_LINE },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 12 },
+  date: { width: 40, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: QUIET_FILL },
+  dateDay: { fontFamily: FONT_HEADING, fontSize: 15, lineHeight: 19, fontWeight: '800', color: SITE.ink },
+  dateMonth: { fontSize: 10.5, lineHeight: 13, color: SITE.muted },
+  body: { flex: 1, gap: 3 },
+  title: { fontSize: 14, fontWeight: '600', color: SITE.ink },
+  meta: { fontSize: 12, lineHeight: 16, color: SITE.muted },
+});

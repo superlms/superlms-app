@@ -51,6 +51,8 @@ export interface SavingButtonProps {
   variant?: SavingVariant;
   /** 40pt high, for a row of buttons or a card. */
   compact?: boolean;
+  /** An outline button's colour (icon, words, spinner), when it isn't the app's. */
+  tint?: string;
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
   accessibilityLabel?: string;
@@ -111,6 +113,7 @@ export const SavingButton = ({
   disabled,
   variant = 'solid',
   compact,
+  tint = theme.colors.primary,
   style,
   textStyle,
   accessibilityLabel,
@@ -164,7 +167,7 @@ export const SavingButton = ({
   }, [upload, pct, fill]);
 
   const band = Math.max(60, width * 0.35);
-  const fg = outline && !done ? theme.colors.primary : theme.colors.white;
+  const fg = outline && !done ? tint : theme.colors.white;
   const words = [s.text, compact && s.textCompact, { color: fg }, textStyle];
   const shownLabel = saving
     ? upload
@@ -203,7 +206,7 @@ export const SavingButton = ({
           pointerEvents="none"
           style={[
             s.fill,
-            outline && s.fillOutline,
+            outline && { backgroundColor: tint + '1F' },
             { width: fill.interpolate({ inputRange: [0, 1], outputRange: [0, width] }) },
           ]}
         />
@@ -214,7 +217,7 @@ export const SavingButton = ({
           pointerEvents="none"
           style={[
             s.sweep,
-            outline && s.sweepOutline,
+            outline && { backgroundColor: tint + '1A' },
             {
               width: band,
               transform: [
@@ -326,7 +329,6 @@ const __mk_s = () => StyleSheet.create({
     left: 0,
     backgroundColor: 'rgba(255,255,255,0.2)',
   },
-  fillOutline: { backgroundColor: theme.colors.primary + '1F' },
   sweep: {
     position: 'absolute',
     top: -10,
@@ -334,7 +336,6 @@ const __mk_s = () => StyleSheet.create({
     left: 0,
     backgroundColor: 'rgba(255,255,255,0.22)',
   },
-  sweepOutline: { backgroundColor: theme.colors.primary + '1A' },
   text: { fontSize: 15, fontWeight: '700', color: theme.colors.white, flexShrink: 1 },
   textCompact: { fontSize: 13 },
   busyRow: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
