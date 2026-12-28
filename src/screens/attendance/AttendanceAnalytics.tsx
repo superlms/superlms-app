@@ -303,7 +303,7 @@ export default AttendanceAnalyticsScreen;
 
 const s = StyleSheet.create({
   fill: { flex: 1 },
-  scroll: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 32, gap: 14 },
+  scroll: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32, gap: 14 },
 
   card: {
     padding: 16,

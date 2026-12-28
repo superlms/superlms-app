@@ -414,7 +414,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     height: 46,
     marginHorizontal: 16,
-    marginTop: 4,
+    marginTop: 14,
     marginBottom: 14,
     paddingHorizontal: 6,
     borderRadius: 999,

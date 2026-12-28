@@ -25,7 +25,7 @@ interface HeaderProps {
   rightText?: string;
   /** Optional custom right-side content (e.g. multiple action buttons). */
   rightSlot?: React.ReactNode;
-  /** Draw a thin line between the header and the screen below. */
+  /** The thin line between the header and the screen below (drawn unless false). */
   divider?: boolean;
   /** Bar height (default 60). */
   height?: number;
@@ -78,7 +78,7 @@ const Header = ({
   onRightPress,
   rightText,
   rightSlot,
-  divider,
+  divider = true,
   height = 60,
 }: HeaderProps) => {
   const navigation = useNavigation<any>();

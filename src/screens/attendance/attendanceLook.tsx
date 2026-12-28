@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { FONT_HEADING } from '../../utils/appFont';
+import { theme } from '../../utils/theme';
 import { SITE } from '../more/siteLook';
 
 /** What a student's Attendance and its Analytics share, in the sign-in screens' look. */
@@ -13,7 +14,10 @@ const RoundButton = ({ icon, size, label, onPress }: { icon: string; size: numbe
   </TouchableOpacity>
 );
 
-/** Back, the page's name in the middle, and a button on the right if it has one. */
+/**
+ * Back, the page's name in the middle, and a button on the right if it has one.
+ * It stays put over what scrolls, on the thin line every header has.
+ */
 export const AttendanceHeader = ({
   title,
   onBack,
@@ -41,7 +45,16 @@ export const figureTiles = (n: { working: number; present: number; absent: numbe
 ];
 
 const s = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.colors.divider,
+  },
   side: { width: 40 },
   round: {
     width: 40,

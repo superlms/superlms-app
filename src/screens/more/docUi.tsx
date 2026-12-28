@@ -53,17 +53,23 @@ export const DocHeader = ({
   onRightPress?: () => void;
   /** Several right-side buttons, in place of rightIcon. */
   rightSlot?: React.ReactNode;
-}) => (
-  <Header
-    title={title}
-    onBackPress={onBackPress}
-    rightIcon={rightIcon}
-    onRightPress={onRightPress}
-    rightSlot={rightSlot}
-    divider
-    height={50}
-  />
-);
+}) => {
+  // On a page in the website's look its glow, which carries on under the status
+  // bar, shows through the header too.
+  const site = useSiteLook();
+  return (
+    <Header
+      title={title}
+      onBackPress={onBackPress}
+      rightIcon={rightIcon}
+      onRightPress={onRightPress}
+      rightSlot={rightSlot}
+      backgroundColor={site ? 'transparent' : undefined}
+      divider
+      height={50}
+    />
+  );
+};
 
 // ── Page intro: optional logo, title, subtitle and a small meta line ──────────
 // Renders nothing when there's nothing to say (the header already names the
