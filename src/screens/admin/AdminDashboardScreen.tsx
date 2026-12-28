@@ -7,13 +7,30 @@ import TopBar from '../../components/TopBar';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { BarSpace, useBarSpace } from '../../components/FloatingBar';
-import { theme, onThemeChange } from '../../utils/theme';
+import { FONT_HEADING } from '../../utils/appFont';
 import { dashboardErrorMessage } from '../../api/dashboardApi';
 import { getPanelHome, type PanelHome } from '../../api/adminPanelApi';
 import { getAssistantStatus } from '../../api/assistantApi';
-import { Card, CardHead, Chevron, DashError, KpiGrid, LineRow, Note, PageLine, PctRow, SOFT } from '../home/dashboardUi';
-import { C, BarChart, Key, LineChart, inrAxis, inrFull } from './panelCharts';
-import { CenterFigures, FootButton, PanelHomeSkeleton, Progress, SectionHeading, ValueLines } from './panelUi';
+import {
+  Arrow,
+  BarRow,
+  Caption,
+  DateLine,
+  Figures,
+  FootLink,
+  GraphKey,
+  GroupTitle,
+  HomeCard,
+  HomeError,
+  HomeSkeleton,
+  KpiCards,
+  RING,
+  RingChart,
+  Row,
+  homeScroll,
+} from '../home/homeLook';
+import { SITE, SitePage } from '../more/siteLook';
+import { BarChart, LineChart, inrAxis, inrFull } from './panelCharts';
 import { useAdminLinks } from './adminDashUi';
 import { useAdminProfile } from './useAdminProfile';
 
@@ -66,11 +83,21 @@ const AssistButton = ({ onPress }: { onPress: () => void }) => {
         accessibilityLabel="Super Assist"
       >
         <Animated.View style={iconMotion}>
-          <VectorIcon iconSet="Ionicons" iconName="sparkles" size={18} color={theme.colors.white} />
+          <VectorIcon iconSet="Ionicons" iconName="sparkles" size={18} color={SITE.white} />
         </Animated.View>
       </TouchableOpacity>
     </View>
   );
+};
+
+// The graphs' colours: the website's teal for what is good, rose for what is not.
+const G = {
+  teal: SITE.teal,
+  tealFill: 'rgba(13,148,136,0.10)',
+  rose: RING.bad,
+  roseFill: 'rgba(240,80,110,0.06)',
+  half: '#e0a526',
+  olive: SITE.olive,
 };
 
 const num = (n: number) => Number(n || 0).toLocaleString('en-IN');
@@ -146,7 +173,8 @@ const LINKS: { label: string; module: string }[] = [
  * order, drawn the app's way — Overview (the counts and today's rates), Quick
  * Access, the Attendance Trend of students and of teachers over 30 days, Fee
  * Collection, and This Week (attendance day by day, the exam trend, recent
- * searches, upcoming events, queries, quick links and the LMS rating).
+ * searches, upcoming events, queries, quick links and the LMS rating). In the
+ * website's look, as the student's and teacher's dashboards are (homeLook).
  */
 const AdminDashboardScreen = ({ navigation }: any) => {
   const [data, setData] = useState<PanelHome | null>(null);
@@ -221,17 +249,11 @@ const AdminDashboardScreen = ({ navigation }: any) => {
 
   if (!data) {
     return (
-      <View style={s.root}>
+      <SitePage>
         {topBar}
-        {error ? (
-          <DashError message={error} onRetry={load} />
-        ) : (
-          <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={false}>
-            <PanelHomeSkeleton />
-          </ScrollView>
-        )}
+        {error ? <HomeError message={error} onRetry={load} /> : <HomeSkeleton />}
         {assist}
-      </View>
+      </SitePage>
     );
   }
 
@@ -242,7 +264,7 @@ const AdminDashboardScreen = ({ navigation }: any) => {
   const rateLms = can('more') ? () => navigation.navigate('AdminMore', { screen: 'AdminRateLms', initial: false }) : undefined;
 
   return (
-    <View style={s.root}>
+    <SitePage>
       {topBar}
 
       <ScrollView
@@ -251,24 +273,24 @@ const AdminDashboardScreen = ({ navigation }: any) => {
         contentContainerStyle={s.scroll}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <PageLine text={data.date} />
+        <DateLine text={data.date} />
 
         {/* Search features */}
-        <View style={s.searchWrap}>
+        <View>
           <View style={s.search}>
-            <VectorIcon iconSet="Ionicons" iconName="search-outline" size={17} color={theme.colors.textMuted} />
+            <VectorIcon iconSet="Ionicons" iconName="search-outline" size={17} color={SITE.muted} />
             <TextInput
               value={query}
               onChangeText={setQuery}
               placeholder="Search features…"
-              placeholderTextColor={theme.colors.textMuted}
+              placeholderTextColor={SITE.hint}
               style={s.searchInput}
               returnKeyType="search"
               autoCorrect={false}
             />
             {!!query && (
               <TouchableOpacity hitSlop={10} onPress={() => setQuery('')}>
-                <VectorIcon iconSet="Ionicons" iconName="close-circle" size={17} color={theme.colors.textMuted} />
+                <VectorIcon iconSet="Ionicons" iconName="close-circle" size={17} color={SITE.muted} />
               </TouchableOpacity>
             )}
           </View>
@@ -293,8 +315,8 @@ const AdminDashboardScreen = ({ navigation }: any) => {
         </View>
 
         {/* ══ OVERVIEW ══ */}
-        <SectionHeading title="Overview" />
-        <KpiGrid
+        <GroupTitle title="Overview" />
+        <KpiCards
           items={[
             { icon: 'people-outline', label: 'Students', value: num(o.students), note: `${o.active_students} active`, onPress: open('students') },
             { icon: 'school-outline', label: 'Teachers', value: num(o.teachers), note: `${o.active_teachers} active`, onPress: open('teachers') },
@@ -302,30 +324,30 @@ const AdminDashboardScreen = ({ navigation }: any) => {
             { icon: 'book-outline', label: 'Subjects', value: num(o.subjects), note: 'currently taught', onPress: open('standard') },
           ]}
         />
-        <Card>
-          <PctRow
+        <HomeCard icon="today-outline" title="Today">
+          <BarRow
             label="Student Attendance"
             pct={t.student_pct}
             value={`${t.student_pct}%`}
             meta={`${t.students_present} of ${o.students} present`}
           />
-          <PctRow
+          <BarRow
             label="Teacher Attendance"
             pct={t.teacher_pct}
             value={`${t.teacher_pct}%`}
             meta={`${t.teachers_present} of ${o.teachers} present`}
           />
-          <PctRow
+          <BarRow
             label="Fee Collected Today"
             pct={t.collection_pct}
             value={inrFull(Math.round(t.fee_today))}
             meta={`${t.collection_pct}% of ${inrFull(Math.round(t.total_fee))} overall fee collected`}
             isLast
           />
-        </Card>
+        </HomeCard>
 
         {/* ══ QUICK ACCESS ══ */}
-        <SectionHeading title="Quick Access" />
+        <GroupTitle title="Quick Access" />
         <View style={s.quick}>
           {QUICK.map(q => {
             const onPress = open(q.module);
@@ -338,7 +360,7 @@ const AdminDashboardScreen = ({ navigation }: any) => {
                 onPress={onPress}
               >
                 <View style={s.quickIcon}>
-                  <VectorIcon iconSet="Ionicons" iconName={q.icon} size={20} color={theme.colors.textSecondary} />
+                  <VectorIcon iconSet="Ionicons" iconName={q.icon} size={20} color={SITE.teal700} />
                 </View>
                 <Text style={s.quickLabel} numberOfLines={1}>
                   {q.label}
@@ -349,96 +371,96 @@ const AdminDashboardScreen = ({ navigation }: any) => {
         </View>
 
         {/* ══ ATTENDANCE TREND ══ */}
-        <SectionHeading title="Attendance Trend" sub="Last 30 days" />
-        <Card>
-          <CardHead icon="people-outline" title="Students" />
-          <Key items={[{ label: 'Present', color: C.emerald }, { label: 'Absent', color: C.red400 }]} />
+        <GroupTitle title="Attendance Trend" sub="Last 30 days" />
+        <HomeCard icon="people-outline" title="Students">
+          <GraphKey items={[{ label: 'Present', color: G.teal }, { label: 'Absent', color: G.rose }]} />
           <LineChart
             labels={labels}
             integer
             sets={[
-              { label: 'Present', data: trend.days.map(d => d.student_present), color: C.emerald, fill: C.emeraldFill },
-              { label: 'Absent', data: trend.days.map(d => d.student_absent), color: C.red400, fill: C.red400Fill },
+              { label: 'Present', data: trend.days.map(d => d.student_present), color: G.teal, fill: G.tealFill },
+              { label: 'Absent', data: trend.days.map(d => d.student_absent), color: G.rose, fill: G.roseFill },
             ]}
             tip={i => ({
               title: labels[i],
               lines: [
-                { text: `Present: ${trend.days[i].student_present}`, color: C.emerald },
-                { text: `Absent: ${trend.days[i].student_absent}`, color: C.red400 },
+                { text: `Present: ${trend.days[i].student_present}`, color: G.teal },
+                { text: `Absent: ${trend.days[i].student_absent}`, color: G.rose },
               ],
             })}
           />
-          <Text style={s.pickDate}>{pick?.date_label ?? '—'}</Text>
-          <CenterFigures
-            top={false}
-            items={[
-              { value: String(pick?.student_present ?? 0), label: 'Present', color: C.emerald600 },
-              { value: String(pick?.student_absent ?? 0), label: 'Absent', color: C.red500 },
-              { value: String(pick?.student_half ?? 0), label: 'Half', color: C.amber500 },
-              { value: `${pick?.student_pct ?? 0}%`, label: 'Rate' },
+          <Caption text="Today" right={pick?.date_label ?? null} />
+          <RingChart
+            center={`${pick?.student_pct ?? 0}%`}
+            caption="present"
+            parts={[
+              { label: 'Present', count: pick?.student_present ?? 0, color: G.teal },
+              { label: 'Absent', count: pick?.student_absent ?? 0, color: G.rose },
+              { label: 'Half day', count: pick?.student_half ?? 0, color: G.half },
             ]}
           />
-        </Card>
-        <Card>
-          <CardHead icon="school-outline" title="Teachers" />
-          <Key items={[{ label: 'Present', color: C.blue }, { label: 'Absent', color: C.amber400 }]} />
+        </HomeCard>
+        <HomeCard icon="school-outline" title="Teachers">
+          <GraphKey items={[{ label: 'Present', color: G.teal }, { label: 'Absent', color: G.rose }]} />
           <LineChart
             labels={labels}
             integer
             sets={[
-              { label: 'Present', data: trend.days.map(d => d.teacher_present), color: C.blue, fill: C.blueFill },
-              { label: 'Absent', data: trend.days.map(d => d.teacher_absent), color: C.amber400, fill: C.amberFill },
+              { label: 'Present', data: trend.days.map(d => d.teacher_present), color: G.teal, fill: G.tealFill },
+              { label: 'Absent', data: trend.days.map(d => d.teacher_absent), color: G.rose, fill: G.roseFill },
             ]}
             tip={i => ({
               title: labels[i],
               lines: [
-                { text: `Present: ${trend.days[i].teacher_present}`, color: C.blue },
-                { text: `Absent: ${trend.days[i].teacher_absent}`, color: C.amber400 },
+                { text: `Present: ${trend.days[i].teacher_present}`, color: G.teal },
+                { text: `Absent: ${trend.days[i].teacher_absent}`, color: G.rose },
               ],
             })}
           />
-          <Text style={s.pickDate}>{pick?.date_label ?? '—'}</Text>
-          <CenterFigures
-            top={false}
-            items={[
-              { value: String(pick?.teacher_present ?? 0), label: 'Present', color: C.blue600 },
-              { value: String(pick?.teacher_absent ?? 0), label: 'Absent', color: C.red500 },
-              { value: String(pick?.teacher_half ?? 0), label: 'Half', color: C.amber500 },
-              { value: `${pick?.teacher_pct ?? 0}%`, label: 'Rate' },
+          <Caption text="Today" right={pick?.date_label ?? null} />
+          <RingChart
+            center={`${pick?.teacher_pct ?? 0}%`}
+            caption="present"
+            parts={[
+              { label: 'Present', count: pick?.teacher_present ?? 0, color: G.teal },
+              { label: 'Absent', count: pick?.teacher_absent ?? 0, color: G.rose },
+              { label: 'Half day', count: pick?.teacher_half ?? 0, color: G.half },
             ]}
           />
-        </Card>
+        </HomeCard>
 
         {/* ══ FEE COLLECTION ══ */}
-        <SectionHeading title="Fee Collection" />
-        <Card>
-          <CardHead icon="wallet-outline" title={`Collected · ${fee.range_label}`} />
+        <GroupTitle title="Fee Collection" />
+        <HomeCard icon="wallet-outline" title={`Collected · ${fee.range_label}`}>
           <Text style={s.bigMoney}>{inrFull(Math.round(fee.range_total))}</Text>
           <BarChart
             labels={fee.labels}
-            sets={[{ label: 'Collected', data: fee.data, color: C.indigoBar }]}
+            sets={[{ label: 'Collected', data: fee.data, color: G.teal }]}
             maxBar={34}
             yFormat={inrAxis}
-            tip={i => ({ title: fee.labels[i], lines: [{ text: inrFull(fee.data[i]), color: C.indigoBar }] })}
+            tip={i => ({ title: fee.labels[i], lines: [{ text: inrFull(fee.data[i]), color: G.teal }] })}
           />
-        </Card>
-        <Card>
-          <CardHead icon="pie-chart-outline" title="Overall" action="Manage" onAction={open('fees')} />
-          <ValueLines
-            rows={[
-              { label: 'Collected', value: inrFull(Math.round(fee.collected)) },
-              { label: 'Pending', value: inrFull(Math.round(fee.pending)) },
-              { label: 'Expected', value: inrFull(Math.round(fee.expected)), rule: true },
+        </HomeCard>
+        <HomeCard icon="pie-chart-outline" title="Overall" action="Manage" onAction={open('fees')}>
+          <RingChart
+            center={`${fee.progress}%`}
+            caption="collected"
+            parts={[
+              { label: 'Collected', count: fee.collected, text: inrFull(Math.round(fee.collected)), color: G.teal },
+              { label: 'Pending', count: fee.pending, text: inrFull(Math.round(fee.pending)), color: RING.rest },
+            ]}
+          />
+          <Figures
+            items={[
+              { label: 'Expected', value: inrFull(Math.round(fee.expected)) },
               { label: 'Collected today', value: inrFull(Math.round(fee.today)) },
             ]}
           />
-          <Progress label="Progress" value={`${fee.progress}%`} pct={fee.progress} />
-        </Card>
+        </HomeCard>
 
         {/* ══ THIS WEEK ══ */}
-        <SectionHeading title="This Week" />
-        <Card>
-          <CardHead icon="calendar-outline" title="Attendance · Last 7 Days" action="Open" onAction={open('attendance')} />
+        <GroupTitle title="This Week" />
+        <HomeCard icon="calendar-outline" title="Attendance · Last 7 Days" action="Open" onAction={open('attendance')}>
           <View style={s.table}>
             <View style={s.tr}>
               <Text style={[s.th, s.tdDay]}>DAY</Text>
@@ -462,28 +484,27 @@ const AdminDashboardScreen = ({ navigation }: any) => {
               </View>
             ))}
           </View>
-        </Card>
+        </HomeCard>
 
         {/* Exam Performance Trend */}
-        <Card>
-          <CardHead
+        <HomeCard
             icon="trending-up-outline"
             title="Exam Performance Trend"
             sub={`Students' overall average, exam by exam${exam.trend.length > 0 ? ` · last ${exam.trend.length} exam${exam.trend.length === 1 ? '' : 's'}` : ''}`}
             action="Open"
             onAction={open('performance')}
-          />
+        >
           {exam.trend.length > 0 && latest ? (
             <>
               <Text style={s.kicker} numberOfLines={1}>
-                LATEST · {latest.exam.toUpperCase()}
+                Latest · {latest.exam}
               </Text>
               <View style={s.latestLine}>
                 <Text style={s.bigPct}>{latest.avg}%</Text>
                 <Text
                   style={[
                     s.delta,
-                    { color: exam.delta > 0 ? C.emerald600 : exam.delta < 0 ? C.red500 : theme.colors.textMuted },
+                    { color: exam.delta > 0 ? SITE.teal700 : exam.delta < 0 ? '#d02c4c' : SITE.muted },
                   ]}
                 >
                   {exam.delta > 0
@@ -493,32 +514,32 @@ const AdminDashboardScreen = ({ navigation }: any) => {
                     : 'No change vs previous'}
                 </Text>
               </View>
-              <Key items={[{ label: 'Average %', color: C.violet }, { label: 'Pass %', color: C.emerald400 }]} />
+              <GraphKey items={[{ label: 'Average %', color: G.teal }, { label: 'Pass %', color: G.olive }]} />
               <LineChart
                 labels={exam.trend.map(e => e.label)}
                 max={100}
                 step={20}
                 yFormat={v => `${v}%`}
                 sets={[
-                  { label: 'Average %', data: exam.trend.map(e => e.avg), color: C.violet, fill: C.violetFill, point: 3 },
-                  { label: 'Pass %', data: exam.trend.map(e => e.pass_pct), color: C.emerald400, dashed: true },
+                  { label: 'Average %', data: exam.trend.map(e => e.avg), color: G.teal, fill: G.tealFill, point: 3 },
+                  { label: 'Pass %', data: exam.trend.map(e => e.pass_pct), color: G.olive, dashed: true },
                 ]}
                 tip={i => {
                   const m = exam.trend[i];
                   return {
                     title: m.exam,
                     lines: [
-                      { text: `Average %: ${m.avg}%`, color: C.violet },
-                      { text: `Pass %: ${m.pass_pct}%`, color: C.emerald400 },
+                      { text: `Average %: ${m.avg}%`, color: G.teal },
+                      { text: `Pass %: ${m.pass_pct}%`, color: G.olive },
                     ],
                     footer: `${m.date} · ${m.passed} of ${m.students} students passed · ${m.papers} papers`,
                   };
                 }}
               />
-              <CenterFigures
+              <Figures
                 items={[
                   { value: `${exam.avg}%`, label: 'Overall avg' },
-                  { value: `${latest.pass_pct}%`, label: 'Latest pass rate', color: C.emerald600 },
+                  { value: `${latest.pass_pct}%`, label: 'Pass rate' },
                   { value: String(latest.students), label: 'Students' },
                 ]}
               />
@@ -529,28 +550,26 @@ const AdminDashboardScreen = ({ navigation }: any) => {
               <Text style={s.emptySub}>The trend appears once marks are uploaded against an exam.</Text>
             </View>
           )}
-        </Card>
+        </HomeCard>
 
         {/* Recent searches */}
         {recent.length > 0 && (
-          <Card>
-            <CardHead icon="time-outline" title="Recent Searches" action="Clear all" onAction={clearRecent} />
+          <HomeCard icon="time-outline" title="Recent Searches" action="Clear all" onAction={clearRecent}>
             {recent.map((r, i) => (
-              <LineRow
+              <Row
                 key={r.term}
                 title={r.term}
                 meta={moment(r.time).fromNow()}
-                trailing={<Chevron />}
+                trailing={<Arrow />}
                 onPress={() => setQuery(r.term)}
                 isLast={i === recent.length - 1}
               />
             ))}
-          </Card>
+          </HomeCard>
         )}
 
         {/* Upcoming events */}
-        <Card>
-          <CardHead icon="calendar-number-outline" title="Upcoming Events" action="Calendar" onAction={open('calender')} />
+        <HomeCard icon="calendar-number-outline" title="Upcoming Events" action="Calendar" onAction={open('calender')}>
           {events.length > 0 ? (
             <View style={s.events}>
               <View style={s.eventsRail} />
@@ -582,33 +601,30 @@ const AdminDashboardScreen = ({ navigation }: any) => {
               ))}
             </View>
           ) : (
-            <Note>No upcoming events</Note>
+            <Text style={s.none}>No upcoming events</Text>
           )}
-        </Card>
+        </HomeCard>
 
         {/* Queries */}
-        <Card>
-          <CardHead icon="chatbubbles-outline" title="Queries" />
-          <ValueLines
-            rows={[
+        <HomeCard icon="chatbubbles-outline" title="Queries">
+          <Figures
+            items={[
               { label: 'Students', value: String(queries.students) },
               { label: 'Teachers', value: String(queries.teachers) },
               { label: 'Website', value: String(queries.website) },
             ]}
           />
-        </Card>
+        </HomeCard>
 
         {/* Quick links */}
-        <Card>
-          <CardHead icon="link-outline" title="Quick Links" />
+        <HomeCard icon="link-outline" title="Quick Links">
           {LINKS.filter(l => !!open(l.module)).map((l, i, all) => (
-            <LineRow key={l.label} title={l.label} trailing={<Chevron />} onPress={open(l.module)} isLast={i === all.length - 1} />
+            <Row key={l.label} title={l.label} trailing={<Arrow />} onPress={open(l.module)} isLast={i === all.length - 1} />
           ))}
-        </Card>
+        </HomeCard>
 
         {/* LMS rating */}
-        <Card>
-          <CardHead icon="star-outline" title="LMS Rating" sub={`${rating.average.toFixed(1)} / 5`} />
+        <HomeCard icon="star-outline" title="LMS Rating" sub={`${rating.average.toFixed(1)} / 5`}>
           {rating.latest ? (
             <>
               <View style={s.ratingHead}>
@@ -630,138 +646,132 @@ const AdminDashboardScreen = ({ navigation }: any) => {
                   {rating.latest.feedback}
                 </Text>
               )}
-              <FootButton label="View Ratings" onPress={rateLms} />
+              <FootLink label="View Ratings" onPress={rateLms} />
             </>
           ) : (
             <>
-              <Note>No ratings yet</Note>
-              <FootButton label="Rate LMS" onPress={rateLms} />
+              <Text style={s.none}>No ratings yet</Text>
+              <FootLink label="Rate LMS" onPress={rateLms} />
             </>
           )}
-        </Card>
+        </HomeCard>
         <BarSpace />
       </ScrollView>
 
       {assist}
-    </View>
+    </SitePage>
   );
 };
 
 export default AdminDashboardScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  scroll: { paddingBottom: 96 },
+const s = StyleSheet.create({
+  // Room at the end for Super Assist's button.
+  scroll: { ...homeScroll, paddingBottom: 96 },
+  none: { paddingVertical: 10, fontSize: 13, color: SITE.muted },
 
   // Search
-  searchWrap: { paddingHorizontal: 16, paddingTop: 12 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 12,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
+    paddingHorizontal: 16,
+    height: 46,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: SITE.edge,
+    backgroundColor: SITE.white,
   },
-  searchInput: { flex: 1, fontSize: 14, color: theme.colors.textPrimary, paddingVertical: 0 },
+  searchInput: { flex: 1, fontSize: 14, color: SITE.ink, paddingVertical: 0 },
   results: {
     marginTop: 6,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: SITE.edge,
+    backgroundColor: SITE.white,
     overflow: 'hidden',
   },
   result: { paddingHorizontal: 14, paddingVertical: 12 },
-  resultLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  resultText: { fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
-  noResults: { fontSize: 13, color: theme.colors.textMuted, textAlign: 'center', paddingVertical: 14 },
+  resultLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SITE.edge },
+  resultText: { fontSize: 14, fontWeight: '500', color: SITE.ink },
+  noResults: { fontSize: 13, color: SITE.muted, textAlign: 'center', paddingVertical: 14 },
 
   // Quick access
-  quick: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, paddingTop: 12, gap: 10 },
+  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   quickTile: {
     width: '31.4%',
     flexGrow: 1,
     alignItems: 'center',
     gap: 8,
     paddingVertical: 14,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: SITE.edge,
+    backgroundColor: SITE.white,
+    boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },
   quickOff: { opacity: 0.45 },
-  quickIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: SOFT },
-  quickLabel: { fontSize: 12, fontWeight: '500', color: theme.colors.textSecondary },
-
-  // Trend
-  pickDate: { fontSize: 11, color: theme.colors.textMuted, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, marginTop: 4 },
+  quickIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: SITE.teal50 },
+  quickLabel: { fontSize: 12, fontWeight: '500', color: SITE.text },
 
   // Fee
-  bigMoney: { fontSize: 24, fontWeight: '700', color: theme.colors.textPrimary, marginTop: 2, marginBottom: 4 },
+  bigMoney: { fontFamily: FONT_HEADING, fontSize: 26, lineHeight: 33, fontWeight: '800', letterSpacing: -0.8, color: SITE.ink, marginTop: 2, marginBottom: 4 },
 
   // Week table
   table: { paddingTop: 4, paddingBottom: 4 },
   tr: { flexDirection: 'row', alignItems: 'center' },
-  trHead: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  trLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  th: { fontSize: 10, fontWeight: '600', letterSpacing: 0.6, color: theme.colors.textMuted, textAlign: 'center', paddingTop: 6 },
-  thSub: { fontSize: 10, color: theme.colors.textMuted, textAlign: 'center', paddingBottom: 6, paddingTop: 2 },
+  trHead: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SITE.edge },
+  trLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: SITE.edge },
+  th: { fontSize: 10, fontWeight: '600', letterSpacing: 0.6, color: SITE.muted, textAlign: 'center', paddingTop: 6 },
+  thSub: { fontSize: 10, color: SITE.muted, textAlign: 'center', paddingBottom: 6, paddingTop: 2 },
   tdDay: { width: 52, textAlign: 'left' },
   tdPair: { flex: 2 },
   td: { flex: 1 },
-  tdRule: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: theme.colors.border },
-  tdText: { fontSize: 14, color: theme.colors.textPrimary, textAlign: 'center', paddingVertical: 9 },
+  tdRule: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: SITE.edge },
+  tdText: { fontSize: 14, color: SITE.ink, textAlign: 'center', paddingVertical: 9 },
   tdDayText: { fontWeight: '500', textAlign: 'left' },
 
   // Exam trend
-  kicker: { fontSize: 11, fontWeight: '600', letterSpacing: 0.6, color: theme.colors.textMuted, marginTop: 4 },
+  kicker: { fontSize: 11, fontWeight: '600', letterSpacing: 0.6, color: SITE.muted, marginTop: 4 },
   latestLine: { flexDirection: 'row', alignItems: 'baseline', gap: 12, marginTop: 2, marginBottom: 6, flexWrap: 'wrap' },
-  bigPct: { fontSize: 24, fontWeight: '700', color: theme.colors.textPrimary },
+  bigPct: { fontFamily: FONT_HEADING, fontSize: 26, lineHeight: 33, fontWeight: '800', letterSpacing: -0.8, color: SITE.ink },
   delta: { fontSize: 12, fontWeight: '600' },
   empty: { paddingVertical: 22, alignItems: 'center', gap: 4 },
-  emptyText: { fontSize: 14, color: theme.colors.textSecondary },
-  emptySub: { fontSize: 12, color: theme.colors.textMuted, textAlign: 'center' },
+  emptyText: { fontSize: 14, color: SITE.text },
+  emptySub: { fontSize: 12, color: SITE.muted, textAlign: 'center' },
 
   // Events
   events: { paddingTop: 6, paddingBottom: 8, paddingLeft: 4 },
-  eventsRail: { position: 'absolute', left: 7, top: 12, bottom: 14, width: StyleSheet.hairlineWidth * 2, backgroundColor: theme.colors.border },
+  eventsRail: { position: 'absolute', left: 7, top: 12, bottom: 14, width: StyleSheet.hairlineWidth * 2, backgroundColor: SITE.edge },
   event: { flexDirection: 'row', gap: 14, paddingBottom: 16 },
   eventLast: { paddingBottom: 4 },
-  eventDot: { width: 12, height: 12, borderRadius: 6, marginTop: 4, marginLeft: -2, borderWidth: 2, borderColor: theme.colors.card },
+  eventDot: { width: 12, height: 12, borderRadius: 6, marginTop: 4, marginLeft: -2, borderWidth: 2, borderColor: SITE.white },
   eventBody: { flex: 1, gap: 2 },
   eventHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
-  eventTitle: { flex: 1, fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
-  eventDate: { fontSize: 11, color: theme.colors.textMuted },
-  eventText: { fontSize: 12, color: theme.colors.textMuted },
+  eventTitle: { flex: 1, fontSize: 14, fontWeight: '500', color: SITE.ink },
+  eventDate: { fontSize: 11, color: SITE.muted },
+  eventText: { fontSize: 12, color: SITE.muted },
 
   // Rating
   ratingHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6 },
   stars: { flexDirection: 'row', gap: 2 },
-  ratingDate: { fontSize: 12, color: theme.colors.textMuted },
-  feedback: { fontSize: 13, lineHeight: 19, color: theme.colors.textSecondary, marginTop: 8 },
+  ratingDate: { fontSize: 12, color: SITE.muted },
+  feedback: { fontSize: 13, lineHeight: 19, color: SITE.text, marginTop: 8 },
 
   // Super Assist, at the bottom right: a round button with the sparkles alone
   assist: { position: 'absolute', right: 16, bottom: 16, width: 48, height: 48 },
-  assistRing: { position: 'absolute', top: 0, left: 0, width: 48, height: 48, borderRadius: 24, backgroundColor: theme.colors.primary },
+  assistRing: { position: 'absolute', top: 0, left: 0, width: 48, height: 48, borderRadius: 24, backgroundColor: SITE.teal },
   assistButton: {
     width: 48,
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 24,
-    backgroundColor: theme.colors.primary,
-    shadowColor: theme.colors.shadow,
+    backgroundColor: SITE.teal,
+    shadowColor: SITE.ink,
     shadowOpacity: 0.18,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
   },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

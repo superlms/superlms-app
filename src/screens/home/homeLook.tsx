@@ -223,6 +223,8 @@ const Arc = ({ share, color, size, thick }: { share: number; color: string; size
 export interface RingPart {
   label: string;
   count: number;
+  /** What the key says instead of the bare number ("₹1,23,700"). */
+  text?: string;
   color: string;
 }
 
@@ -271,7 +273,7 @@ export const RingChart = ({
             <Text style={s.ringLabel} numberOfLines={1}>
               {p.label}
             </Text>
-            <Text style={s.ringCount}>{p.count}</Text>
+            <Text style={s.ringCount}>{p.text ?? p.count}</Text>
           </View>
         ))}
       </View>
@@ -633,6 +635,38 @@ export const TodoCard = ({
   </View>
 );
 
+/** A heading over a group of cards (the admin's long page). */
+export const GroupTitle = ({ title, sub }: { title: string; sub?: string }) => (
+  <View style={s.group}>
+    <Text style={s.groupTitle}>{title}</Text>
+    {!!sub && <Text style={s.meta}>{sub}</Text>}
+  </View>
+);
+
+/** Two to four figures side by side, each on its own soft tile. */
+export const Figures = ({ items }: { items: { label: string; value: string; low?: boolean }[] }) => (
+  <View style={s.figures}>
+    {items.map(it => (
+      <View key={it.label} style={s.figure}>
+        <Text style={[s.figureValue, it.low && s.low]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {it.value}
+        </Text>
+        <Text style={s.figureLabel} numberOfLines={1}>
+          {it.label}
+        </Text>
+      </View>
+    ))}
+  </View>
+);
+
+/** A quiet button across the foot of a card. */
+export const FootLink = ({ label, onPress }: { label: string; onPress?: () => void }) =>
+  onPress ? (
+    <TouchableOpacity style={s.foot} activeOpacity={0.7} onPress={onPress}>
+      <Text style={s.actionText}>{label}</Text>
+    </TouchableOpacity>
+  ) : null;
+
 // ── Loading / failing ────────────────────────────────────────────────────────
 export const HomeSkeleton = () => (
   <View style={s.sk}>
@@ -848,6 +882,15 @@ const s = StyleSheet.create({
   todo: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   button: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999, backgroundColor: SITE.teal },
   buttonText: { fontSize: 13, fontWeight: '700', color: SITE.white },
+
+  // Groups, figures and the foot button (admin)
+  group: { gap: 2, paddingTop: 8, paddingHorizontal: 2 },
+  groupTitle: { fontFamily: FONT_HEADING, fontSize: 17, lineHeight: 23, fontWeight: '800', letterSpacing: -0.4, color: SITE.ink },
+  figures: { flexDirection: 'row', gap: 8, paddingTop: 10, paddingBottom: 8 },
+  figure: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 14, backgroundColor: '#f4f7f6' },
+  figureValue: { fontFamily: FONT_HEADING, fontSize: 18, lineHeight: 24, fontWeight: '800', letterSpacing: -0.4, color: SITE.ink },
+  figureLabel: { fontSize: 11.5, color: SITE.muted },
+  foot: { marginTop: 10, marginBottom: 8, paddingVertical: 11, alignItems: 'center', borderRadius: 999, backgroundColor: SITE.teal50 },
 
   // Loading / failing
   sk: { ...homeScroll, paddingTop: 18 },
