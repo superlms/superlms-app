@@ -25,7 +25,7 @@ import { Skeleton, SkeletonText } from '../../components/Skeleton';
 import { AppAlert, AppDialog } from '../../components/AppDialog';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
 import { useKeyboardLiftStyle } from '../../hooks/useKeyboardLift';
-import { theme, onThemeChange } from '../../utils/theme';
+import { HEADER_LINE, theme, onThemeChange } from '../../utils/theme';
 import { pickDocument, pickImage } from '../../utils/filePickers';
 import { canCopyFiles, copyFileToClipboard } from '../../utils/chatClipboard';
 import type { PickedFile } from '../../api/adminProfileApi';
@@ -1032,8 +1032,7 @@ const __mk_s = () => StyleSheet.create({
     height: 50,
     paddingHorizontal: theme.spacing.lg,
     backgroundColor: CH.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: CH.surfaceLine,
+    ...HEADER_LINE,
   },
   backBtn: {
     width: 36,

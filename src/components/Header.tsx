@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { theme, onThemeChange } from '../utils/theme';
+import { HEADER_LINE, theme, onThemeChange } from '../utils/theme';
 import { FONT_HEADING } from '../utils/appFont';
 import VectorIcon from './VectorIcon';
 import { useNavigation } from '@react-navigation/native';
@@ -164,8 +164,7 @@ const __mk_styles = () => StyleSheet.create({
     paddingBottom: theme.spacing.sm,
   },
   divider: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.divider,
+    ...HEADER_LINE,
   },
   side: {
     width: SIDE,

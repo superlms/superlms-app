@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { FONT_HEADING } from '../../utils/appFont';
-import { theme } from '../../utils/theme';
+import { HEADER_LINE } from '../../utils/theme';
 import { SITE } from '../more/siteLook';
 
 /** What a student's Attendance and its Analytics share, in the sign-in screens' look. */
@@ -52,8 +52,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 6,
     paddingBottom: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.divider,
+    ...HEADER_LINE,
   },
   side: { width: 40 },
   round: {

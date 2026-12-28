@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import VectorIcon from '../../components/VectorIcon';
 import { AppDialog } from '../../components/AppDialog';
 import { useStatusStrip } from '../../components/statusStrip';
-import { theme } from '../../utils/theme';
+import { HEADER_LINE, theme } from '../../utils/theme';
 import constant from '../../utils/constant';
 import { logoutCurrentAccount } from '../../utils/logoutAccount';
 import {
@@ -352,8 +352,7 @@ const s = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 12,
     backgroundColor: theme.colors.card,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.divider,
+    ...HEADER_LINE,
   },
   school: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 12 },
   logo: { width: 40, height: 40, borderRadius: 12, backgroundColor: theme.colors.primaryLight },

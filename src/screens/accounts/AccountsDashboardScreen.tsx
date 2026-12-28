@@ -10,7 +10,7 @@ import {
 import VectorIcon from '../../components/VectorIcon';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh } from '../../hooks/useRefresh';
-import { theme } from '../../utils/theme';
+import { HEADER_LINE, theme } from '../../utils/theme';
 import { AccountsDashboard, getAccountsDashboard } from '../../api/accountsApi';
 import { AccountsUser, getStoredUser } from '../../api/authApi';
 import { logoutCurrentAccount } from '../../utils/logoutAccount';
@@ -168,8 +168,7 @@ const s = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 14,
     backgroundColor: theme.colors.card,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.divider,
+    ...HEADER_LINE,
   },
   menuBtn: {
     width: 40,

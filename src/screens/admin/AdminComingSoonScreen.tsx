@@ -2,7 +2,7 @@ import React from 'react';
 import { StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { DrawerActions, useNavigation, useRoute } from '@react-navigation/native';
 import VectorIcon from '../../components/VectorIcon';
-import { theme } from '../../utils/theme';
+import { HEADER_LINE, theme } from '../../utils/theme';
 
 // Shared placeholder for admin bottom-nav tabs whose full screens land in later
 // phases (Chats, Attendance, Fees). Title/icon come from the tab's route params.
@@ -50,8 +50,7 @@ const s = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 14,
     backgroundColor: theme.colors.card,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.divider,
+    ...HEADER_LINE,
   },
   menuBtn: {
     width: 40,

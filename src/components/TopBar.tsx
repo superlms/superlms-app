@@ -14,7 +14,7 @@ import {
 } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { theme, onThemeChange } from '../utils/theme';
+import { HEADER_LINE, theme, onThemeChange } from '../utils/theme';
 import VectorIcon from './VectorIcon';
 import AccountSwitcherSheet from './AccountSwitcherSheet';
 import { getActiveAccount, upsertAccount } from '../utils/accountStore';
@@ -186,8 +186,7 @@ const __mk_styles = () => StyleSheet.create({
     backgroundColor: theme.colors.card,
     paddingTop: 10,
     paddingBottom: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.divider,
+    ...HEADER_LINE,
   },
   wrap: {
     flexDirection: 'row',

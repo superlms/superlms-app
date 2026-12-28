@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useMemo } from 'react';
+import { PixelRatio } from 'react-native';
 
 // The app ships a single, light visual theme. (Dark mode was removed.)
 export type ThemeMode = 'light';
@@ -37,6 +38,14 @@ export const theme = {
   spacing: { xs: 6, sm: 10, md: 14, lg: 20, xl: 28 },
   radius: { sm: 10, md: 14, lg: 18, full: 999 },
   mode: 'light' as ThemeMode,
+};
+
+// ── The line under every header ───────────────────────────────────────────────
+// The website's darker line colour (--line-2), two pixels of the phone's screen
+// thick: one pixel was too faint to see.
+export const HEADER_LINE = {
+  borderBottomWidth: 2 / PixelRatio.get(),
+  borderBottomColor: '#d6dedb',
 };
 
 // ── Theme-change subscription ─────────────────────────────────────────────────
