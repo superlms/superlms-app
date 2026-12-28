@@ -17,6 +17,7 @@ import { CommonActions } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import VectorIcon from '../../components/VectorIcon';
 import { AppDialog } from '../../components/AppDialog';
+import { useStatusStrip } from '../../components/statusStrip';
 import { theme } from '../../utils/theme';
 import constant from '../../utils/constant';
 import { logoutCurrentAccount } from '../../utils/logoutAccount';
@@ -65,6 +66,8 @@ const PlatformFeeScreen = ({ navigation, route }: any) => {
   const [loading, setLoading] = useState(!fee);
   const [refreshing, setRefreshing] = useState(false);
   const [phase, setPhase] = useState<Phase>('idle');
+  // The Paid page has no white bar on top.
+  useStatusStrip({ color: phase === 'paid' ? theme.colors.background : undefined });
   const [error, setError] = useState<string | null>(null);
   const [logoutVisible, setLogoutVisible] = useState(false);
 

@@ -1,7 +1,9 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import VectorIcon from '../../components/VectorIcon';
+import { useStatusStrip } from '../../components/statusStrip';
 import { AUTH, AuthGlows } from '../auth/authLook';
 import { FONT_HEADING } from '../../utils/appFont';
 
@@ -28,19 +30,32 @@ const SiteLookContext = createContext(false);
 /** Whether the piece is drawn on a page in the website's look. */
 export const useSiteLook = () => useContext(SiteLookContext);
 
-/** A page in the website's look: white with the soft glow behind everything. */
-export const SitePage = ({ children }: { children: React.ReactNode }) => (
-  <SiteLookContext.Provider value>
-    <View style={site.page}>
-      <AuthGlows />
-      {children}
-    </View>
-  </SiteLookContext.Provider>
-);
+/**
+ * A page in the website's look: white with the soft glow behind everything. The
+ * glow starts at the top of the phone: its first part is drawn under the status
+ * bar (components/statusStrip), the page carries on from there.
+ */
+export const SitePage = ({ children }: { children: React.ReactNode }) => {
+  const { top } = useSafeAreaInsets();
+  const [height, setHeight] = useState(0);
+  useStatusStrip({ glow: height });
+  return (
+    <SiteLookContext.Provider value>
+      <View style={site.page} onLayout={e => setHeight(e.nativeEvent.layout.height)}>
+        <View pointerEvents="none" style={[site.glow, { top: -top }]}>
+          <AuthGlows />
+        </View>
+        {children}
+      </View>
+    </SiteLookContext.Provider>
+  );
+};
 
 /** The website's overrides for the shared pieces (docUi, menuUi) and pages. */
 export const site = StyleSheet.create({
   page: { flex: 1, backgroundColor: SITE.white, overflow: 'hidden' },
+
+  glow: { position: 'absolute', left: 0, right: 0, bottom: 0 },
 
   // docUi
   introTitle: { fontFamily: FONT_HEADING, fontWeight: '800', letterSpacing: -0.5, color: SITE.ink },

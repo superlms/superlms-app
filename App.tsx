@@ -22,6 +22,7 @@ import PlayUpdateGate from './src/components/PlayUpdateGate';
 import { AppAlertHost } from './src/components/AppDialog';
 import TransferToast from './src/components/TransferToast';
 import { BlurUnder } from './src/components/popBlur';
+import { StatusStrip } from './src/components/statusStrip';
 import { SystemBarShade } from './src/navigation/drawerShade';
 
 // Routes where the biometric prompt must NOT fire — splash, onboarding and
@@ -104,6 +105,9 @@ const AppInner = () => {
           </NavigationContainer>
         </AppLock>
       </SafeAreaView>
+
+      {/* The page's own colour under the status bar, where it is not white */}
+      {!fullBleed && <StatusStrip />}
 
       {/* Dims the status and navigation bars along with an open sidebar */}
       <SystemBarShade />

@@ -23,6 +23,8 @@ interface Props {
   current: moment.Moment;
   onClose: () => void;
   onSelect: (m: moment.Moment) => void;
+  /** The chosen month's colour, where the page has one of its own. */
+  accent?: string;
 }
 
 /**
@@ -30,7 +32,7 @@ interface Props {
  * Tapping a month applies it and closes — there is nothing to confirm, and no
  * long strip of years to scroll through.
  */
-const MonthYearPicker = ({ visible, current, onClose, onSelect }: Props) => {
+const MonthYearPicker = ({ visible, current, onClose, onSelect, accent }: Props) => {
   const insets = useSafeAreaInsets();
   const [year, setYear] = useState(current.year());
 
@@ -110,12 +112,13 @@ const MonthYearPicker = ({ visible, current, onClose, onSelect }: Props) => {
                   key={m}
                   onPress={() => pick(i)}
                   activeOpacity={0.6}
-                  style={[s.cell, shown && s.cellShown]}
+                  style={[s.cell, shown && s.cellShown, shown && !!accent && { backgroundColor: accent }]}
                 >
                   <Text
                     style={[
                       s.cellText,
                       isThisMonth && !shown && s.cellTextThisMonth,
+                      isThisMonth && !shown && !!accent && { color: accent },
                       shown && s.cellTextShown,
                     ]}
                   >
