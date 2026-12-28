@@ -29,8 +29,8 @@ import { SubjectIcon } from './subjectIcon';
 
 /**
  * The first screen of Subjects, Syllabus and Study Content: the subjects as
- * plain rows, each opening onto that subject's chapters — except a student's
- * Subjects, which is the list alone.
+ * plain rows, each opening onto that subject's chapters. A student's Subjects
+ * has a look of its own (SubjectsScreen) and shares only the loading.
  */
 
 // ── One subject ──────────────────────────────────────────────────────────────
@@ -268,21 +268,8 @@ export const chapterSize = (chapters: SyllabusChapter[]) => {
     .join(' · ');
 };
 
-export const StudentSubjectList = ({
-  navigation,
-  title,
-  metaFor = sub => chapterSize(sub.chapters),
-  onOpen,
-  keep,
-}: {
-  navigation: any;
-  title: string;
-  metaFor?: (subject: SubjectWithChapters) => string | null;
-  /** Leave out for a list that opens nothing. */
-  onOpen?: (subject: SubjectWithChapters) => void;
-  /** Draw the loading list from what it held last time (see KeepList). */
-  keep?: KeepList;
-}) => {
+/** A student's subjects with their chapters, fetched each time the screen is opened. */
+export const useStudentSubjects = () => {
   const [subjects, setSubjects] = useState<SubjectWithChapters[]>([]);
   const [loading, setLoading] = useState(true);
   // The list on screen came from the school.
@@ -318,6 +305,26 @@ export const StudentSubjectList = ({
   const { refreshing, onRefresh } = useRefresh(load);
 
   useFocusLoad(load);
+
+  return { subjects, loading, loaded, error, load, refreshing, onRefresh };
+};
+
+export const StudentSubjectList = ({
+  navigation,
+  title,
+  metaFor = sub => chapterSize(sub.chapters),
+  onOpen,
+  keep,
+}: {
+  navigation: any;
+  title: string;
+  metaFor?: (subject: SubjectWithChapters) => string | null;
+  /** Leave out for a list that opens nothing. */
+  onOpen?: (subject: SubjectWithChapters) => void;
+  /** Draw the loading list from what it held last time (see KeepList). */
+  keep?: KeepList;
+}) => {
+  const { subjects, loading, loaded, error, load, refreshing, onRefresh } = useStudentSubjects();
 
   const items: Item[] = subjects.map(sub => ({
     key: String(sub.id),
