@@ -6,14 +6,16 @@ import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader, DocNoData } from '../more/docUi';
-import { FullDivider } from '../calendar/calendarUi';
+import { FONT_HEADING } from '../../utils/appFont';
+import { DocNoData } from '../more/docUi';
+import { SITE, SitePage } from '../more/siteLook';
+import { AttendanceHeader, figureTiles } from './attendanceLook';
 import { getMyAttendance } from '../../api/attendanceApi';
 
 /**
  * The academic year so far: one percentage, the totals, then each month with
- * its bar — a month opens onto its attendance on the Attendance screen.
+ * its bar — a month opens onto its attendance on the Attendance screen. In the
+ * sign-in screens' look, as Attendance itself is.
  *
  * A screen of its own on the stack rather than a Modal: an Android Modal is
  * its own window, and the status bar changed colour whenever it opened.
@@ -43,10 +45,6 @@ const bandFor = (pct: number): string => {
 // Below three quarters is the point at which a month is worth looking at.
 const LOW = 75;
 
-// A month's bar runs across part of its row, and its name and percentage sit
-// over the bar, so the percentage ends where the bar does.
-const BAR_SPAN = '70%' as const;
-
 const Bar = ({ pct, low }: { pct: number; low: boolean }) => (
   <View style={s.barBg}>
     <View
@@ -72,49 +70,46 @@ interface MonthAnalytics {
 }
 
 // ── Loading ──────────────────────────────────────────────────────────────────
-// The page line for line: the year's percentage, its line and the from–to
-// dates, the four totals, then a row per month — its name and percentage, bar,
-// counts and arrow.
+// The page as it will be: the card of the year's figures, then a row per month.
 const AnalyticsSkeleton = ({ months, range }: { months: number; range: boolean }) => {
   const n = Math.max(months, 1);
   return (
-    <View>
-      <View style={[s.head, s.skHead]}>
+    <View style={s.scroll}>
+      <View style={s.card}>
         <Skeleton width={130} height={11} />
-        <Skeleton width={96} height={40} />
-        <Skeleton width="62%" height={13} />
-        {range && <Skeleton width="52%" height={13} />}
-      </View>
-
-      <FullDivider />
-
-      <View style={s.body}>
-        {[0, 1, 2, 3].map(i => (
-          <View key={i} style={[s.infoRow, i < 3 && s.infoRowBorder]}>
-            <View style={s.fill}>
-              <Skeleton width="38%" height={13} />
-            </View>
-            <Skeleton width={28} height={13} />
+        <View style={s.pctRow}>
+          <Skeleton width={92} height={40} />
+          <View style={s.skLines}>
+            <Skeleton width={90} height={14} />
+            <Skeleton width={140} height={12} />
           </View>
-        ))}
+        </View>
+        <Skeleton width="100%" height={8} radius={4} />
+        <View style={s.stats}>
+          {[0, 1, 2, 3].map(i => (
+            <View key={i} style={[s.stat, s.skStat]}>
+              <Skeleton width={26} height={20} />
+              <Skeleton width={46} height={11} />
+            </View>
+          ))}
+        </View>
+        {range && (
+          <View style={s.skRange}>
+            <Skeleton width="60%" height={12} />
+          </View>
+        )}
       </View>
 
-      <FullDivider />
-
-      <View style={s.section}>
-        <View style={s.skSectionTitle}>
-          <Skeleton width={110} height={13} />
-        </View>
+      <View style={s.card}>
+        <Skeleton width={120} height={15} />
         {Array.from({ length: n }, (_, i) => (
           <View key={i} style={[s.monthRow, i < n - 1 && s.monthDivider]}>
-            <View style={[s.monthBody, s.skMonthBody]}>
+            <View style={s.monthBody}>
               <View style={s.monthLine}>
-                <View style={s.fill}>
-                  <Skeleton width={70} height={14} />
-                </View>
+                <Skeleton width={74} height={14} />
                 <Skeleton width={34} height={14} />
               </View>
-              <Skeleton width="70%" height={4} radius={2} />
+              <Skeleton width="100%" height={6} radius={3} />
               <Skeleton width="58%" height={12} />
             </View>
             <Skeleton width={10} height={14} />
@@ -190,12 +185,12 @@ const AttendanceAnalyticsScreen = ({ navigation, route }: any) => {
   const overallPct =
     overall.workDays > 0 ? Math.round((overall.presentDays / overall.workDays) * 100) : 0;
 
-  const rows: [string, string][] = [
-    ['Working days', String(overall.workDays)],
-    ['Present', String(overall.presentDays)],
-    ['Absent', String(overall.absentDays)],
-    ['Holiday', String(overall.holidayDays)],
-  ];
+  const tiles = figureTiles({
+    working: overall.workDays,
+    present: overall.presentDays,
+    absent: overall.absentDays,
+    holiday: overall.holidayDays,
+  });
 
   // A month the year has not reached yet has nothing to say.
   const recorded = months.filter(m => m.workDays > 0);
@@ -208,8 +203,8 @@ const AttendanceAnalyticsScreen = ({ navigation, route }: any) => {
     .sort()[0];
 
   return (
-    <View style={s.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
+    <SitePage>
+      <AttendanceHeader title={TITLE} onBack={() => navigation.goBack()} />
 
       {loading || refreshing ? (
         // A row per month there was, or per month of the year before the first load.
@@ -223,13 +218,32 @@ const AttendanceAnalyticsScreen = ({ navigation, route }: any) => {
           contentContainerStyle={s.scroll}
           refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
-          {/* The year so far, in one number */}
-          <View style={s.head}>
+          {/* The year so far */}
+          <View style={s.card}>
             <Text style={s.kicker}>THIS ACADEMIC YEAR</Text>
-            <Text style={s.pct}>{overallPct}%</Text>
-            <Text style={s.band}>
-              {bandFor(overallPct)} · {overall.presentDays} of {overall.workDays} working days
-            </Text>
+            <View style={s.pctRow}>
+              <Text style={s.pct}>{overallPct}%</Text>
+              <View style={s.fill}>
+                {/* With nothing marked yet there is nothing to grade. */}
+                <Text style={s.band}>{overall.workDays > 0 ? bandFor(overallPct) : 'Nothing marked yet'}</Text>
+                <Text style={s.sub}>
+                  {overall.presentDays} of {overall.workDays} working days
+                </Text>
+              </View>
+            </View>
+            <View style={[s.barBg, s.barYear]}>
+              <View style={[s.barFill, { width: `${Math.min(overallPct, 100)}%` }]} />
+            </View>
+            <View style={s.stats}>
+              {tiles.map(x => (
+                <View key={x.label} style={[s.stat, { backgroundColor: x.fill }]}>
+                  <Text style={[s.statValue, { color: x.ink }]}>{x.value}</Text>
+                  <Text style={s.statLabel} numberOfLines={1}>
+                    {x.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
             {!!firstMarked && (
               <Text style={s.range}>
                 From <Text style={s.rangeDate}>{moment(firstMarked).format('D MMM YYYY')}</Text> to{' '}
@@ -238,21 +252,8 @@ const AttendanceAnalyticsScreen = ({ navigation, route }: any) => {
             )}
           </View>
 
-          <FullDivider />
-
-          <View style={s.body}>
-            {rows.map(([label, value], i) => (
-              <View key={label} style={[s.infoRow, i < rows.length - 1 && s.infoRowBorder]}>
-                <Text style={s.infoLabel}>{label}</Text>
-                <Text style={s.infoValue}>{value}</Text>
-              </View>
-            ))}
-          </View>
-
-          <FullDivider />
-
           {/* Month by month — each opens onto that month's attendance */}
-          <View style={s.section}>
+          <View style={s.card}>
             <Text style={s.sectionTitle}>Month by month</Text>
 
             {recorded.length === 0 ? (
@@ -285,7 +286,7 @@ const AttendanceAnalyticsScreen = ({ navigation, route }: any) => {
                       iconSet="Ionicons"
                       iconName="chevron-forward"
                       size={14}
-                      color={theme.colors.textMuted}
+                      color={SITE.hint}
                     />
                   </TouchableOpacity>
                 );
@@ -294,66 +295,56 @@ const AttendanceAnalyticsScreen = ({ navigation, route }: any) => {
           </View>
         </ScrollView>
       )}
-    </View>
+    </SitePage>
   );
 };
 
 export default AttendanceAnalyticsScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
+const s = StyleSheet.create({
   fill: { flex: 1 },
-  scroll: { paddingBottom: 40 },
+  scroll: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 32, gap: 14 },
 
-  // Head
-  head: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 20 },
-  kicker: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, color: theme.colors.textMuted },
-  pct: {
-    fontSize: 40,
-    fontWeight: '700',
-    color: theme.colors.textPrimary,
-    lineHeight: 48,
-    marginTop: 4,
+  card: {
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: SITE.edge,
+    backgroundColor: SITE.white,
+    boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },
-  band: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 },
-  range: { fontSize: 13, color: theme.colors.textMuted, marginTop: 8 },
-  rangeDate: { fontWeight: '600', color: theme.colors.textPrimary },
 
-  // Totals
-  body: { paddingHorizontal: 20, paddingTop: 2 },
-  infoRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13 },
-  infoRowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  infoLabel: { flex: 1, fontSize: 14, color: theme.colors.textSecondary },
-  infoValue: { fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
+  // The year so far
+  kicker: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, color: SITE.muted },
+  pctRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 6, marginBottom: 12 },
+  pct: { fontFamily: FONT_HEADING, fontSize: 38, lineHeight: 46, fontWeight: '800', letterSpacing: -1.2, color: SITE.teal },
+  band: { fontSize: 14, fontWeight: '600', color: SITE.ink },
+  sub: { marginTop: 1, fontSize: 12.5, color: SITE.muted },
+  stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  stat: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 10, borderRadius: 14 },
+  statValue: { fontFamily: FONT_HEADING, fontSize: 19, lineHeight: 24, fontWeight: '800', letterSpacing: -0.4 },
+  statLabel: { fontSize: 11.5, color: SITE.muted },
+  range: { marginTop: 14, fontSize: 12.5, color: SITE.muted },
+  rangeDate: { fontWeight: '600', color: SITE.ink },
 
-  // Month by month — rows on dividers, each with its arrow
-  section: { paddingHorizontal: 20, paddingTop: 20 },
-  sectionTitle: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary, marginBottom: 6 },
-  monthRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
-  monthDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  // Month by month — rows on hairlines, each with its arrow
+  sectionTitle: { fontFamily: FONT_HEADING, fontSize: 16, fontWeight: '700', letterSpacing: -0.3, color: SITE.ink },
+  monthRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13 },
+  monthDivider: { borderBottomWidth: 1, borderBottomColor: '#edf2f0' },
   monthBody: { flex: 1, gap: 7 },
-  monthLine: { width: BAR_SPAN, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  monthLabel: { flex: 1, fontSize: 14, color: theme.colors.textPrimary },
-  monthPct: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
-  monthPctLow: { color: theme.colors.danger },
-  monthMeta: { fontSize: 12, color: theme.colors.textMuted },
+  monthLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  monthLabel: { flex: 1, fontSize: 14, fontWeight: '500', color: SITE.ink },
+  monthPct: { fontSize: 14, fontWeight: '700', color: SITE.teal700 },
+  monthPctLow: { color: '#d02c4c' },
+  monthMeta: { fontSize: 12, color: SITE.muted },
 
-  barBg: {
-    width: BAR_SPAN,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: theme.colors.border,
-    overflow: 'hidden',
-  },
-  barFill: { height: '100%', borderRadius: 2, backgroundColor: theme.colors.primary },
-  barFillLow: { backgroundColor: theme.colors.danger },
+  barBg: { height: 6, borderRadius: 4, overflow: 'hidden', backgroundColor: SITE.teal100 },
+  barYear: { height: 8 },
+  barFill: { height: '100%', borderRadius: 4, backgroundColor: SITE.teal },
+  barFillLow: { backgroundColor: '#f0506e' },
 
   // Loading
-  skHead: { gap: 8 },
-  skSectionTitle: { marginBottom: 6 },
-  skMonthBody: { gap: 9 },
+  skLines: { gap: 7 },
+  skStat: { backgroundColor: '#f4f7f6' },
+  skRange: { marginTop: 14 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

@@ -1,0 +1,66 @@
+import React from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import VectorIcon from '../../components/VectorIcon';
+import { FONT_HEADING } from '../../utils/appFont';
+import { SITE } from '../more/siteLook';
+
+/** What a student's Attendance and its Analytics share, in the sign-in screens' look. */
+
+// The round button at either end of the header, as the sign-in screens' back.
+const RoundButton = ({ icon, size, label, onPress }: { icon: string; size: number; label: string; onPress: () => void }) => (
+  <TouchableOpacity style={s.round} activeOpacity={0.8} hitSlop={8} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+    <VectorIcon iconSet="Ionicons" iconName={icon} size={size} color={SITE.teal700} />
+  </TouchableOpacity>
+);
+
+/** Back, the page's name in the middle, and a button on the right if it has one. */
+export const AttendanceHeader = ({
+  title,
+  onBack,
+  right,
+}: {
+  title: string;
+  onBack: () => void;
+  right?: { icon: string; label: string; onPress: () => void };
+}) => (
+  <View style={s.header}>
+    <RoundButton icon="chevron-back" size={20} label="Back" onPress={onBack} />
+    <Text style={s.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+      {title}
+    </Text>
+    {right ? <RoundButton icon={right.icon} size={15} label={right.label} onPress={right.onPress} /> : <View style={s.side} />}
+  </View>
+);
+
+/** The figures' tints: working, present, absent and holiday, four in a row. */
+export const figureTiles = (n: { working: number; present: number; absent: number; holiday: number }) => [
+  { label: 'Working', value: n.working, ink: SITE.ink, fill: '#f4f7f6' },
+  { label: 'Present', value: n.present, ink: SITE.teal700, fill: '#e3f5f1' },
+  { label: 'Absent', value: n.absent, ink: '#d02c4c', fill: '#fdeef1' },
+  { label: 'Holiday', value: n.holiday, ink: SITE.muted, fill: '#f4f7f6' },
+];
+
+const s = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
+  side: { width: 40 },
+  round: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: SITE.white,
+    borderWidth: 1,
+    borderColor: 'rgba(13,148,136,0.14)',
+    boxShadow: '0 6px 16px -6px rgba(12,38,32,0.25)',
+  },
+  title: {
+    flex: 1,
+    textAlign: 'center',
+    fontFamily: FONT_HEADING,
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    color: SITE.ink,
+  },
+});

@@ -8,6 +8,7 @@ import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { BarSpace } from '../../components/FloatingBar';
 import { FONT_HEADING } from '../../utils/appFont';
 import { SITE, SitePage } from '../more/siteLook';
+import { AttendanceHeader, figureTiles } from './attendanceLook';
 import { LEGEND, STATUS_META, type AttendanceStatus } from './attendanceTypes';
 import { WEEK_LABELS, chunkWeeks } from '../calendar/calendarTypes';
 import MonthYearPicker from '../calendar/MonthYearPicker';
@@ -39,12 +40,6 @@ const TONE: Record<AttendanceStatus, { ink: string; fill: string | null }> = {
   upcoming: { ink: SITE.hint, fill: null },
 };
 
-// The round button at either end of the header, as the sign-in screens' back.
-const RoundButton = ({ icon, size, label, onPress }: { icon: string; size: number; label: string; onPress: () => void }) => (
-  <TouchableOpacity style={s.round} activeOpacity={0.8} hitSlop={8} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
-    <VectorIcon iconSet="Ionicons" iconName={icon} size={size} color={SITE.teal700} />
-  </TouchableOpacity>
-);
 
 // The month as weeks starting on Monday, with null for the neighbouring
 // months' days.
@@ -278,12 +273,7 @@ const AttendanceScreen = ({ navigation, route }: any) => {
   // The bar under the percentage: never past its ends.
   const barWidth = `${Math.min(100, Math.max(0, Number(presentPct) || 0))}%` as const;
 
-  const stats: { label: string; value: number; ink: string; fill: string }[] = [
-    { label: 'Working', value: workDays, ink: SITE.ink, fill: '#f4f7f6' },
-    { label: 'Present', value: presentDays, ink: SITE.teal700, fill: '#e3f5f1' },
-    { label: 'Absent', value: absentDays, ink: '#d02c4c', fill: '#fdeef1' },
-    { label: 'Holiday', value: holidayDays, ink: SITE.muted, fill: '#f4f7f6' },
-  ];
+  const stats = figureTiles({ working: workDays, present: presentDays, absent: absentDays, holiday: holidayDays });
 
   // What the tints mean: present, absent and holiday always, leave only in a
   // month that has one.
@@ -304,13 +294,11 @@ const AttendanceScreen = ({ navigation, route }: any) => {
 
   return (
     <SitePage>
-      <View style={s.header}>
-        <RoundButton icon="chevron-back" size={20} label="Back" onPress={() => navigation.goBack()} />
-        <Text style={s.title} numberOfLines={1}>
-          {TITLE}
-        </Text>
-        <RoundButton icon="stats-chart" size={15} label="Attendance analytics" onPress={openAnalytics} />
-      </View>
+      <AttendanceHeader
+        title={TITLE}
+        onBack={() => navigation.goBack()}
+        right={{ icon: 'stats-chart', label: 'Attendance analytics', onPress: openAnalytics }}
+      />
 
       {/* ‹  December 2026 ⌄  › */}
       <View style={s.monthBar}>
@@ -419,29 +407,6 @@ export default AttendanceScreen;
 
 const s = StyleSheet.create({
   scroll: { paddingHorizontal: 16, paddingBottom: 24, gap: 14 },
-
-  // Header
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
-  round: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: SITE.white,
-    borderWidth: 1,
-    borderColor: 'rgba(13,148,136,0.14)',
-    boxShadow: '0 6px 16px -6px rgba(12,38,32,0.25)',
-  },
-  title: {
-    flex: 1,
-    textAlign: 'center',
-    fontFamily: FONT_HEADING,
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    color: SITE.ink,
-  },
 
   // The month, in a pill as the sign-in fields are
   monthBar: {
