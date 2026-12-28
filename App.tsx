@@ -21,6 +21,7 @@ import { startPlayUpdateChecks } from './src/utils/playUpdate';
 import PlayUpdateGate from './src/components/PlayUpdateGate';
 import { AppAlertHost } from './src/components/AppDialog';
 import TransferToast from './src/components/TransferToast';
+import { BlurUnder } from './src/components/popBlur';
 import { SystemBarShade } from './src/navigation/drawerShade';
 
 // Routes where the biometric prompt must NOT fire — splash, onboarding and
@@ -126,7 +127,10 @@ const App = () => {
     <GestureHandlerRootView style={styles.container}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <AppInner />
+          {/* Soft while a popup is open over it */}
+          <BlurUnder>
+            <AppInner />
+          </BlurUnder>
           {/* Files going up and coming down, as they go */}
           <TransferToast />
           {/* Draws every AppAlert.alert() popup */}

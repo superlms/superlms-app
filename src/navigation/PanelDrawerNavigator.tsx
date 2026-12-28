@@ -163,7 +163,11 @@ const PanelDrawerNavigator = () => {
           <View style={styles.logoutContainer}>
             <TouchableOpacity
               style={styles.logoutButton}
-              onPress={() => setLogoutVisible(true)}
+              onPress={() => {
+                // The sidebar steps aside for the question.
+                navigation.closeDrawer();
+                setLogoutVisible(true);
+              }}
             >
               <VectorIcon
                 iconSet="Ionicons"

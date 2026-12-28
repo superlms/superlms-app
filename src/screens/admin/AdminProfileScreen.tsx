@@ -19,6 +19,8 @@ import VectorIcon from '../../components/VectorIcon';
 import AppHeader from '../../components/Header';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh } from '../../hooks/useRefresh';
+import { usePopBlur } from '../../components/popBlur';
+import { POP } from '../../components/popLook';
 import { theme, onThemeChange } from '../../utils/theme';
 import {
   AdminProfile,
@@ -142,6 +144,7 @@ const AdminProfileScreen = ({ navigation }: any) => {
   const [savingMember, setSavingMember] = useState(false);
 
   const [docModal, setDocModal] = useState(false);
+  usePopBlur(memberModal || docModal);
   const [docTitle, setDocTitle] = useState('');
   const [docFile, setDocFile] = useState<PickedFile | null>(null);
   const [savingDoc, setSavingDoc] = useState(false);
@@ -643,19 +646,19 @@ const __mk = () => StyleSheet.create({
   primaryBtnText: { color: '#fff', fontSize: 15, fontWeight: '800' },
 
   // Popups: the app's dialog card (components/AppDialog)
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  modalCard: { width: '100%', maxWidth: 420, backgroundColor: theme.colors.card, borderRadius: theme.radius.lg, padding: 24 },
-  modalTitle: { fontSize: 17, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 14 },
+  modalOverlay: POP.overlay,
+  modalCard: { ...POP.card, maxWidth: 320 },
+  modalTitle: { ...POP.title, marginBottom: 12 },
   memberPhotoPick: { alignItems: 'center', gap: 6, marginBottom: 14 },
   memberPhotoLg: { width: 80, height: 80, borderRadius: 40, resizeMode: 'cover' },
   memberPhotoPickText: { fontSize: 12, fontWeight: '700', color: theme.colors.primary },
   docFileName: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 12 },
-  modalActions: { flexDirection: 'row', gap: 10, marginTop: 22 },
-  modalBtn: { flex: 1, height: 46, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },
-  modalBtnGhost: { borderWidth: 1, borderColor: theme.colors.border },
-  modalBtnGhostText: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  modalBtnPrimary: { backgroundColor: theme.colors.primary },
-  modalBtnPrimaryText: { fontSize: 15, fontWeight: '600', color: theme.colors.white },
+  modalActions: POP.actions,
+  modalBtn: { ...POP.btn, flex: 1 },
+  modalBtnGhost: POP.ghost,
+  modalBtnGhostText: POP.btnTextGhost,
+  modalBtnPrimary: POP.primary,
+  modalBtnPrimaryText: POP.btnText,
 });
 
 let s = __mk();

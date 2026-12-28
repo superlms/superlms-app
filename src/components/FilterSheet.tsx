@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from './VectorIcon';
+import { POP, POP_COLORS } from './popLook';
 import { theme, onThemeChange } from '../utils/theme';
 
 export interface FilterOption { label: string; value: any }
@@ -68,23 +69,23 @@ const FilterSheet = ({
 export default FilterSheet;
 
 const __mk = () => StyleSheet.create({
-  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 60, elevation: 60, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'flex-end', justifyContent: 'flex-start', paddingTop: 60, paddingRight: 10 },
-  card: { width: '88%', maxWidth: 380, maxHeight: '82%', backgroundColor: theme.colors.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: theme.colors.border, elevation: 8, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
+  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 60, elevation: 60, backgroundColor: POP.overlay.backgroundColor, alignItems: 'flex-end', justifyContent: 'flex-start', paddingTop: 60, paddingRight: 10 },
+  card: { ...POP.card, width: '84%', maxWidth: 320, maxHeight: '76%', padding: 16 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  title: { fontSize: 16, fontWeight: '800', color: theme.colors.textPrimary },
+  title: POP.title,
   section: { marginTop: 10 },
-  sectionTitle: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary, marginBottom: 8 },
+  sectionTitle: { fontSize: 12, fontWeight: '600', color: POP_COLORS.muted, marginBottom: 8 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: theme.radius.full, backgroundColor: theme.colors.background, borderWidth: 1, borderColor: theme.colors.border },
-  chipActive: { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary },
-  chipText: { fontSize: 12, fontWeight: '700', color: theme.colors.textSecondary },
-  chipTextActive: { color: theme.colors.primary },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  btn: { flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  btnGhost: { backgroundColor: theme.colors.border },
-  btnGhostText: { fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary },
-  btnPrimary: { backgroundColor: theme.colors.primary },
-  btnPrimaryText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: POP_COLORS.white, borderWidth: 1, borderColor: POP_COLORS.edge },
+  chipActive: { backgroundColor: 'rgba(13,148,136,0.10)', borderColor: POP_COLORS.teal },
+  chipText: { fontSize: 12, fontWeight: '500', color: POP_COLORS.ink },
+  chipTextActive: { color: POP_COLORS.teal700 },
+  actions: POP.actions,
+  btn: { ...POP.btn, flex: 1 },
+  btnGhost: POP.ghost,
+  btnGhostText: POP.btnTextGhost,
+  btnPrimary: POP.primary,
+  btnPrimaryText: POP.btnText,
 });
 
 let s = __mk();

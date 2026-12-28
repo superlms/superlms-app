@@ -13,17 +13,16 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import { FONT_HEADING } from '../utils/appFont';
+import { usePopBlur } from './popBlur';
+import { POP, POP_COLORS as C } from './popLook';
 
 /**
- * The app's popup, drawn as the Super Admin panel's are (the web's logout
- * card, partials/delete-confirm): a soft dark shade; a white card with round
- * corners; at its top a peach panel with a white sheet rising from its foot —
- * the heavy heading and a grey line or two centred on it; then the buttons as
- * pills — Cancel white with a hairline edge, a destructive one rose, any other
- * the website's teal. Two share a row (Cancel first), three or more stack with
- * Cancel last. The card comes in with a small rise. Always light, as the web's.
+ * The app's popup, in the web panels' simple look (components/popLook): a soft
+ * dark shade; a plain white card — the title and a grey line or two from the
+ * left; then the buttons as pills — Cancel white with a hairline edge, a
+ * destructive one rose, any other the website's teal. Two share a row (Cancel
+ * first), three or more stack with Cancel last. The card comes in with a small
+ * rise. Always light, as the web's.
  *
  *   <AppDialog
  *     visible={open}
@@ -41,16 +40,6 @@ import { FONT_HEADING } from '../utils/appFont';
  * draws it.
  */
 
-// The web card's colours.
-const C = {
-  ink: '#0c2620',
-  muted: '#6b7c76',
-  edge: '#e5eae8',
-  rose: '#f0506e',
-  teal: '#0d9488',
-  white: '#ffffff',
-};
-
 export interface DialogAction {
   text: string;
   style?: 'default' | 'cancel' | 'destructive';
@@ -60,7 +49,7 @@ export interface DialogAction {
 }
 
 // A label longer than this doesn't fit half the card, so the buttons stack.
-const ROW_LABEL_MAX = 16;
+const ROW_LABEL_MAX = 10;
 
 export const AppDialog = ({
   visible,
@@ -79,6 +68,7 @@ export const AppDialog = ({
   // A tap outside the card; ignored when not given.
   onBackdropPress?: () => void;
 }) => {
+  usePopBlur(visible);
   const busy = actions.some(a => a.loading);
   const stacked =
     actions.length > 2 || (actions.length === 2 && actions.some(a => a.text.length > ROW_LABEL_MAX));
@@ -122,19 +112,10 @@ export const AppDialog = ({
             },
           ]}
         >
-          {(!!title || !!message) && (
-            <LinearGradient
-              colors={['#fde6cf', '#f7c9a0']}
-              start={{ x: 0.33, y: 0 }}
-              end={{ x: 0.67, y: 1 }}
-              style={s.stage}
-            >
-              <View style={s.panel}>
-                {!!title && <Text style={s.title}>{title}</Text>}
-                {!!message && <Text style={[s.message, !title && s.messageAlone]}>{message}</Text>}
-              </View>
-            </LinearGradient>
-          )}
+          <View>
+            {!!title && <Text style={s.title}>{title}</Text>}
+            {!!message && <Text style={[s.message, !title && s.messageAlone]}>{message}</Text>}
+          </View>
 
           <View style={[s.actions, stacked && s.actionsStacked]}>
             {ordered.map((a, i) => {
@@ -242,75 +223,26 @@ export const AppAlertHost = () => {
   );
 };
 
-// The web card's measures (partials/delete-confirm.blade.php).
 const __mk_s = () => StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(12,38,32,0.32)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 380,
-    backgroundColor: C.white,
-    borderRadius: 26,
-    overflow: 'hidden',
-    boxShadow: '0 2px 4px rgba(12,38,32,0.05), 0 44px 90px -30px rgba(12,38,32,0.45)',
-  },
-
-  // The peach panel, and the white sheet rising from its foot
-  stage: {
-    marginTop: 10,
-    marginHorizontal: 10,
-    paddingTop: 26,
-    paddingHorizontal: 22,
-    borderRadius: 20,
-    overflow: 'hidden',
-  },
-  panel: {
-    marginBottom: -16,
-    paddingTop: 26,
-    paddingHorizontal: 22,
-    paddingBottom: 40,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    backgroundColor: C.white,
-    alignItems: 'center',
-    boxShadow: '0 12px 30px -16px rgba(12,38,32,0.35)',
-  },
-  title: {
-    fontFamily: FONT_HEADING,
-    fontSize: 20,
-    lineHeight: 25,
-    fontWeight: '800',
-    letterSpacing: -0.6,
-    color: C.ink,
-    textAlign: 'center',
-  },
-  message: { marginTop: 8, fontSize: 14, lineHeight: 22, color: C.muted, textAlign: 'center' },
+  overlay: POP.overlay,
+  // Tall enough to stay nearly square however short the message, the buttons at
+  // its foot.
+  card: { ...POP.card, minHeight: 204, justifyContent: 'space-between' },
+  title: POP.title,
+  message: POP.message,
   messageAlone: { marginTop: 0 },
 
   // Buttons: pills, side by side or stacked
-  actions: { flexDirection: 'row', gap: 10, paddingTop: 20, paddingHorizontal: 22, paddingBottom: 22 },
+  actions: POP.actions,
   actionsStacked: { flexDirection: 'column' },
-  btn: {
-    height: 46,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  btn: POP.btn,
   btnInRow: { flex: 1 },
-  ghost: { backgroundColor: C.white, borderColor: C.edge },
-  danger: { backgroundColor: C.rose },
-  primary: { backgroundColor: C.teal },
+  ghost: POP.ghost,
+  danger: POP.danger,
+  primary: POP.primary,
   btnBusy: { opacity: 0.7 },
-  btnText: { fontSize: 15, fontWeight: '500', letterSpacing: -0.15, color: C.white },
-  btnTextGhost: { color: C.ink },
+  btnText: POP.btnText,
+  btnTextGhost: POP.btnTextGhost,
 });
 
 // Always light, as the web's card is.

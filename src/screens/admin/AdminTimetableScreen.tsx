@@ -15,6 +15,8 @@ import VectorIcon from '../../components/VectorIcon';
 import Header from '../../components/Header';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh } from '../../hooks/useRefresh';
+import { usePopBlur } from '../../components/popBlur';
+import { POP } from '../../components/popLook';
 import { theme } from '../../utils/theme';
 import { apiErr } from '../../utils/filePickers';
 import { FormModal } from './AdminStandardScreen';
@@ -57,6 +59,7 @@ const AdminTimetableScreen = ({ navigation }: any) => {
 
   // teacher picker
   const [pickerFor, setPickerFor] = useState<{ rowIdx: number; day: number } | null>(null);
+  usePopBlur(!!pickerFor);
   const [pickerSearch, setPickerSearch] = useState('');
 
   const loadStats = useCallback(async () => { try { setStats(await getTimetableStats()); } catch {} }, []);
@@ -387,13 +390,13 @@ const s = StyleSheet.create({
   dayCellTeacherOn: { color: theme.colors.primary, fontWeight: '700' },
 
   // Teacher picker: the app's dialog card (components/AppDialog)
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  pickerCard: { width: '100%', maxWidth: 420, backgroundColor: theme.colors.card, borderRadius: theme.radius.lg, padding: 24 },
-  pickerTitle: { fontSize: 17, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 12 },
+  overlay: POP.overlay,
+  pickerCard: { ...POP.card, maxWidth: 320, maxHeight: '82%' },
+  pickerTitle: { ...POP.title, marginBottom: 12 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 42, borderRadius: 12, backgroundColor: theme.colors.background, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 8 },
   searchInput: { flex: 1, fontSize: 14, color: theme.colors.textPrimary, paddingVertical: 0 },
   pickerRow: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   pickerRowText: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
-  pickerClose: { marginTop: 22, height: 46, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center', justifyContent: 'center' },
-  pickerCloseText: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
+  pickerClose: { ...POP.btn, ...POP.ghost, marginTop: 16 },
+  pickerCloseText: POP.btnTextGhost,
 });

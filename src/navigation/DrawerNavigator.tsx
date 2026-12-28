@@ -275,7 +275,11 @@ const DrawerNavigator = ({ route }: any) => {
             <TouchableOpacity
               style={navRow.item}
               activeOpacity={0.6}
-              onPress={() => setLogoutVisible(true)}
+              onPress={() => {
+                // The sidebar steps aside for the question.
+                navigation.closeDrawer();
+                setLogoutVisible(true);
+              }}
             >
               <VectorIcon iconSet="Ionicons" iconName="log-out-outline" size={20} color={NAV.rose} />
               <Text style={navRow.logoutText}>Log out</Text>

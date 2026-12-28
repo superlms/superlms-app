@@ -20,6 +20,8 @@ import AppRefreshControl from '../../components/AppRefreshControl';
 import { useFocusLoad } from '../../hooks/useRefresh';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
 import { Skeleton, SkeletonIcon, SkeletonText } from '../../components/Skeleton';
+import { usePopBlur } from '../../components/popBlur';
+import { POP } from '../../components/popLook';
 import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr } from '../../utils/filePickers';
 import {
@@ -471,7 +473,9 @@ const AdminStandardScreen = ({ navigation, route }: any) => {
 };
 
 // ─── Reusable bits (kept in-file so admin screens stay consistent) ─────────────
-export const FormModal = ({ visible, title, onClose, onSave, saving, saveLabel, children }: any) => (
+export const FormModal = ({ visible, title, onClose, onSave, saving, saveLabel, children }: any) => {
+  usePopBlur(!!visible);
+  return (
   <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
     <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={s.modalCard}>
@@ -486,7 +490,8 @@ export const FormModal = ({ visible, title, onClose, onSave, saving, saveLabel, 
       </View>
     </KeyboardAvoidingView>
   </Modal>
-);
+  );
+};
 
 export const Field = ({ label, multiline, ...props }: any) => (
   <View style={{ marginTop: 12 }}>
@@ -550,15 +555,16 @@ onThemeChange(() => { st = __mk_st(); });
 // which other admin screens import from here.
 const s = StyleSheet.create({
   pickerEmpty: { fontSize: 12, color: theme.colors.textMuted, paddingVertical: 8 },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  modalCard: { width: '100%', maxWidth: 460, maxHeight: '88%', backgroundColor: theme.colors.card, borderRadius: theme.radius.lg, padding: 24 },
-  modalTitle: { fontSize: 17, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 8 },
-  modalActions: { flexDirection: 'row', gap: 10, marginTop: 22 },
-  mbtn: { flex: 1, height: 46, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },
-  mbtnGhost: { borderWidth: 1, borderColor: theme.colors.border },
-  mbtnGhostText: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  mbtnPrimary: { backgroundColor: theme.colors.primary },
-  mbtnPrimaryText: { fontSize: 15, fontWeight: '600', color: theme.colors.white },
+  overlay: POP.overlay,
+  // A form: a little wider than a question.
+  modalCard: { ...POP.card, maxWidth: 340, maxHeight: '82%' },
+  modalTitle: { ...POP.title, marginBottom: 6 },
+  modalActions: POP.actions,
+  mbtn: { ...POP.btn, flex: 1 },
+  mbtnGhost: POP.ghost,
+  mbtnGhostText: POP.btnTextGhost,
+  mbtnPrimary: POP.primary,
+  mbtnPrimaryText: POP.btnText,
   fieldLabel: { fontSize: 12, fontWeight: '700', color: theme.colors.textSecondary, marginTop: 12, marginBottom: 6 },
   input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: theme.colors.textPrimary, backgroundColor: theme.colors.background },
   inputMultiline: { minHeight: 70, textAlignVertical: 'top' },

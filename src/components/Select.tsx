@@ -8,6 +8,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { usePopBlur } from './popBlur';
+import { POP, POP_COLORS } from './popLook';
 import { theme, onThemeChange } from '../utils/theme';
 import VectorIcon from './VectorIcon';
 
@@ -51,6 +53,7 @@ const Select = ({
   error,
 }: Props) => {
   const [open, setOpen] = useState(false);
+  usePopBlur(open);
   const selected = options.find(o => o.value === value);
   const wrong = notched && !!error;
 
@@ -112,13 +115,12 @@ const Select = ({
                   >
                     <Text style={[styles.rowText, active && styles.rowTextActive]}>{o.label}</Text>
                     {active && (
-                      <VectorIcon iconSet="Ionicons" iconName="checkmark" size={18} color={theme.colors.primary} />
+                      <VectorIcon iconSet="Ionicons" iconName="checkmark" size={17} color={POP_COLORS.teal700} />
                     )}
                   </TouchableOpacity>
                 );
               })}
             </ScrollView>
-            <View style={styles.sheetRule} />
             <TouchableOpacity style={styles.cancel} activeOpacity={0.6} onPress={() => setOpen(false)}>
               <Text style={styles.cancelText}>Cancel</Text>
             </TouchableOpacity>
@@ -177,45 +179,24 @@ const __mk_styles = () =>
     boxDisabled: { opacity: 0.5 },
     value: { flex: 1, fontSize: 14, color: theme.colors.textPrimary, marginRight: 8 },
     placeholder: { color: theme.colors.textMuted },
-    // The choices: the app's centred popup card (as the update and lock cards).
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-    sheet: {
-      width: '100%',
-      maxWidth: 340,
-      maxHeight: '72%',
-      backgroundColor: theme.colors.card,
-      borderRadius: theme.radius.lg,
-      overflow: 'hidden',
-      shadowColor: '#000',
-      shadowOpacity: 0.12,
-      shadowRadius: 16,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 8,
-    },
-    sheetTitle: {
-      fontSize: 17,
-      fontWeight: '600',
-      color: theme.colors.textPrimary,
-      textAlign: 'center',
-      paddingHorizontal: 24,
-      paddingTop: 20,
-      paddingBottom: 14,
-    },
-    sheetRule: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
-    sheetList: { flexGrow: 0 },
+    // The choices: the app's popup card (components/popLook).
+    overlay: POP.overlay,
+    sheet: { ...POP.card, maxWidth: 290, maxHeight: '66%' },
+    sheetTitle: { ...POP.title, paddingBottom: 12 },
+    sheetRule: { height: 1, marginHorizontal: -22, backgroundColor: POP_COLORS.line },
+    sheetList: { flexGrow: 0, flexShrink: 1 },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: 48,
-      paddingHorizontal: 20,
+      minHeight: 44,
     },
-    rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-    rowText: { flex: 1, fontSize: 15, color: theme.colors.textPrimary, marginRight: 8 },
-    rowTextActive: { color: theme.colors.primary, fontWeight: '600' },
+    rowLine: { borderBottomWidth: 1, borderBottomColor: POP_COLORS.line },
+    rowText: { flex: 1, fontSize: 14, color: POP_COLORS.ink, marginRight: 8 },
+    rowTextActive: { color: POP_COLORS.teal700, fontWeight: '600' },
     empty: { fontSize: 13, color: theme.colors.textMuted, textAlign: 'center', paddingVertical: 20 },
-    cancel: { height: 50, alignItems: 'center', justifyContent: 'center' },
-    cancelText: { fontSize: 15, fontWeight: '500', color: theme.colors.textSecondary },
+    cancel: { ...POP.btn, ...POP.ghost, marginTop: 14 },
+    cancelText: POP.btnTextGhost,
   });
 
 let styles = __mk_styles();

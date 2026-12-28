@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Biometrics, isPromptInProgress } from '../utils/biometrics';
-import { theme, onThemeChange } from '../utils/theme';
+import { POP } from './popLook';
+import { onThemeChange } from '../utils/theme';
 
 /**
  * Wraps the app and keeps it locked behind the system biometric prompt.
@@ -131,11 +132,10 @@ const AppLock = ({
           {!prompting && (
             <View style={s.center}>
               <View style={s.card}>
-                <View style={s.cardBody}>
+                <View>
                   <Text style={s.title}>SuperLMS is locked</Text>
                   <Text style={s.desc}>Authentication is required to access this app.</Text>
                 </View>
-                <View style={s.divider} />
                 <TouchableOpacity style={s.unlock} activeOpacity={0.6} onPress={promptUnlock}>
                   <Text style={s.unlockText}>Unlock now</Text>
                 </TouchableOpacity>
@@ -165,31 +165,12 @@ const __mk_s = () => StyleSheet.create({
   veil: { backgroundColor: 'rgba(248, 250, 252, 0.7)' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
 
-  // Locked card: title and reason, a full-width rule, then the action across the card
-  card: {
-    width: '100%',
-    maxWidth: 320,
-    backgroundColor: theme.colors.card,
-    borderRadius: theme.radius.lg,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
-  },
-  cardBody: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 20 },
-  title: { fontSize: 17, fontWeight: '600', color: theme.colors.textPrimary, textAlign: 'center' },
-  desc: {
-    marginTop: 8,
-    fontSize: 14,
-    lineHeight: 20,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-  },
-  divider: { height: 1, backgroundColor: theme.colors.border },
-  unlock: { height: 52, alignItems: 'center', justifyContent: 'center' },
-  unlockText: { fontSize: 15, fontWeight: '600', color: theme.colors.primary },
+  // The app's popup card (components/popLook): title and reason, then the action
+  card: { ...POP.card, minHeight: 204, justifyContent: 'space-between' },
+  title: POP.title,
+  desc: POP.message,
+  unlock: { ...POP.btn, ...POP.primary, marginTop: 24 },
+  unlockText: POP.btnText,
 });
 
 
