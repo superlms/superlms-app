@@ -21,6 +21,7 @@ import {
   getFeePenalties,
   getFeeQr,
 } from '../../api/feeApi';
+import { NO_ANSWER_MESSAGE, gotNoAnswer } from '../../api/authApi';
 import { transportReceiptUrl } from '../../api/transportApi';
 import { FeeCard, FeeHero, FeeNote, FeeShare, FeeTabs, FeesSkeleton, type FeeTile } from './feesLook';
 import { AmountRows, InstallmentRow, MonthGrid, ReceiptRow, dateText, inr } from './feesUi';
@@ -51,6 +52,40 @@ type Tab = 'overview' | 'academic' | 'transport' | 'penalties';
 
 const day = (iso?: string | null) => (iso ? moment(iso).format('D MMM') : '');
 
+/**
+ * A request's answer, told apart from having none. A refusal (404, 403) is an
+ * answer: there is nothing there. No connection, or the server in trouble, is
+ * not — what was on the page stays, and nothing is taken to be missing.
+ */
+interface Reply<T> {
+  data: T | null;
+  /** What to tell the student, when there was no answer. */
+  failed: string | null;
+}
+
+const ask = async <T,>(request: Promise<T>): Promise<Reply<T>> => {
+  try {
+    return { data: await request, failed: null };
+  } catch (e: any) {
+    const status = e?.response?.status;
+    if (status >= 400 && status < 500 && ![401, 408, 429].includes(status)) return { data: null, failed: null };
+    return {
+      data: null,
+      failed: gotNoAnswer(e) ? NO_ANSWER_MESSAGE : 'The server ran into a problem. Please try again shortly.',
+    };
+  }
+};
+
+// What didn't load, and a way to ask again.
+const Retry = ({ text, onRetry, busy }: { text: string; onRetry: () => void; busy: boolean }) => (
+  <View>
+    <FeeNote>{text}</FeeNote>
+    <View style={s.retry}>
+      <FeeButton outline label="Try again" icon="refresh-outline" onPress={onRetry} busy={busy} busyLabel="Loading" />
+    </View>
+  </View>
+);
+
 interface Pay {
   qr: FeeQr | null;
   academic: (inst?: Installment) => void;
@@ -59,6 +94,8 @@ interface Pay {
   transportOnline: () => void;
   /** The UPI apps on the school's QR, then the screen that reports it. */
   onQrApp: (inst?: Installment) => void;
+  /** Whether the school takes fees on its QR didn't load: this in place of the pay buttons. */
+  unknown: React.ReactNode;
 }
 
 // ── Overview ─────────────────────────────────────────────────────────────────
@@ -123,7 +160,7 @@ const Overview = ({
       : {
           label: 'Late fee',
           value: inr(penalties?.total_penalty ?? sm.total_penalties ?? 0),
-          note: penalties?.count ? `On ${penalties.count} ${penalties.count === 1 ? 'payment' : 'payments'}` : 'None charged',
+          note: penalties?.count ? `On ${penalties.count} ${penalties.count === 1 ? 'payment' : 'payments'}` : !penalties && sm.total_penalties > 0 ? 'Charged for paying late' : 'None charged',
           onPress: go('penalties'),
         },
   ];
@@ -153,7 +190,7 @@ const Overview = ({
         <FeeCard
           icon={qr ? 'qr-code-outline' : 'card-outline'}
           title="Pay fees"
-          sub={qr ? 'On the school’s UPI QR — straight to the school' : 'UPI, card or net banking'}
+          sub={qr ? 'On the school’s UPI QR — straight to the school' : pay.unknown ? null : 'UPI, card or net banking'}
         >
           {qr ? (
             <>
@@ -174,6 +211,8 @@ const Overview = ({
                 isn’t counted until the school has it.
               </Text>
             </>
+          ) : pay.unknown ? (
+            pay.unknown
           ) : (
             <PayOptions
               qr={null}
@@ -325,14 +364,15 @@ const Academic = ({
           { label: 'Paid', value: inr(t.paid), tone: 'teal' },
         ]}
       >
-        {t.remaining > 0 && (
-          <PayOptions
-            qr={pay.qr?.qr}
-            gatewayReady={!!pay.qr?.gateway_ready}
-            onQr={() => pay.academic(next)}
-            onOnline={() => pay.academicOnline()}
-          />
-        )}
+        {t.remaining > 0 &&
+          (pay.unknown || (
+            <PayOptions
+              qr={pay.qr?.qr}
+              gatewayReady={!!pay.qr?.gateway_ready}
+              onQr={() => pay.academic(next)}
+              onOnline={() => pay.academicOnline()}
+            />
+          ))}
       </FeeHero>
 
       <FeeCard icon="calendar-outline" title="Installments" sub={a.upcoming.length ? `${a.upcoming.length} this year` : null}>
@@ -398,16 +438,17 @@ const Transport = ({
           { label: 'Paid', value: inr(t.paid), tone: 'teal' },
         ]}
       >
-        {t.remaining > 0 && (
-          <PayOptions
-            qr={pay.qr?.qr}
-            gatewayReady={!!pay.qr?.gateway_ready}
-            qrLabel="Pay transport on QR"
-            onlineLabel="Pay transport online"
-            onQr={pay.transport}
-            onOnline={pay.transportOnline}
-          />
-        )}
+        {t.remaining > 0 &&
+          (pay.unknown || (
+            <PayOptions
+              qr={pay.qr?.qr}
+              gatewayReady={!!pay.qr?.gateway_ready}
+              qrLabel="Pay transport on QR"
+              onlineLabel="Pay transport online"
+              onQr={pay.transport}
+              onOnline={pay.transportOnline}
+            />
+          ))}
       </FeeHero>
 
       <FeeCard icon="calendar-outline" title="Month by month">
@@ -436,7 +477,14 @@ const Transport = ({
 };
 
 // ── Penalties ────────────────────────────────────────────────────────────────
-const Penalties = ({ p }: { p: FeePenalties | null }) => {
+const Penalties = ({ p, retry }: { p: FeePenalties | null; retry: React.ReactNode }) => {
+  if (!p && retry) {
+    return (
+      <FeeCard icon="cloud-offline-outline" title="Penalties didn’t load">
+        {retry}
+      </FeeCard>
+    );
+  }
   if (!p || p.count === 0) {
     return (
       <FeeCard icon="checkmark-circle-outline" title="No penalties">
@@ -484,18 +532,21 @@ const FeesScreen = ({ navigation }: any) => {
   const [penalties, setPenalties] = useState<FeePenalties | null>(null);
   const [qr, setQr] = useState<FeeQr | null>(null);
   const [loading, setLoading] = useState(true);
+  // Why each didn't load the last time it was asked for; null once it has.
+  const [feesFailed, setFeesFailed] = useState<string | null>(null);
+  const [penaltiesFailed, setPenaltiesFailed] = useState<string | null>(null);
+  const [qrFailed, setQrFailed] = useState<string | null>(null);
 
   // Coming back refetches quietly — the skeleton only shows the first time.
   const load = useCallback(async () => {
     try {
-      const [d, p, q] = await Promise.all([
-        getFeeDashboard().catch(() => null),
-        getFeePenalties().catch(() => null),
-        getFeeQr().catch(() => null),
-      ]);
-      setDashboard(prev => d ?? prev);
-      setPenalties(p);
-      setQr(q);
+      const [d, p, q] = await Promise.all([ask(getFeeDashboard()), ask(getFeePenalties()), ask(getFeeQr())]);
+      setDashboard(prev => d.data ?? prev);
+      setFeesFailed(d.failed);
+      setPenalties(prev => (p.failed ? prev : p.data));
+      setPenaltiesFailed(p.failed);
+      setQr(prev => (q.failed ? prev : q.data));
+      setQrFailed(q.failed);
     } finally {
       setLoading(false);
     }
@@ -561,14 +612,24 @@ const FeesScreen = ({ navigation }: any) => {
     [qr, a, academicOnline, onQr],
   );
 
+  // Without an answer about the school's QR, paying waits for one: online could
+  // be the wrong place for this school's fees.
+  const qrUnknown = !qr && !!qrFailed;
+  const askAgain = () =>
+    AppAlert.alert('Payment options didn’t load', qrFailed ?? '', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Try again', onPress: () => void onRefresh() },
+    ]);
+
   // With the school's QR on, a row's Pay goes there; without, to online as before.
   const pay: Pay = {
     qr,
-    academic: inst => (qr?.qr ? onQr('academic', inst) : academicOnline(inst)),
-    transport: () => (qr?.qr ? onQr('transport') : navigation.navigate('TransportPay')),
+    academic: inst => (qrUnknown ? askAgain() : qr?.qr ? onQr('academic', inst) : academicOnline(inst)),
+    transport: () => (qrUnknown ? askAgain() : qr?.qr ? onQr('transport') : navigation.navigate('TransportPay')),
     academicOnline,
     transportOnline: () => navigation.navigate('TransportPay'),
     onQrApp: payOnQrApp,
+    unknown: qrUnknown ? <Retry text={`Payment options didn’t load. ${qrFailed}`} onRetry={onRefresh} busy={refreshing} /> : null,
   };
 
   const openImage = (uri: string, title: string) => navigation.navigate('FeeImage', { uri, title });
@@ -595,7 +656,12 @@ const FeesScreen = ({ navigation }: any) => {
   const go = (t: Tab) => () => setTab(t);
 
   const body = (() => {
-    if (current === 'penalties') return <Penalties p={penalties} />;
+    if (current === 'penalties') return (
+      <Penalties
+        p={penalties}
+        retry={penaltiesFailed ? <Retry text={penaltiesFailed} onRetry={onRefresh} busy={refreshing} /> : null}
+      />
+    );
     if (!dashboard) return null;
     if (current === 'academic') {
       return a ? (
@@ -626,6 +692,11 @@ const FeesScreen = ({ navigation }: any) => {
 
       {loading && !refreshing ? (
         <FeesSkeleton />
+      ) : !dashboard && current !== 'penalties' && feesFailed ? (
+        <View style={s.failed}>
+          <DocNoData icon="cloud-offline-outline" title="Fees didn’t load" subtitle={feesFailed} />
+          <FeeButton outline label="Try again" icon="refresh-outline" onPress={onRefresh} busy={refreshing} busyLabel="Loading" />
+        </View>
       ) : !dashboard && current !== 'penalties' ? (
         <DocNoData
           icon="cash-outline"
@@ -650,6 +721,9 @@ export default FeesScreen;
 
 const s = StyleSheet.create({
   scroll: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 24, gap: 14 },
+
+  retry: { paddingTop: 8 },
+  failed: { paddingHorizontal: 40, gap: 18 },
 
   payBtns: { gap: 10, paddingTop: 14 },
   qrText: { fontSize: 12, color: SITE.muted, lineHeight: 18, marginTop: 10 },
