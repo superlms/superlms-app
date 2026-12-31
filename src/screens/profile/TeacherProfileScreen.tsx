@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import AppRefreshControl from '../../components/AppRefreshControl';
-import type { PhotoEdit } from '../../components/PhotoEditor';
-import PassportPhoto from '../../components/PassportPhoto';
+import PhotoCropper, { type CropRect } from '../../components/PhotoCropper';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getTeacherProfile, updateTeacherPhoto, type PickedPhoto } from '../../api/teacherApi';
 import { apiErr } from '../../utils/filePickers';
@@ -11,6 +10,7 @@ import { fromApiDate } from '../../utils/dayMonthYear';
 import { AttendanceHeader } from '../attendance/attendanceLook';
 import { SitePage } from '../more/siteLook';
 import { SubjectsError } from '../subjects/SubjectsScreen';
+import PhotoView from './PhotoView';
 import { FieldCard, TeacherHead, TeacherProfileSkeleton, type Field } from './teacherProfileLook';
 import { AppAlert } from '../../components/AppDialog';
 
@@ -77,7 +77,7 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
     title: 'Personal',
     rows: [
       { label: 'Name', icon: 'person-outline', get: d => d.personal_info.name },
-      { label: 'Mobile', icon: 'phone-portrait-outline', get: d => d.personal_info.mobile_number, half: true },
+      { label: 'Mobile', icon: 'call-outline', get: d => d.personal_info.mobile_number, half: true },
       {
         label: 'Phone',
         icon: 'call-outline',
@@ -86,31 +86,31 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
       },
       { label: 'Email', icon: 'mail-outline', get: d => d.personal_info.email },
       { label: 'Date of birth', icon: 'calendar-outline', get: d => dayMonthYear(d.personal_info.dob), half: true },
-      { label: 'Gender', icon: 'people-outline', get: d => capitalize(d.personal_info.gender), half: true },
+      { label: 'Gender', icon: 'male-female-outline', get: d => capitalize(d.personal_info.gender), half: true },
       { label: 'Qualification', icon: 'school-outline', get: d => d.professional_info.qualification },
       {
         label: 'Date of joining',
         icon: 'briefcase-outline',
         get: d => dayMonthYear(d.professional_info.date_of_joining),
       },
-      { label: 'Class teacher of', icon: 'easel-outline', get: d => classTeacherOf(d.assignments?.classes).join(', ') },
-      { label: 'Employee ID', icon: 'id-card-outline', get: d => d.professional_info.employee_id },
+      { label: 'Class teacher of', icon: 'people-outline', get: d => classTeacherOf(d.assignments?.classes).join(', ') },
+      { label: 'Employee ID', icon: 'card-outline', get: d => d.professional_info.employee_id },
     ],
   },
   {
     title: 'Address',
     rows: [
       { label: 'Address', icon: 'home-outline', get: d => d.address_info.address },
-      { label: 'City', icon: 'navigate-outline', get: d => d.address_info.city, half: true },
+      { label: 'City', icon: 'location-outline', get: d => d.address_info.city, half: true },
       { label: 'State', icon: 'map-outline', get: d => d.address_info.state, half: true },
-      { label: 'Pincode', icon: 'location-outline', get: d => d.address_info.pincode },
+      { label: 'Pincode', icon: 'navigate-outline', get: d => d.address_info.pincode },
     ],
   },
   {
     title: 'Other details',
     rows: [
       { label: 'School', icon: 'business-outline', get: d => d.organization_info?.name },
-      { label: 'Emergency contact', icon: 'medkit-outline', get: d => d.personal_info.emergency_contact },
+      { label: 'Emergency contact', icon: 'alert-circle-outline', get: d => d.personal_info.emergency_contact },
     ],
   },
 ];
@@ -132,6 +132,7 @@ const TeacherProfileScreen = ({ navigation }: any) => {
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
   const [picked, setPicked]   = useState<PickedPhoto | null>(null);
+  const [enlarged, setEnlarged] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   const fetchProfile = async () => {
@@ -152,9 +153,9 @@ const TeacherProfileScreen = ({ navigation }: any) => {
 
   useFocusLoad(fetchProfile);
 
-  // Pick a photo, then set it in the passport-size frame (35 × 45 mm) before
-  // it goes up; the server cuts it to the frame. The picker scales big photos
-  // down first so the upload stays small.
+  // Pick a photo, then set it in the circle before it goes up; the server
+  // cuts it to the square round the circle. The picker scales big photos down
+  // first so the upload stays small.
   const choosePhoto = () => {
     launchImageLibrary({ mediaType: 'photo', quality: 0.9, maxWidth: 1600, maxHeight: 1600 }, res => {
       if (res.didCancel) return;
@@ -174,14 +175,14 @@ const TeacherProfileScreen = ({ navigation }: any) => {
     });
   };
 
-  // Save in the frame: the frame stays open, saving, until the photo is in;
+  // Done in the circle: it stays open, saving, until the photo is in;
   // not saved, it stays to try again (or Cancel).
-  const savePhoto = async (edit: PhotoEdit) => {
+  const savePhoto = async (crop: CropRect) => {
     const photo = picked;
     if (!photo || uploading) return;
     setUploading(true);
     try {
-      setProfile(await updateTeacherPhoto(photo, edit.crop));
+      setProfile(await updateTeacherPhoto(photo, crop));
       setPicked(null);
     } catch (e: any) {
       console.log('[TeacherProfile] photo ❌', e?.response?.data ?? e?.message);
@@ -209,7 +210,8 @@ const TeacherProfileScreen = ({ navigation }: any) => {
           initial={(p.name?.charAt(0) || 'T').toUpperCase()}
           name={val(p.name)}
           username={hasVal(p.username) ? val(p.username) : null}
-          onPhotoPress={choosePhoto}
+          onPhotoPress={() => (p.image ? setEnlarged(true) : choosePhoto())}
+          onCameraPress={choosePhoto}
           uploading={uploading}
         />
         {SECTIONS.map(sec => (
@@ -224,12 +226,15 @@ const TeacherProfileScreen = ({ navigation }: any) => {
       <AttendanceHeader title="Profile" onBack={() => navigation.goBack()} />
       {content()}
 
-      <PassportPhoto
+      <PhotoView
+        uri={enlarged ? profile?.personal_info.image ?? null : null}
+        name={val(profile?.personal_info.name)}
+        onClose={() => setEnlarged(false)}
+      />
+      <PhotoCropper
         uri={picked?.uri ?? null}
         width={picked?.width}
         height={picked?.height}
-        title="Profile photo"
-        doneLabel="Save"
         busy={uploading}
         onCancel={() => setPicked(null)}
         onDone={savePhoto}

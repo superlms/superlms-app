@@ -9,7 +9,7 @@ import { SITE } from '../more/siteLook';
 /**
  * The teacher's Profile in the website's look, as their Subjects and Homework
  * are: the teacher in one centred card, then a white card per section, each
- * field with its icon on a pale teal disc, its name small and its value under it.
+ * field with a plain teal line icon, its name small and its value under it.
  */
 
 // ── The teacher ──────────────────────────────────────────────────────────────
@@ -19,6 +19,7 @@ export const TeacherHead = ({
   name,
   username,
   onPhotoPress,
+  onCameraPress,
   uploading,
 }: {
   image?: string | null;
@@ -26,18 +27,22 @@ export const TeacherHead = ({
   name: string;
   /** What they sign in with. */
   username?: string | null;
+  /** The photo tapped: it opens large. */
   onPhotoPress: () => void;
+  /** The camera tapped: another photo is picked. */
+  onCameraPress: () => void;
   uploading: boolean;
 }) => (
   <View style={[s.card, s.head]}>
-    <TouchableOpacity
-      activeOpacity={0.85}
-      onPress={onPhotoPress}
-      disabled={uploading}
-      accessibilityRole="button"
-      accessibilityLabel="Change profile photo"
-    >
-      <View style={s.photoRing}>
+    <View>
+      <TouchableOpacity
+        style={s.photoRing}
+        activeOpacity={0.85}
+        onPress={onPhotoPress}
+        disabled={uploading}
+        accessibilityRole="button"
+        accessibilityLabel={image ? 'View profile photo' : 'Add profile photo'}
+      >
         {image ? (
           <Image source={{ uri: image }} style={s.photo} />
         ) : (
@@ -46,13 +51,20 @@ export const TeacherHead = ({
           </View>
         )}
         {uploading && <UploadStatus compact color={SITE.white} style={[s.photo, s.photoBusy]} />}
-      </View>
+      </TouchableOpacity>
       {!uploading && (
-        <View style={s.camera}>
+        <TouchableOpacity
+          style={s.camera}
+          activeOpacity={0.85}
+          hitSlop={8}
+          onPress={onCameraPress}
+          accessibilityRole="button"
+          accessibilityLabel={image ? 'Change profile photo' : 'Add profile photo'}
+        >
           <VectorIcon iconSet="Ionicons" iconName="camera" size={14} color={SITE.white} />
-        </View>
+        </TouchableOpacity>
       )}
-    </TouchableOpacity>
+    </View>
 
     <Text style={s.name} numberOfLines={2}>
       {name}
@@ -94,9 +106,7 @@ export const FieldCard = ({ title, fields }: { title: string; fields: Field[] })
         <View key={line[0].label} style={[s.line, i > 0 && s.lineRule]}>
           {line.map(f => (
             <View key={f.label} style={s.field}>
-              <View style={s.icon}>
-                <VectorIcon iconSet="Ionicons" iconName={f.icon} size={16} color={SITE.teal700} />
-              </View>
+              <VectorIcon iconSet="Ionicons" iconName={f.icon} size={ICON} color={SITE.teal} />
               <View style={s.words}>
                 <Text style={s.label}>{f.label}</Text>
                 <Text style={s.value} selectable>
@@ -124,7 +134,7 @@ export const TeacherProfileSkeleton = ({ sections }: { sections: { title: string
         <Text style={s.title}>{sec.title}</Text>
         {Array.from({ length: sec.lines }, (_, i) => (
           <View key={i} style={[s.line, i > 0 && s.lineRule]}>
-            <Skeleton width={ICON} height={ICON} radius={ICON / 2} />
+            <Skeleton width={ICON} height={ICON} radius={6} />
             <View style={s.skWords}>
               <Skeleton width={74} height={11} />
               <Skeleton width={i % 2 ? '45%' : '65%'} height={14} />
@@ -137,7 +147,7 @@ export const TeacherProfileSkeleton = ({ sections }: { sections: { title: string
 );
 
 const PHOTO = 92;
-const ICON = 34;
+const ICON = 20;
 
 const s = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 14, gap: 14 },
@@ -199,17 +209,9 @@ const s = StyleSheet.create({
     letterSpacing: -0.3,
     color: SITE.ink,
   },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
   lineRule: { borderTopWidth: 1, borderTopColor: '#eef2f0' },
-  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 },
-  icon: {
-    width: ICON,
-    height: ICON,
-    borderRadius: ICON / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: SITE.teal50,
-  },
+  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 },
   words: { flex: 1, gap: 1 },
   label: { fontSize: 12, lineHeight: 16, color: SITE.muted },
   value: { fontSize: 14.5, lineHeight: 20, fontWeight: '600', color: SITE.ink },

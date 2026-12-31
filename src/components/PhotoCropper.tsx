@@ -12,6 +12,7 @@ import {
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { UploadStatus } from './TransferToast';
 
 /** The framed square, as fractions (0–1) of the upright photo's width and height. */
 export interface CropRect {
@@ -22,18 +23,19 @@ export interface CropRect {
 }
 
 const MAX_ZOOM = 4;
-const EDGE = 24;               // space either side of the frame
+const EDGE = 16;               // space either side of the circle
 const SHADE = 'rgba(0,0,0,0.6)';
-const FAR = 2000;              // shades reach well past any screen edge
 
-// Full-screen square cropper for profile photos. The photo always covers the
-// frame: it can be dragged and pinched, but never pulled clear of it. Nothing
-// is cut on the phone — the square goes back as fractions of the photo and the
-// server makes the cut, so this needs no native module.
+// Full-screen cropper for round profile photos: the photo, the circle it will
+// show in, Cancel and Done — nothing else. The photo always covers the circle:
+// it can be dragged and pinched, but never pulled clear of it. Nothing is cut
+// on the phone — the square round the circle goes back as fractions of the
+// photo and the server makes the cut, so this needs no native module.
 const PhotoCropper = ({
   uri,
   width,
   height,
+  busy = false,
   onCancel,
   onDone,
 }: {
@@ -41,6 +43,8 @@ const PhotoCropper = ({
   /** Upright pixel size, as the image picker reports it. */
   width?: number;
   height?: number;
+  /** Saving: the photo stays put and shows it is going up. */
+  busy?: boolean;
   onCancel: () => void;
   onDone: (crop: CropRect) => void;
 }) => {
@@ -50,6 +54,8 @@ const PhotoCropper = ({
   const [failed, setFailed] = useState(false);
 
   const frameSize = Math.min(win.width, win.height) - EDGE * 2;
+  // The dimmed part is a ring round the circle, wide enough to pass every corner.
+  const ring = Math.max(win.width, win.height);
   // The photo is first sized to just cover the frame (zoom 1).
   const cover = size ? frameSize / Math.min(size.w, size.h) : 1;
   const shownW = size ? size.w * cover : frameSize;
@@ -81,7 +87,12 @@ const PhotoCropper = ({
     baseW.value = shownW;
     baseH.value = shownH;
     frame.value = frameSize;
-  }, [shownW, shownH, frameSize, baseW, baseH, frame]);
+    // The screen turned or the photo came: kept covering the circle.
+    const limX = Math.max(0, (shownW * zoom.value - frameSize) / 2);
+    const limY = Math.max(0, (shownH * zoom.value - frameSize) / 2);
+    tx.value = Math.min(limX, Math.max(-limX, tx.value));
+    ty.value = Math.min(limY, Math.max(-limY, ty.value));
+  }, [shownW, shownH, frameSize, baseW, baseH, frame, zoom, tx, ty]);
 
   // Furthest the photo's centre may sit from the frame's centre at a zoom.
   const clamp = (v: number, z: number, base: number) => {
@@ -90,7 +101,7 @@ const PhotoCropper = ({
     return Math.min(lim, Math.max(-lim, v));
   };
 
-  const pinch = Gesture.Pinch().onChange(e => {
+  const pinch = Gesture.Pinch().enabled(!busy).onChange(e => {
     const z = Math.min(MAX_ZOOM, Math.max(1, zoom.value * e.scaleChange));
     zoom.value = z;
     tx.value = clamp(tx.value, z, baseW.value);
@@ -98,6 +109,7 @@ const PhotoCropper = ({
   });
 
   const pan = Gesture.Pan()
+    .enabled(!busy)
     .averageTouches(true)
     .onChange(e => {
       tx.value = clamp(tx.value + e.changeX, zoom.value, baseW.value);
@@ -111,7 +123,7 @@ const PhotoCropper = ({
   }));
 
   const finish = () => {
-    if (!size) return;
+    if (!size || busy) return;
     const w = shownW * zoom.value;
     const h = shownH * zoom.value;
     const fit = (v: number) => Math.min(1, Math.max(0, v));
@@ -128,13 +140,9 @@ const PhotoCropper = ({
       visible={!!uri}
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={onCancel}
+      onRequestClose={() => !busy && onCancel()}
     >
       <GestureHandlerRootView style={c.root}>
-        <View style={[c.top, { paddingTop: insets.top + 14 }]}>
-          <Text style={c.hint}>Drag and pinch to fit your face in the circle</Text>
-        </View>
-
         <GestureDetector gesture={gesture}>
           <View style={c.stage}>
             {size && uri ? (
@@ -154,13 +162,23 @@ const PhotoCropper = ({
                   <Image source={{ uri }} style={{ width: shownW, height: shownH }} />
                 </Animated.View>
 
-                {/* Shade everything outside the square, then ring the circle
-                    the avatar will actually show. */}
-                <View pointerEvents="none" style={[c.shade, c.shadeTop]} />
-                <View pointerEvents="none" style={[c.shade, c.shadeBottom]} />
-                <View pointerEvents="none" style={[c.shade, c.shadeLeft]} />
-                <View pointerEvents="none" style={[c.shade, c.shadeRight]} />
+                {/* Dimmed outside the circle, and the circle's edge. */}
+                <View
+                  pointerEvents="none"
+                  style={[
+                    c.shade,
+                    {
+                      top: -ring,
+                      left: -ring,
+                      width: frameSize + ring * 2,
+                      height: frameSize + ring * 2,
+                      borderRadius: frameSize / 2 + ring,
+                      borderWidth: ring,
+                    },
+                  ]}
+                />
                 <View pointerEvents="none" style={[c.ring, { borderRadius: frameSize / 2 }]} />
+                {busy && <UploadStatus color="#fff" style={[c.busy, { borderRadius: frameSize / 2 }]} />}
               </View>
             ) : failed ? (
               <Text style={c.hint}>This photo could not be opened.</Text>
@@ -171,11 +189,11 @@ const PhotoCropper = ({
         </GestureDetector>
 
         <View style={[c.bar, { paddingBottom: insets.bottom + 14 }]}>
-          <TouchableOpacity onPress={onCancel} hitSlop={10} activeOpacity={0.6}>
-            <Text style={c.cancel}>Cancel</Text>
+          <TouchableOpacity onPress={onCancel} disabled={busy} hitSlop={10} activeOpacity={0.6}>
+            <Text style={[c.cancel, busy && c.off]}>Cancel</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={finish} disabled={!size} hitSlop={10} activeOpacity={0.6}>
-            <Text style={[c.done, !size && c.doneOff]}>Use photo</Text>
+          <TouchableOpacity onPress={finish} disabled={!size || busy} hitSlop={10} activeOpacity={0.6}>
+            <Text style={[c.done, (!size || busy) && c.off]}>Done</Text>
           </TouchableOpacity>
         </View>
       </GestureHandlerRootView>
@@ -188,16 +206,11 @@ export default PhotoCropper;
 // Always dark, whatever the app theme — a photo is judged best on black.
 const c = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
-  top: { paddingHorizontal: 20, paddingBottom: 14, alignItems: 'center', backgroundColor: '#000', zIndex: 1 },
   hint: { fontSize: 14, color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
 
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 
-  shade: { position: 'absolute', backgroundColor: SHADE },
-  shadeTop: { left: -FAR, right: -FAR, bottom: '100%', height: FAR },
-  shadeBottom: { left: -FAR, right: -FAR, top: '100%', height: FAR },
-  shadeLeft: { top: 0, bottom: 0, right: '100%', width: FAR },
-  shadeRight: { top: 0, bottom: 0, left: '100%', width: FAR },
+  shade: { position: 'absolute', borderColor: SHADE },
   ring: {
     position: 'absolute',
     top: 0,
@@ -206,6 +219,16 @@ const c = StyleSheet.create({
     bottom: 0,
     borderWidth: 1.5,
     borderColor: 'rgba(255,255,255,0.9)',
+  },
+  busy: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
 
   bar: {
@@ -219,5 +242,5 @@ const c = StyleSheet.create({
   },
   cancel: { fontSize: 16, color: '#fff' },
   done: { fontSize: 16, fontWeight: '600', color: '#fff' },
-  doneOff: { opacity: 0.4 },
+  off: { opacity: 0.4 },
 });
