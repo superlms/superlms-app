@@ -1,14 +1,16 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import VectorIcon from '../../components/VectorIcon';
-import { Skeleton } from '../../components/Skeleton';
+import React, { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import AppRefreshControl from '../../components/AppRefreshControl';
-import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
+import { useFocusLoad } from '../../hooks/useRefresh';
+import { useLastLoaded } from '../../hooks/useLastLoaded';
 import { BarSpace } from '../../components/FloatingBar';
-import { theme, onThemeChange } from '../../utils/theme';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SitePage } from '../more/siteLook';
+import { HomeworkNote } from '../homework/homeworkLook';
+import { SkeletonList } from '../homework/homeworkUi';
 import type { Day } from './timetableData';
-import { DaySelector, PeriodRow, currentPeriodId, dateForDay, defaultDay, schoolToday } from './timetableUi';
-import { DocHeader, DocNoData } from '../more/docUi';
+import { dateForDay, defaultDay, schoolToday } from './timetableUi';
+import { AbsentCard, ClassTable, DaySummary, SummarySkeleton, WeekDays, statesAt, useMinuteOfDay } from './timetableLook';
 import {
   getTeacherTimetable,
   buildDayMap,
@@ -18,133 +20,109 @@ import {
 
 const TITLE = 'Timetable';
 
+type DayMap = Record<Day, TimetablePeriod[]>;
+
+// What the first load ever is drawn from, in grey.
+const SAMPLE = [8, 9, 10, 11].map(
+  h => ({ id: h, subject: 'Mathematics', standard: '10th', section: 'A', start_time: `${h}:00`, end_time: `${h}:45` } as TimetablePeriod),
+);
+
 const TeacherTimetableScreen = ({ navigation }: any) => {
-  const [selectedDay, setSelectedDay] = useState<Day>(defaultDay());
+  const [selectedDay, setSelectedDay] = useState<Day>(defaultDay);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [dayMap, setDayMap] = useState<Record<Day, TimetablePeriod[]> | null>(null);
+  const [dayMap, setDayMap] = useState<DayMap | null>(null);
+  // The school marked them absent today: no class of today is theirs.
+  const [absent, setAbsent] = useState(false);
+  const [last, rememberLast] = useLastLoaded<DayMap>('timetable:teacher');
+  const now = useMinuteOfDay();
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  // The skeleton shows on the first load, on a pull to refresh and on "Try
+  // again"; coming back to the page updates it in place, and if that fails the
+  // timetable already there stays.
+  const load = useCallback(async (showSkeleton = false) => {
+    if (showSkeleton) setLoading(true);
     try {
       const res = await getTeacherTimetable();
-      setDayMap(buildDayMap(res?.timetable_by_day));
+      const map = buildDayMap(res?.timetable_by_day);
+      setDayMap(map);
+      setAbsent(!!res?.absent_today);
+      setError(null);
+      rememberLast(map);
     } catch (e: any) {
       console.log('[getTeacherTimetable] ❌', e?.response?.status, e?.message);
       setError(timetableErrorMessage(e));
-      setDayMap(null);
+      if (showSkeleton) setDayMap(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [rememberLast]);
 
-  const { refreshing, onRefresh } = useRefresh(load);
+  const reload = useCallback(() => load(true), [load]);
 
   useFocusLoad(load);
 
-  const periods = useMemo(() => dayMap?.[selectedDay] ?? [], [dayMap, selectedDay]);
-  const liveId = currentPeriodId(periods, selectedDay === schoolToday());
-
-  // Which class it is for, and whether someone else is covering it.
-  const classFor = (p: TimetablePeriod) =>
-    [
-      [p.standard, p.section].filter(Boolean).join(' – '),
-      p.has_substitute ? 'Arranged' : null,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+  const isToday = selectedDay === schoolToday();
+  const periods = dayMap?.[selectedDay] ?? [];
+  const states = isToday ? statesAt(periods, now) : null;
+  const remembered = last?.[selectedDay];
 
   return (
-    <View style={s.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
+    <SitePage>
+      <AttendanceHeader title={TITLE} onBack={() => navigation.goBack()} />
 
-      <DaySelector selected={selectedDay} onSelect={setSelectedDay} />
-      <View style={s.fullDivider} />
+      <WeekDays selected={selectedDay} onSelect={setSelectedDay} busy={d => !!(dayMap ?? last)?.[d]?.length} />
 
-      {loading && !refreshing ? (
-        <View style={s.list}>
-          {[0, 1, 2, 3, 4].map(i => (
-            <View key={i} style={[s.skeletonRow, i < 4 && s.rowDivider]}>
-              <Skeleton width={56} height={13} style={s.skeletonTime} />
-              <View style={s.skeletonBody}>
-                <Skeleton width="55%" height={14} />
-                <Skeleton width="35%" height={12} />
-              </View>
-            </View>
-          ))}
-        </View>
-      ) : error ? (
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={load} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
+      {loading ? (
+        <SkeletonList bare>
+          <View style={s.list}>
+            <SummarySkeleton />
+            <ClassTable periods={remembered?.length ? remembered : SAMPLE} skeleton />
+          </View>
+        </SkeletonList>
       ) : (
         <ScrollView
+          style={s.fill}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[s.list, periods.length === 0 && s.listEmpty]}
-          refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          contentContainerStyle={s.list}
+          // The skeleton stands in for the spinner.
+          refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
         >
-          {periods.length === 0 ? (
-            <DocNoData
+          {!dayMap ? (
+            <HomeworkNote
+              icon="cloud-offline-outline"
+              title="Could not load"
+              text={error ?? undefined}
+              action="Try again"
+              onAction={reload}
+            />
+          ) : isToday && absent ? (
+            <AbsentCard />
+          ) : periods.length === 0 ? (
+            <HomeworkNote
               icon="time-outline"
+              kicker={dateForDay(selectedDay).format('dddd, D MMMM')}
               title="No classes"
-              subtitle={`You are not teaching on ${selectedDay}.`}
+              text={isToday ? 'You are not teaching today.' : `You are not teaching on ${selectedDay}.`}
             />
           ) : (
             <>
-              <View style={s.dayHead}>
-                <Text style={s.dayTitle}>{dateForDay(selectedDay).format('dddd, D MMMM')}</Text>
-                <Text style={s.dayCount}>
-                  {periods.length} {periods.length === 1 ? 'class' : 'classes'}
-                </Text>
-              </View>
-              {periods.map((p, i) => (
-                <PeriodRow
-                  key={p.id}
-                  period={p}
-                  meta={classFor(p)}
-                  isNow={p.id === liveId}
-                  isLast={i === periods.length - 1}
-                />
-              ))}
+              <DaySummary day={selectedDay} periods={periods} states={states} now={now} />
+              {/* The server's substitute is today's, whichever day the class is on. */}
+              <ClassTable periods={periods} states={states} arranged={p => isToday && p.has_substitute} />
             </>
           )}
           <BarSpace />
         </ScrollView>
       )}
-    </View>
+    </SitePage>
   );
 };
 
 export default TeacherTimetableScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  fullDivider: { height: 1, backgroundColor: theme.colors.border },
-
-  list: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40 },
-  listEmpty: { flexGrow: 1 },
-  dayHead: { paddingTop: 14, paddingBottom: 6 },
-  dayTitle: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary },
-  dayCount: { fontSize: 12, color: theme.colors.textMuted, marginTop: 2 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-
-  // Loading
-  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
-  skeletonTime: { marginRight: 6 },
-  skeletonBody: { flex: 1, gap: 8 },
-
-  // Error
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+const s = StyleSheet.create({
+  fill: { flex: 1 },
+  list: { paddingHorizontal: 16, paddingBottom: 32, gap: 12 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

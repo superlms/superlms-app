@@ -86,6 +86,7 @@ export type NotificationType =
   | 'chat_message'
   | 'profile_updated'
   | 'timetable_changed'
+  | 'class_reminder'
   | 'subject_assigned'
   | 'chapter_updated'
   | 'exam_updated'
@@ -191,6 +192,12 @@ export const CATALOG: Record<string, CatalogEntry> = {
     category: 'Timetable',
     buildTitle: () => 'Timetable Changed',
     buildBody: () => 'Your timetable has changed.',
+  },
+  // Five minutes before each of their classes.
+  class_reminder: {
+    category: 'Timetable',
+    buildTitle: () => 'Next Class',
+    buildBody: () => 'Your next class is about to start.',
   },
   subject_assigned: {
     category: 'Subjects',

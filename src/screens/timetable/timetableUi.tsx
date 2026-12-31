@@ -50,7 +50,7 @@ const initialsOf = (name?: string | null) =>
     .toUpperCase();
 
 // "08:30:00" → 510. Anything unparseable sorts as -1 so it never reads as "now".
-const minutesOf = (t?: string | null): number => {
+export const minutesOf = (t?: string | null): number => {
   if (!t) return -1;
   const [h, m] = t.split(':');
   const hh = parseInt(h, 10);

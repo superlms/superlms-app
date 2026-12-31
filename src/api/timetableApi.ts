@@ -45,6 +45,8 @@ export interface TimetableResponse {
   section?: string;
   // teacher-only
   teacher_name?: string;
+  /** Marked Absent today; an older server doesn't say. */
+  absent_today?: boolean;
 }
 
 // GET /time-table/student — weekly timetable for the logged-in student's class
