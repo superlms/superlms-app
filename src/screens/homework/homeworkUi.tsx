@@ -69,8 +69,8 @@ export const shortPeriod = (hw: HomeworkItem) => {
   return `${from.slice(-2) === to.slice(-2) ? from.slice(0, -3) : from} – ${to}`;
 };
 
-/** A teacher edits homework only on the day it was set, until midnight (the server holds to it too). */
-export const canEditHomework = (hw: HomeworkItem) => hw.assigned_date === todayKey();
+/** A teacher edits or deletes homework only on the day it was set, until midnight (the server holds to it too). */
+export const canChangeHomework = (hw: HomeworkItem) => hw.assigned_date === todayKey();
 
 export const openFile = async (url?: string | null) => {
   if (!url) return;

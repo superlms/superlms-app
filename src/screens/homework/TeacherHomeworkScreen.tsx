@@ -17,7 +17,7 @@ import { DayCard, HomeworkActions, HomeworkCard, HomeworkDays, HomeworkNote } fr
 import {
   HOMEWORK_DAYS,
   SkeletonList,
-  canEditHomework,
+  canChangeHomework,
   dayTitle,
   homeworkToDraw,
   shortPeriod,
@@ -72,6 +72,11 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
   useFocusLoad(load);
 
   const confirmDelete = (hw: HomeworkItem) => {
+    // The list may have stayed open past midnight.
+    if (!canChangeHomework(hw)) {
+      AppAlert.alert('Deleting has closed', 'Homework can only be deleted on the day it was set.');
+      return;
+    }
     AppAlert.alert('Delete homework', `Remove "${hw.title}"?`, [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -112,7 +117,7 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
 
   // Asked again at the tap: the list may have stayed open past midnight.
   const edit = (hw: HomeworkItem) =>
-    canEditHomework(hw)
+    canChangeHomework(hw)
       ? navigation.navigate('AddHomework', { homework: hw })
       : AppAlert.alert('Editing has closed', 'Homework can only be edited on the day it was set.');
 
@@ -149,11 +154,10 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
             onPreviewImage={setPreview}
             skeleton={skeleton}
             actions={
-              <HomeworkActions
-                skeleton={skeleton}
-                onEdit={canEditHomework(hw) ? () => edit(hw) : undefined}
-                onDelete={() => confirmDelete(hw)}
-              />
+              // Once its day is over, a homework can only be read.
+              canChangeHomework(hw) ? (
+                <HomeworkActions skeleton={skeleton} onEdit={() => edit(hw)} onDelete={() => confirmDelete(hw)} />
+              ) : undefined
             }
           />
         ))}

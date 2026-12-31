@@ -230,23 +230,20 @@ export const HomeworkActions = ({
   onDelete,
   skeleton,
 }: {
-  /** Not given once the homework's day is over: only delete is left. */
-  onEdit?: () => void;
+  onEdit: () => void;
   onDelete: () => void;
   skeleton?: boolean;
 }) =>
   skeleton ? (
     <View style={s.rounds}>
-      {!!onEdit && <Skeleton width={36} height={36} radius={18} />}
+      <Skeleton width={36} height={36} radius={18} />
       <Skeleton width={36} height={36} radius={18} />
     </View>
   ) : (
     <View style={s.rounds}>
-      {!!onEdit && (
-        <TouchableOpacity style={s.round} activeOpacity={0.7} hitSlop={4} onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit homework">
-          <VectorIcon iconSet="Ionicons" iconName="create-outline" size={17} color={SITE.teal700} />
-        </TouchableOpacity>
-      )}
+      <TouchableOpacity style={s.round} activeOpacity={0.7} hitSlop={4} onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit homework">
+        <VectorIcon iconSet="Ionicons" iconName="create-outline" size={17} color={SITE.teal700} />
+      </TouchableOpacity>
       <TouchableOpacity style={[s.round, s.roundRose]} activeOpacity={0.7} hitSlop={4} onPress={onDelete} accessibilityRole="button" accessibilityLabel="Delete homework">
         <VectorIcon iconSet="Ionicons" iconName="trash-outline" size={16} color={ROSE} />
       </TouchableOpacity>

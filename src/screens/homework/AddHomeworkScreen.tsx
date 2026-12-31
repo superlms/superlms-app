@@ -28,7 +28,7 @@ import {
 } from '../../api/homeworkApi';
 import { OptionSheet } from '../admin/adminFormUi';
 import { FieldName, FormField, HomeworkNote, formStyles } from './homeworkLook';
-import { canEditHomework } from './homeworkUi';
+import { canChangeHomework } from './homeworkUi';
 import { AppAlert } from '../../components/AppDialog';
 import SavingButton, { afterTick, saveStateOf, useSavedFlash } from '../../components/SavingButton';
 
@@ -193,7 +193,7 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
     if (editing) return;
 
     const added = today
-      .filter(h => canEditHomework(h) && sameTriple(ownTriple(h), t))
+      .filter(h => canChangeHomework(h) && sameTriple(ownTriple(h), t))
       .sort((a, b) => b.id - a.id)[0];
     if (!added) return;
     AppAlert.alert('Homework already added', 'Would you like to edit?', [
@@ -219,7 +219,7 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
     if (!selected) return AppAlert.alert('Select a class', 'Please choose a class & subject.');
     if (!title.trim()) return AppAlert.alert('Missing title', 'Please enter a homework title.');
     // The form was still open when the day ended.
-    if (editing && !canEditHomework(editing)) {
+    if (editing && !canChangeHomework(editing)) {
       return AppAlert.alert('Editing has closed', 'Homework can only be edited on the day it was set.');
     }
 
