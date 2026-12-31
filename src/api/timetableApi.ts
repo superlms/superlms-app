@@ -27,6 +27,10 @@ export interface TimetablePeriod {
   has_substitute: boolean;
   substitute_details: TimetableSubstitute | null;
   is_active: boolean;
+  /** An arrangement: another teacher's period, given to this one for `date` only. */
+  arrangement_id?: number;
+  date?: string;
+  in_place_of?: string | null;
 }
 
 export interface TimetableDayGroup {
@@ -47,6 +51,8 @@ export interface TimetableResponse {
   teacher_name?: string;
   /** Marked Absent today; an older server doesn't say. */
   absent_today?: boolean;
+  /** Other teachers' periods given to this one, each for its own date. */
+  arrangements?: TimetablePeriod[];
 }
 
 // GET /time-table/student — weekly timetable for the logged-in student's class

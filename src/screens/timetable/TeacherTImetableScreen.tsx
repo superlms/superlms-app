@@ -10,7 +10,7 @@ import { HomeworkNote } from '../homework/homeworkLook';
 import { SkeletonList } from '../homework/homeworkUi';
 import type { Day } from './timetableData';
 import { dateForDay, defaultDay, schoolToday } from './timetableUi';
-import { AbsentCard, ClassTable, DaySummary, SummarySkeleton, WeekDays, statesAt, useMinuteOfDay } from './timetableLook';
+import { AbsentCard, ClassTable, DaySummary, SummarySkeleton, WeekDays, statesAt, useMinuteOfDay, withArrangements } from './timetableLook';
 import {
   getTeacherTimetable,
   buildDayMap,
@@ -45,7 +45,7 @@ const TeacherTimetableScreen = ({ navigation }: any) => {
     if (showSkeleton) setLoading(true);
     try {
       const res = await getTeacherTimetable();
-      const map = buildDayMap(res?.timetable_by_day);
+      const map = withArrangements(buildDayMap(res?.timetable_by_day), res?.arrangements);
       setDayMap(map);
       setAbsent(!!res?.absent_today);
       setError(null);

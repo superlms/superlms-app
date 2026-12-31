@@ -13,7 +13,8 @@ import { dateForDay, minutesOf, schoolToday } from './timetableUi';
 /**
  * The teacher's Timetable in the website's look (user's ask of 2026-12-31): the
  * school week as rounded days, a small card for the chosen day — with the class
- * running now or the one coming up — then all its classes in one card. The
+ * running now or the one coming up — then all its classes in one card,
+ * numbered, those of an arrangement among them. The
  * student's and the admin's timetables keep the plain rows of timetableUi.
  */
 
@@ -54,6 +55,28 @@ export const spell = (minutes: number): string => {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return [h ? `${h} hr` : '', m ? `${m} min` : ''].filter(Boolean).join(' ') || '0 min';
+};
+
+/**
+ * The week with the periods this teacher takes for others put in, by time, on
+ * the dates they are for — so only while that date is in the week on screen.
+ */
+export const withArrangements = (
+  week: Record<Day, TimetablePeriod[]>,
+  arrangements?: TimetablePeriod[] | null,
+): Record<Day, TimetablePeriod[]> => {
+  const out = { ...week };
+  DAYS.forEach(day => {
+    const date = dateForDay(day).format('YYYY-MM-DD');
+    const extra = (arrangements ?? [])
+      .filter(a => a.date === date)
+      // The period's own id belongs to the other teacher's timetable.
+      .map(a => ({ ...a, id: -(a.arrangement_id ?? a.id), has_substitute: false }));
+    if (extra.length) {
+      out[day] = [...week[day], ...extra].sort((a, b) => minutesOf(a.start_time) - minutesOf(b.start_time));
+    }
+  });
+  return out;
 };
 
 /** "10th – A" */
@@ -143,11 +166,12 @@ export const DaySummary = ({
 };
 
 // ── The day's classes, in one card ───────────────────────────────────────────
-//  08:00 AM │ Science                                 ✓
-//  08:45 AM │ 9th – B
+//  1  08:00 AM │ Science                              ✓
+//     08:45 AM │ 9th – B
 //  ─────────────────────────────────────────────────────
-//  11:30 AM │ Mathematics                    [ ◉ Now ]
-//  12:15 PM │ 10th – A
+//  2  11:30 AM │ Mathematics                          ◉
+//     12:15 PM │ 10th – A
+//              │ Arrangement · in place of Ravi Kumar
 export const ClassTable = ({
   periods,
   states,
@@ -169,6 +193,7 @@ export const ClassTable = ({
       const meta = [classOf(p), arranged?.(p) ? 'Arranged' : ''].filter(Boolean).join(' · ');
       return (
         <View key={p.id} style={[s.row, i > 0 && s.rowLine, live && s.rowNow]}>
+          <Words skeleton={skeleton} style={[s.number, live && s.teal]}>{String(i + 1)}</Words>
           <View style={s.time}>
             <Words skeleton={skeleton} style={[s.from, done && s.quiet, live && s.teal]}>{fmtTime(p.start_time) || '—'}</Words>
             {!!p.end_time && <Words skeleton={skeleton} style={s.to}>{fmtTime(p.end_time)}</Words>}
@@ -177,6 +202,11 @@ export const ClassTable = ({
           <View style={s.body}>
             <Words skeleton={skeleton} style={[s.subject, done && s.quiet]}>{quietCaps(p.subject)}</Words>
             {!!meta && <Words skeleton={skeleton} style={s.meta}>{meta}</Words>}
+            {!!p.arrangement_id && (
+              <Words skeleton={skeleton} style={s.arrangement}>
+                {p.in_place_of ? `Arrangement · in place of ${p.in_place_of}` : 'Arrangement'}
+              </Words>
+            )}
           </View>
           {!!state && <StateMark state={state} />}
         </View>
@@ -185,23 +215,20 @@ export const ClassTable = ({
   </View>
 );
 
-/** A tick once it is over, "Now" while it runs, "Upcoming" until then. */
-const StateMark = ({ state }: { state: PeriodState }) => {
-  if (state === 'done') {
-    return (
-      <View accessible accessibilityLabel="Done">
-        <VectorIcon iconSet="Ionicons" iconName="checkmark-circle" size={22} color={SITE.teal} />
-      </View>
-    );
-  }
-  const live = state === 'now';
-  return (
-    <View style={[s.tag, live && s.tagNow]}>
-      {live && <VectorIcon iconSet="Ionicons" iconName="radio-button-on" size={12} color={SITE.white} />}
-      <Text style={[s.tagText, live && s.tagTextNow]}>{live ? 'Now' : 'Upcoming'}</Text>
-    </View>
-  );
+// How a class of today stands, as an icon alone: a tick once it is over, a
+// filled ring while it runs, a clock until then.
+const MARKS: Record<PeriodState, { icon: string; color: string; label: string }> = {
+  done: { icon: 'checkmark-circle', color: SITE.teal, label: 'Done' },
+  now: { icon: 'radio-button-on', color: SITE.teal, label: 'Now' },
+  next: { icon: 'time-outline', color: SITE.muted, label: 'Upcoming' },
+  later: { icon: 'time-outline', color: SITE.muted, label: 'Upcoming' },
 };
+
+const StateMark = ({ state }: { state: PeriodState }) => (
+  <View accessible accessibilityLabel={MARKS[state].label}>
+    <VectorIcon iconSet="Ionicons" iconName={MARKS[state].icon} size={22} color={MARKS[state].color} />
+  </View>
+);
 
 // ── Marked absent today ──────────────────────────────────────────────────────
 // As the Super Admin's empty screens: their picture (App\Support\EmptyStateArt,
@@ -285,9 +312,10 @@ const s = StyleSheet.create({
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
     overflow: 'hidden',
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 14, paddingVertical: 13 },
   rowLine: { borderTopWidth: 1, borderTopColor: '#edf2f0' },
   rowNow: { backgroundColor: SITE.teal50 },
+  number: { minWidth: 16, textAlign: 'center', fontSize: 13.5, lineHeight: 18, fontWeight: '600', color: SITE.muted },
   time: { width: 66, gap: 3 },
   from: { fontSize: 13.5, lineHeight: 18, fontWeight: '600', color: SITE.ink },
   to: { fontSize: 12.5, lineHeight: 17, color: SITE.muted },
@@ -296,18 +324,7 @@ const s = StyleSheet.create({
   body: { flex: 1, gap: 2 },
   subject: { fontFamily: FONT_HEADING, fontSize: 15, lineHeight: 20, fontWeight: '700', letterSpacing: -0.3, color: SITE.ink },
   meta: { fontSize: 13, lineHeight: 18, color: SITE.muted },
-  tag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: SITE.teal100,
-  },
-  tagNow: { backgroundColor: SITE.teal },
-  tagText: { fontSize: 11.5, fontWeight: '600', color: SITE.teal700 },
-  tagTextNow: { color: SITE.white },
+  arrangement: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: SITE.teal700 },
 
   // Absent
   absent: { alignItems: 'center', paddingHorizontal: 20, paddingTop: 40, paddingBottom: 44 },

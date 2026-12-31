@@ -38,12 +38,14 @@ const period = (id: number, start: string, end: string, more = {}): any => ({
   id, subject: 'MATHEMATICS', standard: '10th', section: 'A', start_time: start, end_time: end, has_substitute: false, ...more,
 });
 
+let icons: string[] = [];
 const show = async () => {
   let tree!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
     tree = ReactTestRenderer.create(<TeacherTimetableScreen navigation={{ goBack: jest.fn() }} />);
   });
   const words = tree.root.findAllByType(Text).map(t => [t.props.children].flat().join(''));
+  icons = tree.root.findAllByType('VectorIcon' as any).map(v => v.props.iconName);
   await act(async () => tree.unmount());
   return words;
 };
@@ -77,11 +79,31 @@ describe('Teacher timetable', () => {
       ] } },
     });
     const words = await show();
-    expect(words).toEqual(expect.arrayContaining(['Today, 31 December', '2 classes', 'Next: ', 'Upcoming']));
-    expect(words.filter(w => w === 'Upcoming')).toHaveLength(1); // the other is over: a tick
+    expect(words).toEqual(expect.arrayContaining(['Today, 31 December', '2 classes', 'Next: ', '1', '2']));
+    // How each stands is an icon, not words.
+    expect(icons).toEqual(['checkmark-circle', 'time-outline']);
+    expect(words).not.toContain('Upcoming');
     expect(words.some(w => w.endsWith('Science in 5 min'))).toBe(true);
     expect(words.some(w => w.startsWith('Free'))).toBe(false);
     expect(words).toContain('Mathematics');
+  });
+
+  test('a period given in an arrangement sits among their own, on its date only', async () => {
+    const given = (id: number, date: string) => period(1, '11:00:00', '11:30:00', {
+      subject: 'Hindi', section: 'B', arrangement_id: id, date, in_place_of: 'Ravi Kumar',
+    });
+    (apiClient.post as jest.Mock).mockResolvedValue({
+      data: { data: {
+        timetable_by_day: [{ day_of_week: 4, timetable: [period(1, '09:00:00', '09:45:00'), period(2, '12:00:00', '12:45:00')] }],
+        arrangements: [given(7, '2026-12-31'), given(8, '2027-01-07')],
+      } },
+    });
+    const words = await show();
+    expect(words).toEqual(expect.arrayContaining(['3 classes', '1', '2', '3', 'Arrangement · in place of Ravi Kumar']));
+    expect(words.filter(w => w === 'Hindi')).toHaveLength(1);
+    expect(words.indexOf('Hindi')).toBeGreaterThan(words.indexOf('2'));
+    expect(words.indexOf('Hindi')).toBeLessThan(words.indexOf('3'));
+    expect(icons).toEqual(['checkmark-circle', 'radio-button-on', 'time-outline']);
   });
 
   test('marked absent today: no classes today', async () => {
