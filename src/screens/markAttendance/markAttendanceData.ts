@@ -179,9 +179,10 @@ export const isSundayIso = (iso: string): boolean => {
   return new Date(y, m - 1, d).getDay() === 0;
 };
 
-// Teachers may mark today + the previous 2 days (3 days total). Kept in sync
-// with the server-side window in AttendanceController.
-export const EDIT_WINDOW_DAYS = 2;
+// In the app a teacher marks and edits today and the 15 days before it; an
+// older day is only looked at (user's ask of 2026-12-31). The server allows the
+// whole session.
+export const EDIT_WINDOW_DAYS = 15;
 
 const midnight = (d: Date) =>
   new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

@@ -6,6 +6,7 @@ import VectorIcon from '../../components/VectorIcon';
 import { FONT_HEADING } from '../../utils/appFont';
 import { SITE } from '../more/siteLook';
 import { MonthGrid } from '../calendar/calendarUi';
+import { EDIT_WINDOW_DAYS } from './markAttendanceData';
 
 interface Props {
   visible: boolean;
@@ -101,6 +102,7 @@ const AttendanceDateSheet = ({ visible, selected, minDate, maxDate, onClose, onS
 
           <Text style={s.note}>
             From {moment(minDate).format('D MMM YYYY')} to today. Sundays are holidays.
+            Attendance is marked or edited up to {EDIT_WINDOW_DAYS} days back.
           </Text>
         </View>
       </View>

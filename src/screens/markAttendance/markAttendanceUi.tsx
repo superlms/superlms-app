@@ -5,7 +5,7 @@ import { FONT_HEADING } from '../../utils/appFont';
 import { SITE } from '../more/siteLook';
 import constant from '../../utils/constant';
 import { Skeleton } from '../../components/Skeleton';
-import { STATUS_CONFIG, formatLong, type AttendanceStatus } from './markAttendanceData';
+import { EDIT_WINDOW_DAYS, STATUS_CONFIG, formatLong, type AttendanceStatus } from './markAttendanceData';
 
 /**
  * Shared by Mark Attendance and Review Attendance, in the sign-in screens' look
@@ -245,7 +245,8 @@ export const MarkedContent = ({
   date: string;
   classLabel: string;
   students: MarkStudent[];
-  onEdit: () => void;
+  /** Not given for a day too old to be edited. */
+  onEdit?: () => void;
 }) => {
   const [open, setOpen] = useState<GroupKey | null>(null);
   const shown = reviewGroups(students).find(g => g.key === open);
@@ -264,11 +265,17 @@ export const MarkedContent = ({
       <View style={[s.card, s.marked]}>
         <MarkedArt />
         <Text style={s.markedTitle}>Attendance already marked</Text>
-        <Text style={s.markedText}>To change a student's attendance for this day, edit it.</Text>
-        <TouchableOpacity style={s.editBtn} activeOpacity={0.85} onPress={onEdit} accessibilityRole="button">
-          <VectorIcon iconSet="Ionicons" iconName="create-outline" size={17} color={SITE.white} />
-          <Text style={s.editText}>Edit attendance</Text>
-        </TouchableOpacity>
+        <Text style={s.markedText}>
+          {onEdit
+            ? "To change a student's attendance for this day, edit it."
+            : `Attendance can be edited only up to ${EDIT_WINDOW_DAYS} days back.`}
+        </Text>
+        {onEdit && (
+          <TouchableOpacity style={s.editBtn} activeOpacity={0.85} onPress={onEdit} accessibilityRole="button">
+            <VectorIcon iconSet="Ionicons" iconName="create-outline" size={17} color={SITE.white} />
+            <Text style={s.editText}>Edit attendance</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );

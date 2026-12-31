@@ -23,7 +23,7 @@ jest.mock('../src/components/AppDialog', () => ({ AppDialog: 'AppDialog', AppAle
 jest.mock('../src/screens/more/docUi', () => ({ DocNoData: 'DocNoData' }));
 jest.mock('../src/screens/more/siteLook', () => ({ SITE: {}, SitePage: ({ children }: any) => children }));
 jest.mock('../src/screens/attendance/attendanceLook', () => ({ AttendanceHeader: 'AttendanceHeader' }));
-jest.mock('../src/screens/markAttendance/AttendanceDateSheet', () => () => null);
+jest.mock('../src/screens/markAttendance/AttendanceDateSheet', () => 'DateSheet');
 jest.mock('../src/screens/markAttendance/markAttendanceData', () => ({
   ...jest.requireActual('../src/screens/markAttendance/markAttendanceData'),
   isSundayIso: () => false, // whatever day the test runs on
@@ -36,6 +36,7 @@ jest.mock('../src/api/attendanceApi', () => ({
 
 import MarkAttendanceScreen from '../src/screens/markAttendance/markAttendanceScreen';
 import MarkAttendanceReviewScreen from '../src/screens/markAttendance/MarkAttendanceReviewScreen';
+import { toIso } from '../src/screens/markAttendance/markAttendanceData';
 import * as api from '../src/api/attendanceApi';
 
 jest.setTimeout(30000);
@@ -209,4 +210,31 @@ test('a day saved mixed before cannot go on till it is put right', async () => {
   expect(cont()).toBe(true);
   await app.press('Student 2 (A): Absent');
   expect(cont()).toBe(false);
+});
+
+test('attendance is marked and edited up to 15 days back, older days only looked at', async () => {
+  m.getStudentsForAttendance.mockResolvedValue(day('present', 'absent'));
+  const app = await open();
+  const goTo = (back: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() - back);
+    return act(async () => app.tree.root.findByType('DateSheet' as any).props.onSelect(toIso(d)));
+  };
+  await goTo(15);
+  expect(app.texts()).toContain('Edit attendance');
+
+  await goTo(16);
+  expect(app.texts()).toContain('Attendance already marked');
+  expect(app.texts()).toContain('Attendance can be edited only up to 15 days back.');
+  expect(app.texts()).not.toContain('Edit attendance');
+  await app.press('Absent: 1'); // its students can still be seen
+  expect(app.texts()).toContain('Student 2 (A)');
+
+  // An old day never marked cannot be marked now; one 15 days back can.
+  m.getStudentsForAttendance.mockResolvedValue(day('not_marked', 'not_marked'));
+  await goTo(17);
+  expect(app.tree.root.findByType('DocNoData' as any).props.title).toBe('Attendance was not marked');
+  expect(app.texts()).not.toContain('Mark all');
+  await goTo(15);
+  expect(app.texts()).toContain('Mark all');
 });

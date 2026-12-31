@@ -9,7 +9,9 @@ import {
 } from 'react-native';
 import {
   AttendanceStatus,
+  EDIT_WINDOW_DAYS,
   STATUS_CONFIG,
+  canEdit,
   formatLong,
   isSundayIso,
   lastSave,
@@ -185,6 +187,8 @@ const MarkAttendanceScreen = ({ navigation }: any) => {
   const [selectedDate, setSelectedDate] = useState<string>(today);
   const [dateSheet, setDateSheet] = useState(false);
   const sunday = isSundayIso(selectedDate);
+  // Older than the days a teacher may mark or edit: only looked at.
+  const tooOld = !canEdit(selectedDate);
   // Bumped each time the screen is opened afresh, so its list starts at the top.
   const [visit, setVisit] = useState(0);
 
@@ -491,7 +495,24 @@ const MarkAttendanceScreen = ({ navigation }: any) => {
             date={selectedDate}
             classLabel={classLabel}
             students={students}
-            onEdit={() => setEditing(true)}
+            onEdit={tooOld ? undefined : () => setEditing(true)}
+          />
+          <BarSpace />
+        </ScrollView>
+      );
+    }
+
+    if (tooOld && students.length > 0) {
+      return (
+        <ScrollView
+          contentContainerStyle={s.list}
+          refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
+          {renderClassPills()}
+          <DocNoData
+            icon="lock-closed-outline"
+            title="Attendance was not marked"
+            subtitle={`Attendance can be marked only up to ${EDIT_WINDOW_DAYS} days back. Choose a later date.`}
           />
           <BarSpace />
         </ScrollView>
