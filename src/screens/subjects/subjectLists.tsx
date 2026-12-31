@@ -29,8 +29,9 @@ import { SubjectIcon } from './subjectIcon';
 
 /**
  * The first screen of Subjects, Syllabus and Study Content: the subjects as
- * plain rows, each opening onto that subject's chapters. A student's Subjects
- * has a look of its own (SubjectsScreen) and shares only the loading.
+ * plain rows, each opening onto that subject's chapters. Subjects itself has a
+ * look of its own (SubjectsScreen, TeacherSubjectsScreen) and shares only the
+ * loading.
  */
 
 // ── One subject ──────────────────────────────────────────────────────────────
@@ -355,18 +356,8 @@ export const StudentSubjectList = ({
 };
 
 // ── A teacher's class-and-subject pairs ──────────────────────────────────────
-export const TeacherSubjectList = ({
-  navigation,
-  title,
-  onOpen,
-  keep,
-}: {
-  navigation: any;
-  title: string;
-  onOpen: (combo: TeacherCombo) => void;
-  /** Draw the loading list from what it held last time (see KeepList). */
-  keep?: KeepList;
-}) => {
+/** A teacher's class-and-subject pairs, fetched each time the screen is opened. */
+export const useTeacherSubjects = () => {
   const [combos, setCombos] = useState<TeacherCombo[]>([]);
   const [loading, setLoading] = useState(true);
   // The list on screen came from the school.
@@ -392,6 +383,23 @@ export const TeacherSubjectList = ({
   const { refreshing, onRefresh } = useRefresh(load);
 
   useFocusLoad(load);
+
+  return { combos, loading, loaded, error, load, refreshing, onRefresh };
+};
+
+export const TeacherSubjectList = ({
+  navigation,
+  title,
+  onOpen,
+  keep,
+}: {
+  navigation: any;
+  title: string;
+  onOpen: (combo: TeacherCombo) => void;
+  /** Draw the loading list from what it held last time (see KeepList). */
+  keep?: KeepList;
+}) => {
+  const { combos, loading, loaded, error, load, refreshing, onRefresh } = useTeacherSubjects();
 
   const items: Item[] = combos.map(c => ({
     key: c.key,

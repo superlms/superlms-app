@@ -23,7 +23,7 @@ const SIDE = 16;
 const GAP = 12;
 
 // Two cards in a row on a phone, more on a tablet.
-const useCardWidth = () => {
+export const useCardWidth = () => {
   const { width } = useWindowDimensions();
   const inRow = Math.max(2, Math.floor(width / 210));
   return Math.floor((width - SIDE * 2 - GAP * (inRow - 1)) / inRow);
@@ -32,6 +32,19 @@ const useCardWidth = () => {
 const Bar = ({ pct, thick }: { pct: number; thick?: boolean }) => (
   <View style={[s.barBg, thick && s.barThick]}>
     <View style={[s.barFill, { width: `${pct}%` }]} />
+  </View>
+);
+
+// ── Could not be loaded ──────────────────────────────────────────────────────
+export const SubjectsError = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
+  <View style={s.error}>
+    <View style={s.errorIcon}>
+      <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={26} color={SITE.teal700} />
+    </View>
+    <Text style={s.errorText}>{message}</Text>
+    <TouchableOpacity style={s.retry} activeOpacity={0.85} onPress={onRetry} accessibilityRole="button">
+      <Text style={s.retryText}>Try again</Text>
+    </TouchableOpacity>
   </View>
 );
 
@@ -79,17 +92,7 @@ const SubjectsScreen = ({ navigation }: any) => {
     }
 
     if (error && subjects.length === 0) {
-      return (
-        <View style={s.error}>
-          <View style={s.errorIcon}>
-            <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={26} color={SITE.teal700} />
-          </View>
-          <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity style={s.retry} activeOpacity={0.85} onPress={load} accessibilityRole="button">
-            <Text style={s.retryText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
-      );
+      return <SubjectsError message={error} onRetry={load} />;
     }
 
     return (
@@ -168,7 +171,8 @@ const SubjectsScreen = ({ navigation }: any) => {
 
 export default SubjectsScreen;
 
-const s = StyleSheet.create({
+/** The cards' styles, shared with the teacher's Subjects (TeacherSubjectsScreen). */
+export const subjectStyles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 32, gap: 14 },
   scrollEmpty: { flexGrow: 1 },
@@ -233,3 +237,5 @@ const s = StyleSheet.create({
   retry: { paddingHorizontal: 24, paddingVertical: 11, borderRadius: 999, backgroundColor: SITE.teal },
   retryText: { fontSize: 14, fontWeight: '700', color: SITE.white },
 });
+
+const s = subjectStyles;
