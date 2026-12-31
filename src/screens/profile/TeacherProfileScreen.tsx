@@ -8,10 +8,10 @@ import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getTeacherProfile, updateTeacherPhoto, type PickedPhoto } from '../../api/teacherApi';
 import { apiErr } from '../../utils/filePickers';
 import { fromApiDate } from '../../utils/dayMonthYear';
-import { DocHeader, DocError } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
 import { SitePage } from '../more/siteLook';
-import { DetailGroup, ProfileHead } from './profileLook';
-import ProfileSkeleton from './ProfileSkeleton';
+import { SubjectsError } from '../subjects/SubjectsScreen';
+import { FieldCard, TeacherHead, TeacherProfileSkeleton, type Field } from './teacherProfileLook';
 import { AppAlert } from '../../components/AppDialog';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -46,9 +46,9 @@ const dayMonthYear = (v: any) => fromApiDate(v) || v;
 const unlessSame = (v: any, other: any) => (val(v) === val(other) ? null : v);
 
 // The classes the teacher is class teacher of, each with its sections in
-// brackets: "10th (Section A), Nursery (Section A, Section B)". A class set
+// brackets: "10th (Section A)", "Nursery (Section A, Section B)". A class set
 // without a section brings all of its sections.
-const classTeacherOf = (classes?: any[]) => {
+const classTeacherOf = (classes?: any[]): string[] => {
   const sectionsOf = new Map<string, string[]>();
   (classes ?? []).forEach(c => {
     if (!hasVal(c.standard_name)) return;
@@ -59,59 +59,78 @@ const classTeacherOf = (classes?: any[]) => {
     names.forEach(n => !list.includes(n) && list.push(n));
     sectionsOf.set(val(c.standard_name), list);
   });
-  return [...sectionsOf]
-    .map(([cls, sections]) => (sections.length ? `${cls} (${sections.join(', ')})` : cls))
-    .join(', ');
+  return [...sectionsOf].map(([cls, sections]) => (sections.length ? `${cls} (${sections.join(', ')})` : cls));
 };
 
-type Row = [label: string, get: (d: TeacherProfile) => any];
+interface Row {
+  label: string;
+  icon: string;
+  get: (d: TeacherProfile) => any;
+  half?: boolean;
+}
 
 // Every field the school can fill, by section. A field with nothing in it is
 // left out (and a section with nothing at all), and appears once the school
-// fills it in. The employee ID and the school are on the head card.
+// fills it in. The employee ID, the school and the classes they are class
+// teacher of are on the head card.
 const SECTIONS: { title: string; rows: Row[] }[] = [
   {
     title: 'Account & contact',
     rows: [
       // What they sign in with — an email may be shared, this is theirs alone.
-      ['Username', d => d.personal_info.username],
-      ['Email', d => d.personal_info.email],
-      ['Mobile', d => d.personal_info.mobile_number],
-      ['Phone', d => unlessSame(d.personal_info.phone, d.personal_info.mobile_number)],
-      ['Emergency contact', d => d.personal_info.emergency_contact],
+      { label: 'Username', icon: 'person-outline', get: d => d.personal_info.username },
+      { label: 'Email', icon: 'mail-outline', get: d => d.personal_info.email },
+      { label: 'Mobile', icon: 'phone-portrait-outline', get: d => d.personal_info.mobile_number },
+      {
+        label: 'Phone',
+        icon: 'call-outline',
+        get: d => unlessSame(d.personal_info.phone, d.personal_info.mobile_number),
+      },
+      { label: 'Emergency contact', icon: 'medkit-outline', get: d => d.personal_info.emergency_contact },
     ],
   },
   {
     title: 'Personal',
     rows: [
-      ['Date of birth', d => dayMonthYear(d.personal_info.dob)],
-      ['Gender', d => capitalize(d.personal_info.gender)],
+      { label: 'Date of birth', icon: 'calendar-outline', get: d => dayMonthYear(d.personal_info.dob), half: true },
+      { label: 'Gender', icon: 'people-outline', get: d => capitalize(d.personal_info.gender), half: true },
     ],
   },
   {
     title: 'Teaching',
     rows: [
-      ['Date of joining', d => dayMonthYear(d.professional_info.date_of_joining)],
-      ['Qualification', d => d.professional_info.qualification],
-      ['Class teacher of', d => classTeacherOf(d.assignments?.classes)],
+      {
+        label: 'Date of joining',
+        icon: 'briefcase-outline',
+        get: d => dayMonthYear(d.professional_info.date_of_joining),
+      },
+      { label: 'Qualification', icon: 'school-outline', get: d => d.professional_info.qualification },
     ],
   },
   {
     title: 'Address',
     rows: [
-      ['Address', d => d.address_info.address],
-      ['City', d => d.address_info.city],
-      ['State', d => d.address_info.state],
-      ['Pincode', d => d.address_info.pincode],
+      { label: 'Address', icon: 'home-outline', get: d => d.address_info.address },
+      { label: 'City', icon: 'business-outline', get: d => d.address_info.city, half: true },
+      { label: 'State', icon: 'map-outline', get: d => d.address_info.state, half: true },
+      { label: 'Pincode', icon: 'location-outline', get: d => d.address_info.pincode },
     ],
   },
 ];
 
-// The loading skeleton draws one row per field.
-const SKELETON_LABELS = SECTIONS.flatMap(sec => sec.rows.map(([label]) => label));
+// The loading page: each section with as many lines as it can fill.
+const SKELETON = SECTIONS.map(({ title, rows }) => ({
+  title,
+  lines: rows.length - Math.floor(rows.filter(r => r.half).length / 2),
+}));
+
+const fieldsOf = (rows: Row[], d: TeacherProfile): Field[] =>
+  rows
+    .map(({ label, icon, get, half }) => ({ label, icon, half, value: val(get(d)) }))
+    .filter(f => hasVal(f.value));
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
-const TeacherProfileScreen = () => {
+const TeacherProfileScreen = ({ navigation }: any) => {
   const [profile, setProfile] = useState<TeacherProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -175,47 +194,40 @@ const TeacherProfileScreen = () => {
     }
   };
 
-  if (loading) return <ProfileSkeleton labels={SKELETON_LABELS} subWidth="55%" />;
-  if (error || !profile) {
-    return <DocError title="Profile" message={error || 'Something went wrong.'} onRetry={fetchProfile} />;
-  }
+  const content = () => {
+    // The first load and a pull to refresh show the skeleton; coming back to
+    // the page refetches quietly, without blanking it.
+    if (refreshing || (loading && !profile)) return <TeacherProfileSkeleton sections={SKELETON} />;
+    if (!profile) return <SubjectsError message={error || 'Something went wrong.'} onRetry={fetchProfile} />;
 
-  const { personal_info: p, professional_info: pro, organization_info: org } = profile;
-
-  // A clean, compact list in the website's colours (./profileLook): the head
-  // card (photo — tap it to change it — name, "Teacher · Employee ID", the
-  // school), then each section's slim rows.
-  return (
-    <SitePage>
-      <DocHeader title="Profile" />
+    const { personal_info: p, professional_info: pro, organization_info: org } = profile;
+    return (
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.scroll}
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
+        refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <ProfileHead
+        <TeacherHead
           image={p.image}
-          initial={(p.name?.charAt(0) ?? 'T').toUpperCase()}
+          initial={(p.name?.charAt(0) || 'T').toUpperCase()}
           name={val(p.name)}
-          line={hasVal(pro.employee_id) ? `Teacher · Employee ID ${val(pro.employee_id)}` : 'Teacher'}
-          sub={hasVal(org?.name) ? val(org.name) : null}
+          employeeId={hasVal(pro.employee_id) ? val(pro.employee_id) : null}
+          school={hasVal(org?.name) ? val(org.name) : null}
+          classes={classTeacherOf(profile.assignments?.classes)}
           onPhotoPress={choosePhoto}
           uploading={uploading}
         />
-
         {SECTIONS.map(sec => (
-          <DetailGroup
-            key={sec.title}
-            title={sec.title}
-            rows={sec.rows
-              .map(([label, get]) => [label, get(profile)] as [string, any])
-              .filter(([, v]) => hasVal(v))
-              .map(([label, v]) => [label, val(v)] as [string, string])}
-          />
+          <FieldCard key={sec.title} title={sec.title} fields={fieldsOf(sec.rows, profile)} />
         ))}
       </ScrollView>
+    );
+  };
+
+  return (
+    <SitePage>
+      <AttendanceHeader title="Profile" onBack={() => navigation.goBack()} />
+      {content()}
 
       <PassportPhoto
         uri={picked?.uri ?? null}
@@ -234,5 +246,5 @@ const TeacherProfileScreen = () => {
 export default TeacherProfileScreen;
 
 const s = StyleSheet.create({
-  scroll: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 20 },
+  scroll: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 40, gap: 14 },
 });

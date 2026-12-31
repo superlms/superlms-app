@@ -1,13 +1,12 @@
 import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import VectorIcon from '../../components/VectorIcon';
-import { UploadStatus } from '../../components/TransferToast';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { FONT_HEADING } from '../../utils/appFont';
 import { SITE } from '../more/siteLook';
 
 /**
- * The Profile page's pieces (student and teacher): a clean, compact list in
- * the website's colours — the look the user picked on 2026-11-28.
+ * The student's Profile's pieces: a clean, compact list in the website's
+ * colours — the look the user picked on 2026-11-28. The teacher's has its own
+ * (./teacherProfileLook).
  *
  *   ┌──────────────────────────────────┐
  *   │ (photo)  AARAV SHARMA            │
@@ -18,10 +17,10 @@ import { SITE } from '../more/siteLook';
  *    Mobile                  98xxxx14
  *    Date of birth         12/05/2017
  *
- * The head: one white card, the photo on the left (a teacher's with a camera
- * mark, to change it), the name in the display face, a teal line and a grey
- * one. Each section: a small grey heading over a white card of slim rows —
- * the field's name on the left, its value on the right.
+ * The head: one white card, the photo on the left, the name in the display
+ * face, a teal line and a grey one. Each section: a small grey heading over a
+ * white card of slim rows — the field's name on the left, its value on the
+ * right.
  */
 
 export const ProfileHead = ({
@@ -30,21 +29,16 @@ export const ProfileHead = ({
   name,
   line,
   sub,
-  onPhotoPress,
-  uploading,
 }: {
   image?: string | null;
   initial: string;
   name: string;
-  /** Teal, under the name: "Class 2 A · Roll 12", "Teacher · Employee ID 7". */
+  /** Teal, under the name: "Class 2 A · Roll 12". */
   line?: string | null;
   /** Grey, under that: the school. */
   sub?: string | null;
-  /** A teacher changes their photo from here: the camera mark shows. */
-  onPhotoPress?: () => void;
-  uploading?: boolean;
-}) => {
-  const photo = (
+}) => (
+  <View style={[s.card, s.head]}>
     <View style={s.photoRing}>
       {image ? (
         <Image source={{ uri: image }} style={s.photo} />
@@ -53,42 +47,24 @@ export const ProfileHead = ({
           <Text style={s.photoInitial}>{initial}</Text>
         </View>
       )}
-      {uploading && <UploadStatus compact color={SITE.white} style={[s.photo, s.photoBusy]} />}
     </View>
-  );
-
-  return (
-    <View style={[s.card, s.head]}>
-      {onPhotoPress ? (
-        <TouchableOpacity activeOpacity={0.85} onPress={onPhotoPress} disabled={uploading}>
-          {photo}
-          {!uploading && (
-            <View style={s.camera}>
-              <VectorIcon iconSet="Ionicons" iconName="camera" size={12} color={SITE.white} />
-            </View>
-          )}
-        </TouchableOpacity>
-      ) : (
-        photo
-      )}
-      <View style={s.headText}>
-        <Text style={s.name} numberOfLines={2}>
-          {name}
+    <View style={s.headText}>
+      <Text style={s.name} numberOfLines={2}>
+        {name}
+      </Text>
+      {!!line && (
+        <Text style={s.line} numberOfLines={1}>
+          {line}
         </Text>
-        {!!line && (
-          <Text style={s.line} numberOfLines={1}>
-            {line}
-          </Text>
-        )}
-        {!!sub && (
-          <Text style={s.sub} numberOfLines={1}>
-            {sub}
-          </Text>
-        )}
-      </View>
+      )}
+      {!!sub && (
+        <Text style={s.sub} numberOfLines={1}>
+          {sub}
+        </Text>
+      )}
     </View>
-  );
-};
+  </View>
+);
 
 /** A section: its heading, then one card of slim rows (empty rows already left out). */
 export const DetailGroup = ({ title, rows }: { title: string; rows: [string, string][] }) =>
@@ -125,27 +101,6 @@ const s = StyleSheet.create({
   photo: { width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2, resizeMode: 'cover' },
   photoEmpty: { backgroundColor: SITE.teal50, alignItems: 'center', justifyContent: 'center' },
   photoInitial: { fontFamily: FONT_HEADING, fontSize: 28, fontWeight: '800', color: SITE.teal700 },
-  photoBusy: {
-    position: 'absolute',
-    top: 3,
-    left: 3,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  camera: {
-    position: 'absolute',
-    right: -1,
-    bottom: -1,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2,
-    borderColor: SITE.white,
-    backgroundColor: SITE.teal,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   headText: { flex: 1, gap: 3 },
   name: {
     fontFamily: FONT_HEADING,
