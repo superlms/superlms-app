@@ -35,6 +35,29 @@ const resolveFileUrl = (url?: string | null): string | undefined => {
 export const allMarked = (students: MarkStudent[]) =>
   students.length > 0 && students.every(st => st.status !== null);
 
+/**
+ * A holiday is the whole class's, never mixed with present or absent (user's
+ * ask of 2026-12-31). What a student can be marked goes by the others: with one
+ * of them present or absent, not holiday; with holidays only, nothing but
+ * holiday. "Mark all" changes the class from one to the other.
+ */
+export const markRules = (students: MarkStudent[]) => {
+  const holidays = students.filter(st => st.status === 'holiday').length;
+  const attended = students.filter(st => st.status === 'present' || st.status === 'absent').length;
+  return {
+    /** Both are there: a day saved before this rule. */
+    mixed: holidays > 0 && attended > 0,
+    holidays,
+    attended,
+    canMark: (student: MarkStudent, status: AttendanceStatus) => {
+      const own = student.status;
+      const othersAttended = attended - (own === 'present' || own === 'absent' ? 1 : 0);
+      if (status === 'holiday') return othersAttended === 0;
+      return othersAttended > 0 || holidays - (own === 'holiday' ? 1 : 0) === 0;
+    },
+  };
+};
+
 // ── Student photo with first-letter fallback ──
 // Decoded at the avatar's size (resizeMethod "resize"): students' photos are
 // full camera shots (4000 px), and a class of them decoded whole ran out of

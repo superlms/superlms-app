@@ -39,6 +39,7 @@ import {
   StudentSkeleton,
   StudentWho,
   allMarked,
+  markRules,
   type MarkStudent,
 } from './markAttendanceUi';
 
@@ -98,11 +99,13 @@ const StudentRow = ({
   student,
   first,
   last,
+  canMark,
   onChange,
 }: {
   student: MarkStudent;
   first: boolean;
   last: boolean;
+  canMark: (student: MarkStudent, status: AttendanceStatus) => boolean;
   onChange: (status: AttendanceStatus) => void;
 }) => (
   <View style={[s.rowCard, first && s.rowFirst, last && s.rowLast]}>
@@ -112,17 +115,19 @@ const StudentRow = ({
         {STATUS_ORDER.map(st => {
           const active = student.status === st;
           const cfg = STATUS_CONFIG[st];
+          const off = !active && !canMark(student, st);
           return (
             <TouchableOpacity
               key={st}
               activeOpacity={0.7}
               hitSlop={{ top: 6, bottom: 6 }}
+              disabled={off}
               onPress={() => onChange(st)}
               accessibilityRole="button"
               accessibilityLabel={`${student.name}: ${cfg.full}`}
-              accessibilityState={{ selected: active }}
+              accessibilityState={{ selected: active, disabled: off }}
               // The chosen one in a light tint of its colour.
-              style={[s.toggle, active && { backgroundColor: cfg.bg, borderColor: cfg.color }]}
+              style={[s.toggle, active && { backgroundColor: cfg.bg, borderColor: cfg.color }, off && s.toggleOff]}
             >
               <Text style={[s.toggleText, active && { color: cfg.color }]}>{cfg.short}</Text>
             </TouchableOpacity>
@@ -210,7 +215,9 @@ const MarkAttendanceScreen = ({ navigation }: any) => {
     () => (selectedClass?.students ?? []).filter(st => st.fee_locked),
     [selectedClass],
   );
-  const canContinue = allMarked(students);
+  // Holiday or present / absent, not both in one class.
+  const rules = useMemo(() => markRules(students), [students]);
+  const canContinue = allMarked(students) && !rules.mixed;
   const left = students.filter(st => st.status === null).length;
 
   // ── Load the teacher's classes + students for the chosen date ──
@@ -377,6 +384,15 @@ const MarkAttendanceScreen = ({ navigation }: any) => {
               </TouchableOpacity>
             ))}
           </View>
+          {(rules.holidays > 0 || rules.attended > 0) && (
+            <Text style={s.rule}>
+              {rules.mixed
+                ? 'Holiday is for the whole class: mark the students on holiday present or absent, or mark all as Holiday.'
+                : rules.holidays > 0
+                ? 'Holiday is for the whole class. To take attendance, mark all as Present or Absent first.'
+                : 'Holiday is for the whole class: use Mark all.'}
+            </Text>
+          )}
         </ClassCard>
       )}
       {feeLocked.length > 0 && (
@@ -399,7 +415,9 @@ const MarkAttendanceScreen = ({ navigation }: any) => {
       <View style={s.footer}>
         {!canContinue && (
           <Text style={s.footerHint}>
-            Mark {left} more {left === 1 ? 'student' : 'students'} to continue
+            {left > 0
+              ? `Mark ${left} more ${left === 1 ? 'student' : 'students'} to continue`
+              : 'A class cannot be part holiday, part present or absent'}
           </Text>
         )}
         <TouchableOpacity
@@ -493,6 +511,7 @@ const MarkAttendanceScreen = ({ navigation }: any) => {
             student={item}
             first={index === 0}
             last={index === students.length - 1}
+            canMark={rules.canMark}
             onChange={st => setStatus(item.id, st)}
           />
         )}
@@ -638,6 +657,7 @@ const s = StyleSheet.create({
     borderColor: SITE.line,
     backgroundColor: SITE.white,
   },
+  rule: { marginTop: 12, fontSize: 12, lineHeight: 17, color: SITE.muted },
   markAllText: { fontSize: 13, fontWeight: '600', color: SITE.teal700 },
 
   // Students left out till they pay the platform fee in the app
@@ -673,6 +693,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  toggleOff: { opacity: 0.35 },
   toggleText: { fontSize: 13, fontWeight: '700', color: SITE.hint },
 
   empty: { textAlign: 'center', fontSize: 14, color: SITE.muted, paddingVertical: 30 },

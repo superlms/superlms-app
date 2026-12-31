@@ -168,3 +168,45 @@ test('back from the review without saving keeps the marks', async () => {
   expect(app.texts()).not.toContain('Mark 2 more students to continue');
   expect(m.getStudentsForAttendance).toHaveBeenCalledTimes(1);
 });
+
+test('a holiday is for the whole class, never mixed with present or absent', async () => {
+  m.getStudentsForAttendance.mockResolvedValue(day('not_marked', 'not_marked', 'not_marked'));
+  const app = await open();
+  const off = (id: number, status: string) =>
+    app.tree.root.findAllByType(TouchableOpacity)
+      .find(b => b.props.accessibilityLabel === `Student ${id} (A): ${status}`)!.props.disabled;
+
+  // All on holiday: nobody can be marked present or absent on their own.
+  await app.press('Mark all as Holiday');
+  expect([off(1, 'Present'), off(1, 'Absent'), off(1, 'Holiday')]).toEqual([true, true, false]);
+
+  // Mark all takes the class back to attendance; then nobody can be on holiday.
+  await app.press('Mark all as Present');
+  expect([off(1, 'Present'), off(1, 'Absent'), off(1, 'Holiday')]).toEqual([false, false, true]);
+  await app.press('Student 2 (A): Absent');
+  await submit(app);
+  expect(m.submitAttendance.mock.calls[0][1].map(a => a.status)).toEqual([1, 0, 1]);
+});
+
+test('the first student marked by mistake can still be changed; the rest follow them', async () => {
+  m.getStudentsForAttendance.mockResolvedValue(day('not_marked', 'not_marked'));
+  const app = await open();
+  const off = (id: number, status: string) =>
+    app.tree.root.findAllByType(TouchableOpacity)
+      .find(b => b.props.accessibilityLabel === `Student ${id} (A): ${status}`)!.props.disabled;
+  await app.press('Student 1 (A): Holiday');
+  expect([off(1, 'Present'), off(2, 'Present'), off(2, 'Holiday')]).toEqual([false, true, false]);
+  await app.press('Student 1 (A): Present');
+  expect([off(1, 'Holiday'), off(2, 'Present'), off(2, 'Holiday')]).toEqual([false, false, true]);
+});
+
+test('a day saved mixed before cannot go on till it is put right', async () => {
+  m.getStudentsForAttendance.mockResolvedValue(day('present', 'holiday', 'absent'));
+  const app = await open();
+  await app.press('Edit attendance');
+  const cont = () => app.tree.root.findAllByType(TouchableOpacity)
+    .find(b => b.findAllByType(Text).some(t => t.props.children === 'Continue'))!.props.disabled;
+  expect(cont()).toBe(true);
+  await app.press('Student 2 (A): Absent');
+  expect(cont()).toBe(false);
+});
