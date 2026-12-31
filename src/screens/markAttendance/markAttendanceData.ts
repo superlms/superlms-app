@@ -42,6 +42,10 @@ export const STATUS_CONFIG: Record<
   },
 };
 
+// When attendance was last saved from the review (ms) — Mark Attendance, still
+// open under it, then starts afresh when next opened.
+export const lastSave = { at: 0 };
+
 export const STATUS_ORDER: AttendanceStatus[] = ['present', 'absent', 'holiday'];
 
 // DB tinyint code for each status (matches the backend status map).

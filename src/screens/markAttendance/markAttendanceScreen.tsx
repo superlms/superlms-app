@@ -12,6 +12,7 @@ import {
   STATUS_CONFIG,
   formatLong,
   isSundayIso,
+  lastSave,
   sessionStartIso,
   toIso,
 } from './markAttendanceData';
@@ -34,22 +35,21 @@ import AttendanceDateSheet from './AttendanceDateSheet';
 import {
   ClassCard,
   ClassCardSkeleton,
-  ReviewContent,
-  ReviewSkeleton,
+  MarkedContent,
   StudentSkeleton,
   StudentWho,
   allMarked,
-  reviewGroups,
   type MarkStudent,
 } from './markAttendanceUi';
 
 /**
  * Mark Attendance, in the sign-in screens' look (user's ask of 2026-12-28): the
  * white page with its soft teal and olive glow, the date in a pill at the top,
- * then the class — its figures as they are marked, over a card of students. A class already marked for that day opens on its
- * review, with Edit in the header to change it. Otherwise each student is
- * marked P / A / H (or all at once), and Continue — once every student is
- * marked — leads on to the review, where it is submitted.
+ * then the class — its figures as they are marked, over a card of students.
+ * Each student is marked P / A / H (or all at once), and Continue — once every
+ * student is marked — leads on to the review, where it is submitted. A class
+ * already marked for that day shows its figures — a tap on one lists its
+ * students — and says so below, with Edit attendance (user's ask of 2026-12-31).
  */
 
 const STATUS_ORDER: AttendanceStatus[] = ['present', 'absent', 'holiday'];
@@ -83,17 +83,18 @@ const markable = (c: AttendanceClass | null) =>
 
 const toMarkStudent = (st: AttendanceStudent): MarkStudent => ({
   id: st.student_id,
-  rollNo: String(st.roll_no ?? ''),
   admissionNo: String(st.admission_no ?? ''),
   // Aarav Sharma (A)
   name: sectionLetter(st.section_name) ? `${st.full_name} (${sectionLetter(st.section_name)})` : st.full_name,
+  fatherName: String(st.father_name ?? '').trim(),
   photo: st.photo ?? null,
   status: mapStatus(st.attendance),
 });
 
 // ── One student ──────────────────────────────────────────────────────────────
 //   (photo)  Aarav Sharma                          (P) (A) (H)
-//            Roll 12 · 2024/0012
+//            Adm. No. 2024/0012
+//            Father: Rakesh Sharma
 // The rows make one card between them: the first and last round its corners.
 const StudentRow = ({
   student,
@@ -175,7 +176,7 @@ const MarkSkeleton = ({ pills, rows }: { pills: number; rows: number }) => {
   );
 };
 
-const MarkAttendanceScreen = ({ navigation, route }: any) => {
+const MarkAttendanceScreen = ({ navigation }: any) => {
   // Any day of the session, from 1 April up to today; it opens on today.
   const [today, setToday] = useState(() => toIso(new Date()));
   const [selectedDate, setSelectedDate] = useState<string>(today);
@@ -205,7 +206,7 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
     () => !!selectedClass?.students.some(st => mapStatus(st.attendance) !== null),
     [selectedClass],
   );
-  const reviewing = alreadyMarked && !editing;
+  const showMarked = alreadyMarked && !editing;
   // Students who have not paid the platform fee in the app: not marked till they pay.
   const feeLocked = useMemo(
     () => (selectedClass?.students ?? []).filter(st => st.fee_locked),
@@ -253,16 +254,6 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
     loadClasses(selectedDate);
   }, [selectedDate, sunday, loadClasses]);
 
-  // Back from the review with the day saved: reload it, opening on its review.
-  const submitted = route?.params?.submitted;
-  const handledSubmit = useRef(submitted);
-  useEffect(() => {
-    if (!submitted || submitted === handledSubmit.current) return;
-    handledSubmit.current = submitted;
-    setEditing(false);
-    loadClasses(selectedDate, true);
-  }, [submitted, selectedDate, loadClasses]);
-
   // Opened again from the bottom tabs or the drawer: start over on today, as a
   // fresh screen — not the day, class or unsaved marks left behind.
   const startFresh = () => {
@@ -279,11 +270,12 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
     }
   };
 
-  // Back from the review, the marks are kept (a save reloads above); coming
-  // back from anywhere else starts afresh. The first focus is the mount,
-  // already loading above.
+  // Back from the review, the marks are kept; coming back from anywhere else
+  // starts afresh — as after a save, which leads to the dashboard. The first
+  // focus is the mount, already loading above.
   const focusedOnce = useRef(false);
   const inReview = useRef(false);
+  const savesSeen = useRef(0); // lastSave when the review was opened
   useFocusLoad(() => {
     if (!focusedOnce.current) {
       focusedOnce.current = true;
@@ -291,7 +283,7 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
     }
     if (inReview.current) {
       inReview.current = false;
-      return;
+      if (lastSave.at === savesSeen.current) return; // nothing saved there
     }
     startFresh();
   });
@@ -314,7 +306,7 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
   const markAll = (status: AttendanceStatus) =>
     setStudents(prev => prev.map(st => ({ ...st, status })));
 
-  // Leave editing without saving: back to the saved review.
+  // Leave editing without saving: back to the "already marked" page.
   const cancelEdit = () => {
     setStudents(markable(selectedClass));
     setEditing(false);
@@ -322,11 +314,11 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
 
   const openReview = () => {
     inReview.current = true;
+    savesSeen.current = lastSave.at;
     navigation.navigate('MarkAttendanceReview', {
       date: selectedDate,
       classLabel,
       students,
-      returnKey: route?.key,
     });
   };
 
@@ -437,18 +429,10 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
       );
     }
 
-    // The first load and a pull to refresh show the skeleton of what is on
-    // screen — the review of a marked class, or the marking list — with as many
-    // rows as the class has.
+    // The first load and a pull to refresh show the marking list's skeleton,
+    // with as many rows as the class has.
     if (loading || refreshing) {
-      return reviewing ? (
-        <View style={s.list}>
-          {classes.length > 1 && <PillsSkeleton count={classes.length} />}
-          <ReviewSkeleton groups={reviewGroups(students).map(g => g.list.length)} />
-        </View>
-      ) : (
-        <MarkSkeleton pills={classes.length} rows={students.length} />
-      );
+      return <MarkSkeleton pills={classes.length} rows={students.length} />;
     }
 
     if (error) {
@@ -478,7 +462,7 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
       );
     }
 
-    if (reviewing) {
+    if (showMarked) {
       return (
         <ScrollView
           contentContainerStyle={s.list}
@@ -486,7 +470,13 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
           refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
           {classes.length > 1 && <View style={s.pillsGap}>{renderClassPills()}</View>}
-          <ReviewContent date={selectedDate} classLabel={classLabel} students={students} />
+          <MarkedContent
+            key={`${selectedDate}:${selectedClassId}`}
+            date={selectedDate}
+            classLabel={classLabel}
+            students={students}
+            onEdit={() => setEditing(true)}
+          />
           <BarSpace />
         </ScrollView>
       );
@@ -523,20 +513,17 @@ const MarkAttendanceScreen = ({ navigation, route }: any) => {
     );
   };
 
-  // Edit on a saved review; while editing it, a cross to leave without saving.
+  // While editing a day already marked, a cross to leave without saving.
   const settled = !sunday && !loading && !refreshing && !error && students.length > 0;
-  const headerAction = !settled
-    ? undefined
-    : reviewing
-    ? { icon: 'create-outline', label: 'Edit attendance', onPress: () => setEditing(true) }
-    : alreadyMarked
-    ? { icon: 'close', label: 'Leave without saving', onPress: cancelEdit }
-    : undefined;
+  const headerAction =
+    settled && alreadyMarked && editing
+      ? { icon: 'close', label: 'Leave without saving', onPress: cancelEdit }
+      : undefined;
 
   return (
     <SitePage>
       <AttendanceHeader
-        title={reviewing ? 'Review Attendance' : 'Mark Attendance'}
+        title={alreadyMarked && editing ? 'Edit Attendance' : 'Mark Attendance'}
         onBack={() => navigation.goBack()}
         right={headerAction}
       />

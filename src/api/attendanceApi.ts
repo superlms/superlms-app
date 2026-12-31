@@ -53,6 +53,7 @@ export interface AttendanceStudent {
   roll_no: string | number | null;
   admission_no?: string | number | null;
   full_name: string;
+  father_name?: string | null;
   photo: string | null;
   standard_id: number;
   section_id: number | null;

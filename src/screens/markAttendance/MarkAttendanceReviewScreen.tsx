@@ -5,8 +5,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { CommonActions } from '@react-navigation/native';
-import { STATUS_CODE, formatLong } from './markAttendanceData';
+import { STATUS_CODE, formatLong, lastSave } from './markAttendanceData';
 import { attendanceErrorMessage, submitAttendance } from '../../api/attendanceApi';
 import { AppDialog, AppAlert } from '../../components/AppDialog';
 import { AttendanceHeader } from '../attendance/attendanceLook';
@@ -17,14 +16,13 @@ import SavingButton, { saveStateOf } from '../../components/SavingButton';
 /**
  * Before attendance is saved, in the sign-in screens' look as Mark Attendance is:
  * the class and its figures for the day, a card of students each for Present,
- * Absent and Holiday, and Submit attendance after the last of them.
+ * Absent and Holiday, and Submit attendance after the last of them. Once saved,
+ * a popup says so and leads to the dashboard.
  */
 const MarkAttendanceReviewScreen = ({ navigation, route }: any) => {
   const date: string = route?.params?.date;
   const classLabel: string = route?.params?.classLabel ?? '';
   const students: MarkStudent[] = route?.params?.students ?? [];
-  // The Mark Attendance screen this came from, told when the day is saved.
-  const returnKey: string | undefined = route?.params?.returnKey;
 
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -49,6 +47,7 @@ const MarkAttendanceReviewScreen = ({ navigation, route }: any) => {
             : [],
         ),
       );
+      lastSave.at = Date.now();
       setSubmitted(true);
     } catch (e: any) {
       AppAlert.alert('Submit failed', attendanceErrorMessage(e));
@@ -57,13 +56,15 @@ const MarkAttendanceReviewScreen = ({ navigation, route }: any) => {
     }
   };
 
-  // Back to Mark Attendance, told the day was saved so it opens on its review.
+  // On to the dashboard.
   const finish = () => {
     setSubmitted(false);
-    if (returnKey) {
-      navigation.dispatch({ ...CommonActions.setParams({ submitted: Date.now() }), source: returnKey });
-    }
-    navigation.goBack();
+    navigation.navigate({
+      name: 'DrawerRoot',
+      params: { screen: 'MainTabs', params: { userRole: 'teacher', screen: 'Dashboard' } },
+      merge: true, // the drawer keeps the role it was opened with
+      pop: true,
+    });
   };
 
   return (

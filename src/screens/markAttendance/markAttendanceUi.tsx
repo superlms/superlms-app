@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import VectorIcon from '../../components/VectorIcon';
 import { FONT_HEADING } from '../../utils/appFont';
 import { SITE } from '../more/siteLook';
 import constant from '../../utils/constant';
@@ -15,9 +16,9 @@ import { STATUS_CONFIG, formatLong, type AttendanceStatus } from './markAttendan
 
 export interface MarkStudent {
   id: number; // student_detail_id
-  rollNo: string;
   admissionNo: string;
   name: string;
+  fatherName: string;
   photo: string | null;
   /** null until the teacher marks them. */
   status: AttendanceStatus | null;
@@ -71,7 +72,7 @@ export const Avatar = ({ name, photo }: { name: string; photo: string | null }) 
 
 // ── A class's figures ────────────────────────────────────────────────────────
 // Present first, then absent, then holiday; anyone not marked yet comes last.
-type GroupKey = AttendanceStatus | 'unmarked';
+export type GroupKey = AttendanceStatus | 'unmarked';
 const GROUP_ORDER: GroupKey[] = ['present', 'absent', 'holiday', 'unmarked'];
 
 const UNMARKED = { full: 'Not marked', color: SITE.muted, bg: '#f4f7f6' };
@@ -87,17 +88,22 @@ export const reviewGroups = (students: MarkStudent[]) =>
 //   18 of 32 marked
 //   ▬▬▬▬▬▬▬▬▬▬──────
 //   [12 Present] [4 Absent] [2 Holiday] [14 Left]
+// With onSelect, a figure is tapped to list its students (`selected` is the open one).
 export const ClassCard = ({
   kicker,
   big,
   rest,
   students,
+  selected,
+  onSelect,
   children,
 }: {
   kicker: string;
   big: string;
   rest: string;
   students: MarkStudent[];
+  selected?: GroupKey | null;
+  onSelect?: (key: GroupKey) => void;
   children?: React.ReactNode;
 }) => {
   const count = (key: GroupKey) => students.filter(st => (st.status ?? 'unmarked') === key).length;
@@ -126,14 +132,44 @@ export const ClassCard = ({
         {left > 0 && <View style={{ flex: left }} />}
       </View>
       <View style={s.tiles}>
-        {tiles.map(k => (
-          <View key={k} style={[s.tile, { backgroundColor: groupLook(k).bg }]}>
-            <Text style={[s.tileValue, { color: groupLook(k).color }]}>{count(k)}</Text>
-            <Text style={s.tileLabel} numberOfLines={1}>
-              {k === 'unmarked' ? 'Left' : groupLook(k).full}
-            </Text>
-          </View>
-        ))}
+        {tiles.map(k => {
+          const look = groupLook(k);
+          const label = k === 'unmarked' ? 'Left' : look.full;
+          const inside = (
+            <>
+              <Text style={[s.tileValue, { color: look.color }]}>{count(k)}</Text>
+              <Text style={s.tileLabel} numberOfLines={1}>
+                {label}
+              </Text>
+            </>
+          );
+          if (!onSelect) {
+            return (
+              <View key={k} style={[s.tile, { backgroundColor: look.bg }]}>
+                {inside}
+              </View>
+            );
+          }
+          const open = selected === k;
+          const none = count(k) === 0;
+          return (
+            <TouchableOpacity
+              key={k}
+              activeOpacity={0.7}
+              disabled={none}
+              onPress={() => onSelect(k)}
+              accessibilityRole="button"
+              accessibilityLabel={`${label}: ${count(k)}`}
+              accessibilityState={{ expanded: open, disabled: none }}
+              style={[s.tile, s.tileTap, { backgroundColor: look.bg }, open && { borderColor: look.color }]}
+            >
+              {inside}
+              <View style={none && s.unseen}>
+                <VectorIcon iconSet="Ionicons" iconName={open ? 'chevron-up' : 'chevron-down'} size={13} color={look.color} />
+              </View>
+            </TouchableOpacity>
+          );
+        })}
       </View>
       {children}
     </View>
@@ -142,7 +178,7 @@ export const ClassCard = ({
 
 const BAR: Record<AttendanceStatus, string> = { present: SITE.teal, absent: '#f0506e', holiday: SITE.olive };
 
-// ── A student's photo, name, and roll and admission numbers ──────────────────
+// ── A student's photo, name, admission number and father's name ─────────────
 export const StudentWho = ({ student }: { student: MarkStudent }) => (
   <>
     <Avatar name={student.name} photo={student.photo} />
@@ -151,10 +187,92 @@ export const StudentWho = ({ student }: { student: MarkStudent }) => (
         {student.name}
       </Text>
       <Text style={s.meta} numberOfLines={1}>
-        {`Roll ${student.rollNo || '—'} · ${student.admissionNo || '—'}`}
+        {`Adm. No. ${student.admissionNo || '—'}`}
+      </Text>
+      <Text style={s.meta} numberOfLines={1}>
+        {`Father: ${student.fatherName || '—'}`}
       </Text>
     </View>
   </>
+);
+
+// ── A status and its students ────────────────────────────────────────────────
+export const GroupCard = ({ group, list }: { group: GroupKey; list: MarkStudent[] }) => (
+  <View style={[s.card, s.groupCard]}>
+    <View style={s.groupHead}>
+      <Text style={s.groupTitle}>{groupLook(group).full}</Text>
+      <View style={[s.pill, { backgroundColor: groupLook(group).bg }]}>
+        <Text style={[s.pillText, { color: groupLook(group).color }]}>{list.length}</Text>
+      </View>
+    </View>
+    {list.map((st, i) => (
+      <View key={st.id} style={[s.row, i < list.length - 1 && s.rowDivider]}>
+        <StudentWho student={st} />
+      </View>
+    ))}
+  </View>
+);
+
+// ── A class already marked ───────────────────────────────────────────────────
+// Its figures — a tap on one lists its students — then, as the Super Admin
+// panel's empty screens are (x-empty-state): a small picture, a title, a line
+// and the next step as a pill.
+export const MarkedContent = ({
+  date,
+  classLabel,
+  students,
+  onEdit,
+}: {
+  date: string;
+  classLabel: string;
+  students: MarkStudent[];
+  onEdit: () => void;
+}) => {
+  const [open, setOpen] = useState<GroupKey | null>(null);
+  const shown = reviewGroups(students).find(g => g.key === open);
+  return (
+    <View style={s.stack}>
+      <ClassCard
+        kicker={[classLabel, formatLong(date)].filter(Boolean).join(' · ')}
+        big={String(students.length)}
+        rest={students.length === 1 ? 'student' : 'students'}
+        students={students}
+        selected={open}
+        onSelect={key => setOpen(prev => (prev === key ? null : key))}
+      />
+      {shown && <GroupCard group={shown.key} list={shown.list} />}
+
+      <View style={[s.card, s.marked]}>
+        <MarkedArt />
+        <Text style={s.markedTitle}>Attendance already marked</Text>
+        <Text style={s.markedText}>To change a student's attendance for this day, edit it.</Text>
+        <TouchableOpacity style={s.editBtn} activeOpacity={0.85} onPress={onEdit} accessibilityRole="button">
+          <VectorIcon iconSet="Ionicons" iconName="create-outline" size={17} color={SITE.white} />
+          <Text style={s.editText}>Edit attendance</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+};
+
+// The panels' empty-screen picture (EmptyStateArt), with a tick for its badge.
+const MarkedArt = () => (
+  <View style={s.art}>
+    <View style={s.artDisc} />
+    <View style={[s.artCard, s.artBack]} />
+    <View style={[s.artCard, s.artFront]}>
+      <View style={s.artFace}>
+        <VectorIcon iconSet="Ionicons" iconName="person" size={13} color={SITE.teal} />
+      </View>
+      <View style={s.artLines}>
+        <View style={s.artLine} />
+        <View style={[s.artLine, s.artLineShort]} />
+      </View>
+    </View>
+    <View style={s.artBadge}>
+      <VectorIcon iconSet="Ionicons" iconName="checkmark" size={16} color={SITE.white} />
+    </View>
+  </View>
 );
 
 // ── The review ───────────────────────────────────────────────────────────────
@@ -176,19 +294,7 @@ export const ReviewContent = ({
     />
 
     {reviewGroups(students).map(g => (
-      <View key={g.key} style={[s.card, s.groupCard]}>
-        <View style={s.groupHead}>
-          <Text style={s.groupTitle}>{groupLook(g.key).full}</Text>
-          <View style={[s.pill, { backgroundColor: groupLook(g.key).bg }]}>
-            <Text style={[s.pillText, { color: groupLook(g.key).color }]}>{g.list.length}</Text>
-          </View>
-        </View>
-        {g.list.map((st, i) => (
-          <View key={st.id} style={[s.row, i < g.list.length - 1 && s.rowDivider]}>
-            <StudentWho student={st} />
-          </View>
-        ))}
-      </View>
+      <GroupCard key={g.key} group={g.key} list={g.list} />
     ))}
   </View>
 );
@@ -200,6 +306,7 @@ export const StudentSkeleton = () => (
     <View style={s.skBody}>
       <Skeleton width="60%" height={14} />
       <Skeleton width="42%" height={11} />
+      <Skeleton width="52%" height={11} />
     </View>
   </>
 );
@@ -270,6 +377,8 @@ const s = StyleSheet.create({
   bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: SITE.teal100 },
   tiles: { flexDirection: 'row', gap: 8, marginTop: 14 },
   tile: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 10, borderRadius: 14 },
+  tileTap: { borderWidth: 1.5, borderColor: 'transparent' },
+  unseen: { opacity: 0 },
   tileValue: { fontFamily: FONT_HEADING, fontSize: 19, lineHeight: 24, fontWeight: '800', letterSpacing: -0.4 },
   tileLabel: { fontSize: 11.5, color: SITE.muted },
 
@@ -284,6 +393,62 @@ const s = StyleSheet.create({
   body: { flex: 1, gap: 2 },
   name: { fontSize: 14.5, fontWeight: '600', color: SITE.ink },
   meta: { fontSize: 12, color: SITE.muted },
+
+  // Already marked
+  marked: { alignItems: 'center', paddingTop: 22, paddingBottom: 28, paddingHorizontal: 20 },
+  markedTitle: { fontFamily: FONT_HEADING, fontSize: 17, fontWeight: '700', letterSpacing: -0.2, color: SITE.ink, textAlign: 'center' },
+  markedText: { marginTop: 6, fontSize: 13.5, lineHeight: 21, color: SITE.muted, textAlign: 'center' },
+  editBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    height: 46,
+    marginTop: 20,
+    paddingHorizontal: 24,
+    borderRadius: 999,
+    backgroundColor: SITE.teal,
+  },
+  editText: { fontSize: 14.5, fontWeight: '600', color: SITE.white },
+  art: { width: 168, height: 120, marginBottom: 18 },
+  artDisc: {
+    position: 'absolute',
+    left: 32,
+    top: 10,
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    borderWidth: 1,
+    borderColor: SITE.teal100,
+    backgroundColor: SITE.teal50,
+  },
+  artCard: { position: 'absolute', borderRadius: 11, borderWidth: 1.5, backgroundColor: SITE.white },
+  artBack: { left: 38, top: 30, width: 80, height: 48, borderColor: SITE.teal100, transform: [{ rotate: '-7deg' }] },
+  artFront: {
+    left: 50,
+    top: 44,
+    width: 84,
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 8,
+    borderColor: '#b1e6db',
+  },
+  artFace: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: SITE.teal100 },
+  artLines: { flex: 1, gap: 5 },
+  artLine: { height: 6, borderRadius: 3, backgroundColor: '#b1e6db' },
+  artLineShort: { width: '65%', height: 5, backgroundColor: SITE.teal100 },
+  artBadge: {
+    position: 'absolute',
+    left: 120,
+    top: 32,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: SITE.teal,
+  },
 
   // Loading
   skBig: { marginTop: 9, marginBottom: 13 },
