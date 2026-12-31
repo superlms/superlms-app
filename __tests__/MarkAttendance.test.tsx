@@ -115,11 +115,11 @@ beforeEach(() => {
   m.submitAttendance.mockResolvedValue({});
 });
 
-test('rows show the admission number and father name, not the roll; a save leads to the dashboard', async () => {
+test('rows show the admission number, not the roll or father name; a save leads to the dashboard', async () => {
   m.getStudentsForAttendance.mockResolvedValue(day('not_marked', 'not_marked'));
   const app = await open();
-  expect(app.texts()).toEqual(expect.arrayContaining(['Adm. No. A1', 'Father: Father 1']));
-  expect(app.texts().join()).not.toMatch(/Roll|R1/);
+  expect(app.texts()).toEqual(expect.arrayContaining(['Adm. No. A1']));
+  expect(app.texts().join()).not.toMatch(/Roll|R1|Father/);
 
   await app.press('Mark all as Present');
   m.getStudentsForAttendance.mockResolvedValue(day('present', 'present'));

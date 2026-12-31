@@ -18,7 +18,6 @@ export interface MarkStudent {
   id: number; // student_detail_id
   admissionNo: string;
   name: string;
-  fatherName: string;
   photo: string | null;
   /** null until the teacher marks them. */
   status: AttendanceStatus | null;
@@ -178,7 +177,7 @@ export const ClassCard = ({
 
 const BAR: Record<AttendanceStatus, string> = { present: SITE.teal, absent: '#f0506e', holiday: SITE.olive };
 
-// ── A student's photo, name, admission number and father's name ─────────────
+// ── A student's photo, name and admission number ────────────────────────────
 export const StudentWho = ({ student }: { student: MarkStudent }) => (
   <>
     <Avatar name={student.name} photo={student.photo} />
@@ -188,9 +187,6 @@ export const StudentWho = ({ student }: { student: MarkStudent }) => (
       </Text>
       <Text style={s.meta} numberOfLines={1}>
         {`Adm. No. ${student.admissionNo || '—'}`}
-      </Text>
-      <Text style={s.meta} numberOfLines={1}>
-        {`Father: ${student.fatherName || '—'}`}
       </Text>
     </View>
   </>
@@ -306,7 +302,6 @@ export const StudentSkeleton = () => (
     <View style={s.skBody}>
       <Skeleton width="60%" height={14} />
       <Skeleton width="42%" height={11} />
-      <Skeleton width="52%" height={11} />
     </View>
   </>
 );

@@ -86,7 +86,6 @@ const toMarkStudent = (st: AttendanceStudent): MarkStudent => ({
   admissionNo: String(st.admission_no ?? ''),
   // Aarav Sharma (A)
   name: sectionLetter(st.section_name) ? `${st.full_name} (${sectionLetter(st.section_name)})` : st.full_name,
-  fatherName: String(st.father_name ?? '').trim(),
   photo: st.photo ?? null,
   status: mapStatus(st.attendance),
 });
@@ -94,7 +93,6 @@ const toMarkStudent = (st: AttendanceStudent): MarkStudent => ({
 // ── One student ──────────────────────────────────────────────────────────────
 //   (photo)  Aarav Sharma                          (P) (A) (H)
 //            Adm. No. 2024/0012
-//            Father: Rakesh Sharma
 // The rows make one card between them: the first and last round its corners.
 const StudentRow = ({
   student,
