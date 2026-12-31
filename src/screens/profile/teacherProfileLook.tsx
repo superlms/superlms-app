@@ -17,19 +17,15 @@ export const TeacherHead = ({
   image,
   initial,
   name,
-  employeeId,
-  school,
-  classes,
+  username,
   onPhotoPress,
   uploading,
 }: {
   image?: string | null;
   initial: string;
   name: string;
-  employeeId?: string | null;
-  school?: string | null;
-  /** The classes they are class teacher of: "10th (Section A)". */
-  classes: string[];
+  /** What they sign in with. */
+  username?: string | null;
   onPhotoPress: () => void;
   uploading: boolean;
 }) => (
@@ -61,32 +57,11 @@ export const TeacherHead = ({
     <Text style={s.name} numberOfLines={2}>
       {name}
     </Text>
-    {!!school && (
-      <Text style={s.school} numberOfLines={2}>
-        {school}
+    {!!username && (
+      <Text style={s.username} numberOfLines={1}>
+        {username}
       </Text>
     )}
-    <View style={s.chips}>
-      <Chip text="Teacher" />
-      {!!employeeId && <Chip text={`Employee ID ${employeeId}`} />}
-    </View>
-
-    {classes.length > 0 && (
-      <View style={s.classes}>
-        <Text style={s.label}>Class teacher of</Text>
-        <View style={s.chips}>
-          {classes.map(c => (
-            <Chip key={c} text={c} />
-          ))}
-        </View>
-      </View>
-    )}
-  </View>
-);
-
-const Chip = ({ text }: { text: string }) => (
-  <View style={s.chip}>
-    <Text style={s.chipText}>{text}</Text>
   </View>
 );
 
@@ -142,11 +117,7 @@ export const TeacherProfileSkeleton = ({ sections }: { sections: { title: string
     <View style={[s.card, s.head]}>
       <Skeleton width={PHOTO + 8} height={PHOTO + 8} radius={PHOTO / 2 + 4} />
       <Skeleton width={170} height={20} style={s.skName} />
-      <Skeleton width={130} height={13} style={s.skSchool} />
-      <View style={s.chips}>
-        <Skeleton width={72} height={26} radius={13} />
-        <Skeleton width={120} height={26} radius={13} />
-      </View>
+      <Skeleton width={130} height={13} style={s.skUsername} />
     </View>
     {sections.map(sec => (
       <View key={sec.title} style={[s.card, s.section]}>
@@ -215,24 +186,7 @@ const s = StyleSheet.create({
     letterSpacing: -0.5,
     color: SITE.ink,
   },
-  school: { marginTop: 3, textAlign: 'center', fontSize: 13.5, lineHeight: 19, color: SITE.muted },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 12 },
-  chip: {
-    maxWidth: '100%',
-    paddingHorizontal: 11,
-    paddingVertical: 4.5,
-    borderRadius: 999,
-    backgroundColor: SITE.teal50,
-  },
-  chipText: { textAlign: 'center', fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: SITE.teal700 },
-  classes: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    marginTop: 16,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: '#eef2f0',
-  },
+  username: { marginTop: 3, textAlign: 'center', fontSize: 13.5, lineHeight: 19, color: SITE.muted },
 
   // A section
   section: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
@@ -262,6 +216,6 @@ const s = StyleSheet.create({
 
   // Loading
   skName: { marginTop: 17 },
-  skSchool: { marginTop: 9 },
+  skUsername: { marginTop: 9 },
   skWords: { flex: 1, gap: 8 },
 });

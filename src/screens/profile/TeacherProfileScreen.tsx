@@ -71,49 +71,46 @@ interface Row {
 
 // Every field the school can fill, by section. A field with nothing in it is
 // left out (and a section with nothing at all), and appears once the school
-// fills it in. The employee ID, the school and the classes they are class
-// teacher of are on the head card.
+// fills it in. The photo, the name and the username are on the head card.
 const SECTIONS: { title: string; rows: Row[] }[] = [
   {
-    title: 'Account & contact',
+    title: 'Personal',
     rows: [
-      // What they sign in with — an email may be shared, this is theirs alone.
-      { label: 'Username', icon: 'person-outline', get: d => d.personal_info.username },
-      { label: 'Email', icon: 'mail-outline', get: d => d.personal_info.email },
-      { label: 'Mobile', icon: 'phone-portrait-outline', get: d => d.personal_info.mobile_number },
+      { label: 'Name', icon: 'person-outline', get: d => d.personal_info.name },
+      { label: 'Mobile', icon: 'phone-portrait-outline', get: d => d.personal_info.mobile_number, half: true },
       {
         label: 'Phone',
         icon: 'call-outline',
         get: d => unlessSame(d.personal_info.phone, d.personal_info.mobile_number),
+        half: true,
       },
-      { label: 'Emergency contact', icon: 'medkit-outline', get: d => d.personal_info.emergency_contact },
-    ],
-  },
-  {
-    title: 'Personal',
-    rows: [
+      { label: 'Email', icon: 'mail-outline', get: d => d.personal_info.email },
       { label: 'Date of birth', icon: 'calendar-outline', get: d => dayMonthYear(d.personal_info.dob), half: true },
       { label: 'Gender', icon: 'people-outline', get: d => capitalize(d.personal_info.gender), half: true },
-    ],
-  },
-  {
-    title: 'Teaching',
-    rows: [
+      { label: 'Qualification', icon: 'school-outline', get: d => d.professional_info.qualification },
       {
         label: 'Date of joining',
         icon: 'briefcase-outline',
         get: d => dayMonthYear(d.professional_info.date_of_joining),
       },
-      { label: 'Qualification', icon: 'school-outline', get: d => d.professional_info.qualification },
+      { label: 'Class teacher of', icon: 'easel-outline', get: d => classTeacherOf(d.assignments?.classes).join(', ') },
+      { label: 'Employee ID', icon: 'id-card-outline', get: d => d.professional_info.employee_id },
     ],
   },
   {
     title: 'Address',
     rows: [
       { label: 'Address', icon: 'home-outline', get: d => d.address_info.address },
-      { label: 'City', icon: 'business-outline', get: d => d.address_info.city, half: true },
+      { label: 'City', icon: 'navigate-outline', get: d => d.address_info.city, half: true },
       { label: 'State', icon: 'map-outline', get: d => d.address_info.state, half: true },
       { label: 'Pincode', icon: 'location-outline', get: d => d.address_info.pincode },
+    ],
+  },
+  {
+    title: 'Other details',
+    rows: [
+      { label: 'School', icon: 'business-outline', get: d => d.organization_info?.name },
+      { label: 'Emergency contact', icon: 'medkit-outline', get: d => d.personal_info.emergency_contact },
     ],
   },
 ];
@@ -200,7 +197,7 @@ const TeacherProfileScreen = ({ navigation }: any) => {
     if (refreshing || (loading && !profile)) return <TeacherProfileSkeleton sections={SKELETON} />;
     if (!profile) return <SubjectsError message={error || 'Something went wrong.'} onRetry={fetchProfile} />;
 
-    const { personal_info: p, professional_info: pro, organization_info: org } = profile;
+    const p = profile.personal_info;
     return (
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -211,9 +208,7 @@ const TeacherProfileScreen = ({ navigation }: any) => {
           image={p.image}
           initial={(p.name?.charAt(0) || 'T').toUpperCase()}
           name={val(p.name)}
-          employeeId={hasVal(pro.employee_id) ? val(pro.employee_id) : null}
-          school={hasVal(org?.name) ? val(org.name) : null}
-          classes={classTeacherOf(profile.assignments?.classes)}
+          username={hasVal(p.username) ? val(p.username) : null}
           onPhotoPress={choosePhoto}
           uploading={uploading}
         />
