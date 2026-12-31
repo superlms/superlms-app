@@ -12,6 +12,7 @@ import {
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import VectorIcon from '../../components/VectorIcon';
+import { OptionRow } from '../../components/OptionRow';
 import { AppAlert } from '../../components/AppDialog';
 import { useKeyboardHeight } from '../../hooks/useKeyboardLift';
 import { theme, onThemeChange } from '../../utils/theme';
@@ -208,30 +209,15 @@ export const AddToSyllabusSheet = ({
                         keyboardShouldPersistTaps="handled"
                         showsVerticalScrollIndicator={false}
                       >
-                        {chapters.map((c, i) => {
-                          const active = c.id === chapterId;
-                          return (
-                            <TouchableOpacity
-                              key={c.id}
-                              style={[s.pickRow, i < chapters.length - 1 && s.pickRowDivider]}
-                              activeOpacity={0.6}
-                              onPress={() => pickChapter(c)}
-                            >
-                              <Text style={s.pickNo}>{i + 1}</Text>
-                              <Text style={[s.pickRowText, active && s.pickRowTextActive]} numberOfLines={1}>
-                                {quietCaps(c.name)}
-                              </Text>
-                              {active && (
-                                <VectorIcon
-                                  iconSet="Ionicons"
-                                  iconName="checkmark"
-                                  size={18}
-                                  color={theme.colors.primary}
-                                />
-                              )}
-                            </TouchableOpacity>
-                          );
-                        })}
+                        {chapters.map((c, i) => (
+                          <OptionRow
+                            key={c.id}
+                            no={i + 1}
+                            label={quietCaps(c.name)}
+                            active={c.id === chapterId}
+                            onPress={() => pickChapter(c)}
+                          />
+                        ))}
                       </ScrollView>
                     )}
                   </>
@@ -358,11 +344,6 @@ const __mk_s = () => StyleSheet.create({
     borderColor: theme.colors.border,
     borderRadius: theme.radius.md,
   },
-  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  pickRowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  pickNo: { width: 20, fontSize: 14, fontWeight: '600', color: theme.colors.textMuted },
-  pickRowText: { flex: 1, fontSize: 14, color: theme.colors.textPrimary },
-  pickRowTextActive: { color: theme.colors.primary, fontWeight: '600' },
 
   sheetActions: { flexDirection: 'row', gap: 10, marginTop: 24 },
   sheetBtn: { flex: 1, height: 46, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },

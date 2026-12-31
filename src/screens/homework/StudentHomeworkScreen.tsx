@@ -20,7 +20,7 @@ import {
   SkeletonList,
   dayTitle,
   homeworkToDraw,
-  periodLabel,
+  shortPeriod,
   tasks,
   todayKey,
   useLastHomework,
@@ -142,7 +142,7 @@ const StudentHomeworkScreen = ({ navigation }: any) => {
             key={hw.id}
             hw={hw}
             who={hw.assigned_by}
-            period={periodLabel(hw)}
+            period={shortPeriod(hw)}
             actions={<CompleteButton done={false} onPress={() => setConfirm(hw)} skeleton={skeleton} />}
             onPreviewImage={setPreview}
             skeleton={skeleton}
@@ -157,7 +157,7 @@ const StudentHomeworkScreen = ({ navigation }: any) => {
                 key={hw.id}
                 hw={hw}
                 who={hw.assigned_by}
-                period={periodLabel(hw)}
+                period={shortPeriod(hw)}
                 actions={<CompleteButton done skeleton={skeleton} />}
                 done
                 onPreviewImage={setPreview}

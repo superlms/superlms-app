@@ -17,9 +17,10 @@ import { DayCard, HomeworkActions, HomeworkCard, HomeworkDays, HomeworkNote } fr
 import {
   HOMEWORK_DAYS,
   SkeletonList,
+  canEditHomework,
   dayTitle,
   homeworkToDraw,
-  periodLabel,
+  shortPeriod,
   tasks,
   todayKey,
   useLastHomework,
@@ -109,6 +110,12 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
 
   const add = () => navigation.navigate('AddHomework');
 
+  // Asked again at the tap: the list may have stayed open past midnight.
+  const edit = (hw: HomeworkItem) =>
+    canEditHomework(hw)
+      ? navigation.navigate('AddHomework', { homework: hw })
+      : AppAlert.alert('Editing has closed', 'Homework can only be edited on the day it was set.');
+
   const noSubjectsNote = (skeleton: boolean) => (
     <HomeworkNote
       icon="book-outline"
@@ -138,13 +145,13 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
             key={hw.id}
             hw={hw}
             who={classOf(hw)}
-            period={periodLabel(hw)}
+            period={shortPeriod(hw)}
             onPreviewImage={setPreview}
             skeleton={skeleton}
             actions={
               <HomeworkActions
                 skeleton={skeleton}
-                onEdit={() => navigation.navigate('AddHomework', { homework: hw })}
+                onEdit={canEditHomework(hw) ? () => edit(hw) : undefined}
                 onDelete={() => confirmDelete(hw)}
               />
             }

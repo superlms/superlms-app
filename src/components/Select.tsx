@@ -12,6 +12,7 @@ import { usePopBlur } from './popBlur';
 import { POP, POP_COLORS } from './popLook';
 import { theme, onThemeChange } from '../utils/theme';
 import VectorIcon from './VectorIcon';
+import { OptionRow } from './OptionRow';
 
 export interface SelectOption {
   label: string;
@@ -101,25 +102,17 @@ const Select = ({
               keyboardShouldPersistTaps="handled"
             >
               {options.length === 0 && <Text style={styles.empty}>No options</Text>}
-              {options.map((o, i) => {
-                const active = o.value === value;
-                return (
-                  <TouchableOpacity
-                    key={String(o.value)}
-                    style={[styles.row, i < options.length - 1 && styles.rowLine]}
-                    activeOpacity={0.6}
-                    onPress={() => {
-                      onChange(o.value);
-                      setOpen(false);
-                    }}
-                  >
-                    <Text style={[styles.rowText, active && styles.rowTextActive]}>{o.label}</Text>
-                    {active && (
-                      <VectorIcon iconSet="Ionicons" iconName="checkmark" size={17} color={POP_COLORS.teal700} />
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
+              {options.map(o => (
+                <OptionRow
+                  key={String(o.value)}
+                  label={o.label}
+                  active={o.value === value}
+                  onPress={() => {
+                    onChange(o.value);
+                    setOpen(false);
+                  }}
+                />
+              ))}
             </ScrollView>
             <TouchableOpacity style={styles.cancel} activeOpacity={0.6} onPress={() => setOpen(false)}>
               <Text style={styles.cancelText}>Cancel</Text>
@@ -184,16 +177,8 @@ const __mk_styles = () =>
     sheet: { ...POP.card, maxWidth: 290, maxHeight: '66%' },
     sheetTitle: { ...POP.title, paddingBottom: 12 },
     sheetRule: { height: 1, marginHorizontal: -22, backgroundColor: POP_COLORS.line },
-    sheetList: { flexGrow: 0, flexShrink: 1 },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      minHeight: 44,
-    },
-    rowLine: { borderBottomWidth: 1, borderBottomColor: POP_COLORS.line },
-    rowText: { flex: 1, fontSize: 14, color: POP_COLORS.ink, marginRight: 8 },
-    rowTextActive: { color: POP_COLORS.teal700, fontWeight: '600' },
+    // The rows' own padding brings their words under the title.
+    sheetList: { flexGrow: 0, flexShrink: 1, marginHorizontal: -14, marginTop: 8 },
     empty: { fontSize: 13, color: theme.colors.textMuted, textAlign: 'center', paddingVertical: 20 },
     cancel: { ...POP.btn, ...POP.ghost, marginTop: 14 },
     cancelText: POP.btnTextGhost,

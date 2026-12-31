@@ -63,8 +63,8 @@ const blankQuestion = (): QuestionDraft => ({
 });
 
 // "Mathematics · Class 5 A"
-const comboLabel = (c: ClassSubject) =>
-  [c.subject_name, [c.standard_name, c.section_name].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+// "Mathematics (10th A)": the subject as the school wrote it, its class in small.
+const comboClass = (c: ClassSubject) => [c.standard_name, c.section_name].filter(Boolean).join(' ');
 
 const comboKey = (c: { standard_id: number | null; section_id: number | null; subject_id: number | null }) =>
   `${c.standard_id}-${c.section_id}-${c.subject_id}`;
@@ -363,7 +363,8 @@ const AssignmentFormScreen = ({ navigation, route }: any) => {
       <ScrollView contentContainerStyle={s.form} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <PickerCard
           label="Class and subject"
-          value={combo ? comboLabel(combo) : null}
+          value={combo?.subject_name}
+          note={combo ? comboClass(combo) : null}
           placeholder="Choose a class and subject"
           onPress={() => setComboOpen(true)}
         />
@@ -492,7 +493,7 @@ const AssignmentFormScreen = ({ navigation, route }: any) => {
       <OptionSheet
         visible={comboOpen}
         title="Class and subject"
-        options={combos.map(c => ({ key: comboKey(c), label: comboLabel(c) }))}
+        options={combos.map(c => ({ key: comboKey(c), label: c.subject_name, note: comboClass(c) }))}
         selected={combo ? [comboKey(combo)] : []}
         onPick={k => setCombo(combos.find(c => comboKey(c) === k) ?? null)}
         onClose={() => setComboOpen(false)}

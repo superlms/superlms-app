@@ -8,6 +8,8 @@ export interface HomeworkItem {
   title: string;
   description: string | null;
   subject: { id: number; name: string; code: string | null } | null;
+  /** The subject's icon, as a picture link. */
+  subject_image?: string | null;
   standard: string | null;
   standard_id: number | null;
   section: string | null;

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleProp,
   StyleSheet,
@@ -15,17 +15,20 @@ import {
 import { launchImageLibrary } from 'react-native-image-picker';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
-import { quietCaps } from '../../utils/quietCaps';
+import { OptionLabel } from '../../components/OptionRow';
 import { AttendanceHeader } from '../attendance/attendanceLook';
 import { SITE, SitePage } from '../more/siteLook';
 import { getTeacherClassesSubjects, marksErrorMessage, type ClassSubject } from '../../api/marksApi';
 import {
   createHomework,
+  getTeacherHomework,
   updateHomework,
   homeworkErrorMessage,
   type HomeworkItem,
 } from '../../api/homeworkApi';
+import { OptionSheet } from '../admin/adminFormUi';
 import { FieldName, FormField, HomeworkNote, formStyles } from './homeworkLook';
+import { canEditHomework } from './homeworkUi';
 import { AppAlert } from '../../components/AppDialog';
 import SavingButton, { afterTick, saveStateOf, useSavedFlash } from '../../components/SavingButton';
 
@@ -55,11 +58,14 @@ const savedFile = (hw: HomeworkItem): PickedFile => ({
   type: hw.file_type === 'image' ? 'image/*' : hw.file_type === 'pdf' ? 'application/pdf' : undefined,
 });
 
-// "Mathematics · 10th A"
-const tripleLabel = (t: ClassSubject) => {
-  const cls = [t.standard_name, t.section_name].filter(Boolean).join(' ');
-  return t.subject_name ? [quietCaps(t.subject_name), cls].filter(Boolean).join(' · ') : t.label;
-};
+// "Mathematics (10th A)": the subject exactly as the school wrote it, then its
+// class and section, smaller and in brackets.
+const tripleWords = (t: ClassSubject) =>
+  t.subject_name
+    ? { label: t.subject_name, note: [t.standard_name, t.section_name].filter(Boolean).join(' ') }
+    : { label: t.label };
+
+const tripleKey = (t: ClassSubject) => `${t.standard_id}:${t.section_id}:${t.subject_id}`;
 
 const sameTriple = (a: ClassSubject | null, b: ClassSubject) =>
   !!a && a.standard_id === b.standard_id && a.section_id === b.section_id && a.subject_id === b.subject_id;
@@ -106,9 +112,11 @@ const FormSkeleton = ({ editing }: { editing?: HomeworkItem }) => (
   >
     <View style={s.card}>
       <FieldSkeleton style={formStyles.field} radius={27}>
-        <Text style={s.fieldText} numberOfLines={1}>
-          {editing ? tripleLabel(ownTriple(editing)) : 'Choose a class and subject'}
-        </Text>
+        <OptionLabel
+          {...(editing ? tripleWords(ownTriple(editing)) : { label: 'Choose a class and subject' })}
+          style={s.fieldText}
+          numberOfLines={1}
+        />
       </FieldSkeleton>
       <FieldSkeleton style={formStyles.field} radius={27}>
         <Text style={s.fieldText}>{editing?.title?.replace(/\n/g, ' ') || 'e.g. Chapter 3 Exercise'}</Text>
@@ -130,12 +138,11 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
   const [loadingTriples, setLoadingTriples] = useState(true);
   const [triplesError, setTriplesError] = useState<string | null>(null);
 
+  // What this teacher has already set today, to offer to edit it.
+  const [today, setToday] = useState<HomeworkItem[]>([]);
+
   const [selected, setSelected] = useState<ClassSubject | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  // Where the class field sits in the form's card, so its menu can open over it.
-  const [cardY, setCardY] = useState(0);
-  const [pickerY, setPickerY] = useState(0);
-  const [pickerFieldY, setPickerFieldY] = useState(0);
   const [title, setTitle] = useState(editing?.title ?? '');
   const [desc, setDesc] = useState(editing?.description ?? '');
   const descRef = useRef<TextInput>(null);
@@ -152,8 +159,13 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
     setLoadingTriples(true);
     setTriplesError(null);
     try {
-      const list = await getTeacherClassesSubjects();
+      const [list, recent] = await Promise.all([
+        getTeacherClassesSubjects(),
+        // Only for the "already added" question: the form works without it.
+        editing ? null : getTeacherHomework(1).catch(() => null),
+      ]);
       if (!editing) {
+        setToday(recent?.homeworks ?? []);
         setTriples(list);
         return;
       }
@@ -172,6 +184,24 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
     loadTriples();
   }, [loadTriples]);
 
+  // A subject that already has today's homework: ask whether to edit that one.
+  // On Cancel the choice stays, so a second homework can still be added.
+  const pickTriple = (key: string) => {
+    const t = triples.find(x => tripleKey(x) === key);
+    if (!t) return;
+    setSelected(t);
+    if (editing) return;
+
+    const added = today
+      .filter(h => canEditHomework(h) && sameTriple(ownTriple(h), t))
+      .sort((a, b) => b.id - a.id)[0];
+    if (!added) return;
+    AppAlert.alert('Homework already added', 'Would you like to edit?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Edit', onPress: () => navigation.replace('AddHomework', { homework: added }) },
+    ]);
+  };
+
   const pickFile = () => {
     launchImageLibrary({ mediaType: 'mixed', quality: 0.8 }, res => {
       if (res.didCancel || res.errorCode) return;
@@ -188,6 +218,10 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
   const handleSubmit = async () => {
     if (!selected) return AppAlert.alert('Select a class', 'Please choose a class & subject.');
     if (!title.trim()) return AppAlert.alert('Missing title', 'Please enter a homework title.');
+    // The form was still open when the day ended.
+    if (editing && !canEditHomework(editing)) {
+      return AppAlert.alert('Editing has closed', 'Homework can only be edited on the day it was set.');
+    }
 
     const payload = {
       standard_id: selected.standard_id,
@@ -254,19 +288,23 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={s.card} onLayout={e => setCardY(e.nativeEvent.layout.y)}>
+          <View style={s.card}>
             {/* Class and subject */}
-            <View style={formStyles.wrap} onLayout={e => setPickerY(e.nativeEvent.layout.y)}>
+            <View style={formStyles.wrap}>
               <TouchableOpacity
                 style={[formStyles.field, s.picker, (!!selected || pickerOpen) && formStyles.fieldOn]}
                 activeOpacity={0.7}
-                onLayout={e => setPickerFieldY(e.nativeEvent.layout.y)}
-                onPress={() => setPickerOpen(true)}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setPickerOpen(true);
+                }}
                 accessibilityRole="button"
               >
-                <Text style={[s.pickerText, !selected && s.placeholder]} numberOfLines={1}>
-                  {selected ? tripleLabel(selected) : 'Choose a class and subject'}
-                </Text>
+                <OptionLabel
+                  {...(selected ? tripleWords(selected) : { label: 'Choose a class and subject' })}
+                  style={[s.pickerText, !selected && s.placeholder]}
+                  numberOfLines={1}
+                />
                 <VectorIcon iconSet="Ionicons" iconName="chevron-down" size={16} color={selected ? SITE.teal700 : SITE.hint} />
               </TouchableOpacity>
               <FieldName label="Class and subject" on={!!selected} />
@@ -342,38 +380,16 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
             textStyle={s.postText}
           />
 
-          {/* Class menu: opens over the field, starting at its top line. It
-              lives at the form level (not inside the field's box) so Android
-              still takes taps on the part that hangs below the field. */}
-          {pickerOpen && (
-            <>
-              <Pressable style={s.backdrop} onPress={() => setPickerOpen(false)} />
-              <View style={[s.menu, { top: cardY + pickerY + pickerFieldY }]}>
-                <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                  {triples.map((t, i) => {
-                    const active = sameTriple(selected, t);
-                    return (
-                      <TouchableOpacity
-                        key={`${t.standard_id}:${t.section_id}:${t.subject_id}`}
-                        style={[s.option, i < triples.length - 1 && s.optionDivider]}
-                        activeOpacity={0.6}
-                        onPress={() => {
-                          setSelected(t);
-                          setPickerOpen(false);
-                        }}
-                      >
-                        <Text style={[s.optionText, active && s.optionTextActive]}>{tripleLabel(t)}</Text>
-                        {active && (
-                          <VectorIcon iconSet="Ionicons" iconName="checkmark" size={16} color={SITE.teal} />
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-            </>
-          )}
         </ScrollView>
+
+        <OptionSheet
+          visible={pickerOpen}
+          title="Class and subject"
+          options={triples.map(t => ({ key: tripleKey(t), ...tripleWords(t) }))}
+          selected={selected ? [tripleKey(selected)] : []}
+          onPick={pickTriple}
+          onClose={() => setPickerOpen(false)}
+        />
       </>
     );
   };
@@ -393,7 +409,7 @@ export default AddHomeworkScreen;
 const s = StyleSheet.create({
   fill: { flex: 1 },
 
-  // Form — grows to the full height so the class menu's backdrop covers it.
+  // Form
   form: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32, gap: 16 },
   card: {
     padding: 14,
@@ -411,26 +427,6 @@ const s = StyleSheet.create({
   picker: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   pickerText: { flex: 1, fontSize: 15, color: SITE.ink },
   placeholder: { color: SITE.hint },
-
-  // Class menu, over the field
-  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  menu: {
-    position: 'absolute',
-    // Over the field: the page's side, the card's edge and its padding.
-    left: 31,
-    right: 31,
-    maxHeight: 320,
-    paddingHorizontal: 18,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: SITE.edge,
-    backgroundColor: SITE.white,
-    boxShadow: '0 18px 40px -14px rgba(12,38,32,0.35)',
-  },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 },
-  optionDivider: { borderBottomWidth: 1, borderBottomColor: '#edf2f0' },
-  optionText: { flex: 1, fontSize: 15, color: SITE.ink },
-  optionTextActive: { color: SITE.teal700, fontWeight: '600' },
 
   // Attachment
   attach: {

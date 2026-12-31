@@ -6,6 +6,7 @@ import { FONT_HEADING } from '../../utils/appFont';
 import { quietCaps } from '../../utils/quietCaps';
 import type { HomeworkItem } from '../../api/homeworkApi';
 import { SITE } from '../more/siteLook';
+import { SubjectIcon } from '../subjects/subjectIcon';
 import { Glyph, Words, dayKey, dayTitle, openFile, recentDays, todayKey } from './homeworkUi';
 
 /**
@@ -111,8 +112,8 @@ export const HomeworkSection = ({ title, skeleton }: { title: string; skeleton?:
 );
 
 // ── One homework ─────────────────────────────────────────────────────────────
-//  [M]  Mathematics                              9:00 AM – 9:45 AM
-//       Ms. Patel                 (a teacher's: 10th (A))
+//  [icon]  Mathematics                            09:00 – 09:45 AM
+//          Ms. Patel              (a teacher's: 10th (A))
 //  Chapter 3 exercise
 //  Solve questions 1 to 10, showing every step.
 //  ─────────────────────────────────────────────────────────────
@@ -146,21 +147,27 @@ export const HomeworkCard = ({
     <View style={[s.card, s.task]}>
       <View style={s.taskHead}>
         {skeleton ? (
-          <Skeleton width={42} height={42} radius={14} />
+          <Skeleton width={42} height={42} radius={hw.subject_image ? 8 : 14} />
+        ) : hw.subject_image ? (
+          <SubjectIcon image={hw.subject_image} size={42} />
         ) : (
           <View style={s.tile}>
             <Text style={s.tileText}>{Array.from(subject)[0]?.toUpperCase()}</Text>
           </View>
         )}
         <View style={s.fill}>
-          <Words skeleton={skeleton} style={s.subject}>{subject}</Words>
-          {!!who && <Words skeleton={skeleton} style={s.who}>{who}</Words>}
-          {!!period && (
-            <View style={s.time}>
-              <Glyph skeleton={skeleton} iconName="time-outline" size={13} color={SITE.teal700} />
-              <Words skeleton={skeleton} style={s.timeText}>{period}</Words>
+          <View style={s.subjectLine}>
+            <View style={s.fill}>
+              <Words skeleton={skeleton} style={s.subject}>{subject}</Words>
             </View>
-          )}
+            {!!period && (
+              <View style={s.time}>
+                <Glyph skeleton={skeleton} iconName="time-outline" size={13} color={SITE.teal700} />
+                <Words skeleton={skeleton} style={s.timeText}>{period}</Words>
+              </View>
+            )}
+          </View>
+          {!!who && <Words skeleton={skeleton} style={s.who}>{who}</Words>}
         </View>
       </View>
 
@@ -223,20 +230,23 @@ export const HomeworkActions = ({
   onDelete,
   skeleton,
 }: {
-  onEdit: () => void;
+  /** Not given once the homework's day is over: only delete is left. */
+  onEdit?: () => void;
   onDelete: () => void;
   skeleton?: boolean;
 }) =>
   skeleton ? (
     <View style={s.rounds}>
-      <Skeleton width={36} height={36} radius={18} />
+      {!!onEdit && <Skeleton width={36} height={36} radius={18} />}
       <Skeleton width={36} height={36} radius={18} />
     </View>
   ) : (
     <View style={s.rounds}>
-      <TouchableOpacity style={s.round} activeOpacity={0.7} hitSlop={4} onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit homework">
-        <VectorIcon iconSet="Ionicons" iconName="create-outline" size={17} color={SITE.teal700} />
-      </TouchableOpacity>
+      {!!onEdit && (
+        <TouchableOpacity style={s.round} activeOpacity={0.7} hitSlop={4} onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit homework">
+          <VectorIcon iconSet="Ionicons" iconName="create-outline" size={17} color={SITE.teal700} />
+        </TouchableOpacity>
+      )}
       <TouchableOpacity style={[s.round, s.roundRose]} activeOpacity={0.7} hitSlop={4} onPress={onDelete} accessibilityRole="button" accessibilityLabel="Delete homework">
         <VectorIcon iconSet="Ionicons" iconName="trash-outline" size={16} color={ROSE} />
       </TouchableOpacity>
@@ -406,8 +416,10 @@ const s = StyleSheet.create({
   tileText: { fontFamily: FONT_HEADING, fontSize: 18, fontWeight: '800', color: SITE.teal700 },
   subject: { fontSize: 14, lineHeight: 19, fontWeight: '600', color: SITE.ink },
   who: { marginTop: 1, fontSize: 12.5, lineHeight: 17, color: SITE.muted },
-  time: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
-  timeText: { fontSize: 12.5, lineHeight: 17, fontWeight: '500', color: SITE.teal700 },
+  // The time keeps its width; a long subject wraps beside it.
+  subjectLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  time: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  timeText: { fontSize: 12, lineHeight: 19, fontWeight: '500', color: SITE.teal700 },
   words: { gap: 5 },
   title: { fontFamily: FONT_HEADING, fontSize: 16.5, lineHeight: 22, fontWeight: '700', letterSpacing: -0.3, color: SITE.ink },
   titleDone: { color: SITE.muted },

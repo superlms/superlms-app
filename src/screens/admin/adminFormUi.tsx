@@ -17,6 +17,9 @@ import moment from 'moment';
 import VectorIcon from '../../components/VectorIcon';
 import SavingButton, { type SaveState } from '../../components/SavingButton';
 import { AppAlert } from '../../components/AppDialog';
+import { OptionLabel, OptionRow } from '../../components/OptionRow';
+import { POP_COLORS } from '../../components/popLook';
+import { FONT_HEADING } from '../../utils/appFont';
 import { theme, onThemeChange } from '../../utils/theme';
 import { MonthBar, MonthGrid } from '../calendar/calendarUi';
 import { PickedFile } from '../../api/adminProfileApi';
@@ -139,6 +142,7 @@ export const FormCard = ({
 export const PickerCard = ({
   label,
   value,
+  note,
   placeholder = 'Select',
   icon = 'chevron-down',
   onPress,
@@ -147,6 +151,8 @@ export const PickerCard = ({
 }: {
   label: string;
   value?: string | null;
+  /** Small, in brackets after the value. */
+  note?: string | null;
   placeholder?: string;
   icon?: string;
   onPress: () => void;
@@ -161,9 +167,12 @@ export const PickerCard = ({
   >
     <View style={s.pickerBody}>
       <Text style={s.fieldLabel}>{label}</Text>
-      <Text style={[s.pickerValue, !value && s.placeholder]} numberOfLines={1}>
-        {value || placeholder}
-      </Text>
+      <OptionLabel
+        label={value || placeholder}
+        note={value ? note : null}
+        style={[s.pickerValue, !value && s.placeholder]}
+        numberOfLines={1}
+      />
     </View>
     <VectorIcon iconSet="Ionicons" iconName={icon} size={16} color={theme.colors.textMuted} />
   </TouchableOpacity>
@@ -400,6 +409,8 @@ const Sheet = ({
 export interface SheetOption {
   key: string;
   label: string;
+  /** Small, in brackets after the label: a subject's class and section. */
+  note?: string;
   sub?: string;
 }
 
@@ -440,36 +451,20 @@ export const OptionSheet = ({
   >
     <ScrollView style={s.sheetList} showsVerticalScrollIndicator={false}>
       {options.length === 0 && <Text style={s.sheetEmpty}>{emptyText}</Text>}
-      {options.map((o, i) => {
-        const active = selected.includes(o.key);
-        return (
-          <TouchableOpacity
-            key={o.key}
-            style={[s.sheetRow, i < options.length - 1 && s.sheetRowDivider]}
-            activeOpacity={0.6}
-            onPress={() => {
-              onPick(o.key);
-              if (!multi) onClose();
-            }}
-          >
-            {multi && (
-              <VectorIcon
-                iconSet="Ionicons"
-                iconName={active ? 'checkbox' : 'square-outline'}
-                size={19}
-                color={active ? theme.colors.primary : theme.colors.textMuted}
-              />
-            )}
-            <View style={s.sheetRowBody}>
-              <Text style={[s.sheetRowText, active && !multi && s.sheetRowTextActive]}>{o.label}</Text>
-              {!!o.sub && <Text style={s.sheetRowSub}>{o.sub}</Text>}
-            </View>
-            {active && !multi && (
-              <VectorIcon iconSet="Ionicons" iconName="checkmark" size={18} color={theme.colors.primary} />
-            )}
-          </TouchableOpacity>
-        );
-      })}
+      {options.map(o => (
+        <OptionRow
+          key={o.key}
+          label={o.label}
+          note={o.note}
+          sub={o.sub}
+          active={selected.includes(o.key)}
+          multi={multi}
+          onPress={() => {
+            onPick(o.key);
+            if (!multi) onClose();
+          }}
+        />
+      ))}
     </ScrollView>
   </Sheet>
 );
@@ -733,12 +728,12 @@ const __mk_s = () => StyleSheet.create({
   quietText: { fontSize: 14, fontWeight: '500' },
 
   // Sheets
-  sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(12,38,32,0.35)' },
   sheet: {
     maxHeight: '80%',
     backgroundColor: theme.colors.card,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingTop: 10,
   },
   sheetHandle: {
@@ -751,19 +746,17 @@ const __mk_s = () => StyleSheet.create({
   },
   sheetTitle: {
     paddingHorizontal: 20,
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.colors.textPrimary,
-    marginBottom: 4,
+    fontFamily: FONT_HEADING,
+    fontSize: 17,
+    lineHeight: 23,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    color: POP_COLORS.ink,
+    marginBottom: 8,
   },
-  sheetList: { paddingHorizontal: 20, flexGrow: 0 },
-  sheetEmpty: { paddingVertical: 18, fontSize: 14, color: theme.colors.textMuted },
-  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
-  sheetRowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  sheetRowBody: { flex: 1 },
-  sheetRowText: { fontSize: 15, color: theme.colors.textPrimary },
-  sheetRowTextActive: { color: theme.colors.primary, fontWeight: '600' },
-  sheetRowSub: { fontSize: 12, color: theme.colors.textMuted, marginTop: 2 },
+  // The rows' own padding brings their words under the title.
+  sheetList: { paddingHorizontal: 8, flexGrow: 0 },
+  sheetEmpty: { paddingHorizontal: 12, paddingVertical: 18, fontSize: 14, color: theme.colors.textMuted },
   sheetFooter: { paddingHorizontal: 20, paddingTop: 4 },
   sheetGrid: { paddingHorizontal: 20, paddingBottom: 8 },
 

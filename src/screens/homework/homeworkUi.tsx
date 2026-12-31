@@ -61,6 +61,17 @@ export const tasks = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
 export const periodLabel = (hw: HomeworkItem) =>
   hw.period_start ? [fmtTime(hw.period_start), fmtTime(hw.period_end)].filter(Boolean).join(' – ') : null;
 
+// The same on a card, beside the subject: "09:00 – 09:45 AM", AM or PM once when both share it.
+export const shortPeriod = (hw: HomeworkItem) => {
+  const from = fmtTime(hw.period_start);
+  const to = fmtTime(hw.period_end);
+  if (!from || !to) return from || null;
+  return `${from.slice(-2) === to.slice(-2) ? from.slice(0, -3) : from} – ${to}`;
+};
+
+/** A teacher edits homework only on the day it was set, until midnight (the server holds to it too). */
+export const canEditHomework = (hw: HomeworkItem) => hw.assigned_date === todayKey();
+
 export const openFile = async (url?: string | null) => {
   if (!url) return;
   try {
