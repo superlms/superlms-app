@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Skeleton } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { BarSpace } from '../../components/FloatingBar';
@@ -8,6 +8,7 @@ import { AttendanceHeader } from '../attendance/attendanceLook';
 import { DocNoData } from '../more/docUi';
 import { SitePage } from '../more/siteLook';
 import { SubjectsError, subjectStyles as look, useCardsInRow, useCardWidth } from '../subjects/SubjectsScreen';
+import { plural } from '../subjects/subjectsUi';
 import BookCard, { BookCardSkeleton } from './BookCard';
 import { resolveFileUrl } from './bookData';
 import { getAllBooks, type ApiBook } from '../../api/booksApi';
@@ -15,14 +16,54 @@ import { getStoredRole } from '../../api/authApi';
 import { AppAlert } from '../../components/AppDialog';
 
 /**
- * A student's and a teacher's books, in the website's look as Subjects is: a
- * card per book, two in a row, and for a teacher of more than one subject a row of subjects
+ * A student's and a teacher's books, in the website's look as Subjects is: how
+ * many there are in one card, then a card per book, two in a row, and for a teacher of more than one subject a row of subjects
  * over them.
  */
 
 const TITLE = 'Books';
 // Not a name a subject can have.
 const ALL_KEY = '';
+
+// How many books there are, and under it in how many subjects — for a teacher
+// the classes too. With a subject's tab open it counts that subject's alone.
+const CountCard = ({ books, showClass }: { books: ApiBook[]; showClass: boolean }) => {
+  const subjects = new Set(books.map(b => b.subject?.name).filter(Boolean)).size;
+  // By class alone: a book for the whole class has no section.
+  const classes = new Set(books.map(b => b.standard?.id).filter(Boolean)).size;
+  const line = [
+    subjects > 0 && plural(subjects, 'subject'),
+    showClass && classes > 0 && (classes === 1 ? '1 class' : `${classes} classes`),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <View style={[look.card, look.summary]}>
+      <Text style={look.kicker}>BOOKS ADDED</Text>
+      <View style={[look.pctRow, s.totalRow]}>
+        <Text style={look.total}>{books.length}</Text>
+        <View style={look.fill}>
+          <Text style={look.summaryTitle}>{books.length === 1 ? 'book' : 'books'}</Text>
+          {!!line && <Text style={look.meta}>in {line}</Text>}
+        </View>
+      </View>
+    </View>
+  );
+};
+
+const CountCardSkeleton = () => (
+  <View style={[look.card, look.summary, s.skCount]}>
+    <Skeleton width={96} height={11} />
+    <View style={[look.pctRow, s.totalRow]}>
+      <Skeleton width={48} height={40} />
+      <View style={look.skLines}>
+        <Skeleton width={60} height={14} />
+        <Skeleton width={110} height={12} />
+      </View>
+    </View>
+  </View>
+);
 
 const BooksScreen = ({ navigation, route }: any) => {
   // Prefer role from navigation params, fall back to AsyncStorage. The API
@@ -130,6 +171,7 @@ const BooksScreen = ({ navigation, route }: any) => {
             </View>
           )}
           <View style={[s.list, look.grid]}>
+            <CountCardSkeleton />
             {[0, 1, 2, 3, 4, 5].map(i => (
               <BookCardSkeleton key={i} width={cardWidth} showClass={isTeacher} />
             ))}
@@ -168,6 +210,9 @@ const BooksScreen = ({ navigation, route }: any) => {
           renderItem={({ item }) => (
             <BookCard item={item} width={cardWidth} showClass={isTeacher} onViewPress={openBook} />
           )}
+          ListHeaderComponent={
+            filtered.length > 0 ? <CountCard books={filtered} showClass={isTeacher} /> : null
+          }
           ListEmptyComponent={
             <DocNoData
               icon="book-outline"
@@ -198,5 +243,8 @@ export default BooksScreen;
 const s = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32, gap: 12 },
   row: { gap: 12 },
+  // Nothing under the count, as the student's bar is on Subjects.
+  totalRow: { marginBottom: 0 },
+  skCount: { width: '100%' },
   skTabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 },
 });
