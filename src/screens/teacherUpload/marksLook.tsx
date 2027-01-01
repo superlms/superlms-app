@@ -36,9 +36,11 @@ const ExamCard = ({
   showYear,
   onPress,
   skeleton,
+  plain,
 }: {
   exam: Exam;
   showYear: boolean;
+  plain?: boolean;
   onPress: () => void;
   skeleton: boolean;
 }) => {
@@ -50,7 +52,7 @@ const ExamCard = ({
 
   return (
     <TouchableOpacity
-      style={[look.card, s.exam]}
+      style={plain ? [s.exam, s.examPlain] : [look.card, s.exam]}
       activeOpacity={0.75}
       onPress={onPress}
       disabled={skeleton}
@@ -127,6 +129,7 @@ export const MarksExamList = ({
   onRetry,
   drawn,
   onPressExam,
+  plain,
 }: {
   exams: Exam[];
   loading: boolean;
@@ -136,6 +139,8 @@ export const MarksExamList = ({
   /** What the skeleton is drawn from while `loading`. */
   drawn: Exam[];
   onPressExam: (exam: Exam) => void;
+  /** Straight on the page with a line between the exams, in place of a card each. */
+  plain?: boolean;
 }) => {
   const [tab, setTab] = useState<Tab>('All');
   const [query, setQuery] = useState('');
@@ -213,7 +218,7 @@ export const MarksExamList = ({
         style={look.fill}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[look.scroll, s.list, visible.length === 0 && look.scrollEmpty]}
+        contentContainerStyle={[look.scroll, plain ? s.listPlain : s.list, visible.length === 0 && look.scrollEmpty]}
         // The skeleton stands in for the spinner.
         refreshControl={refreshControl}
       >
@@ -224,6 +229,7 @@ export const MarksExamList = ({
               exam={exam}
               showYear={showYear}
               skeleton={loading}
+              plain={plain}
               onPress={() => onPressExam(exam)}
             />
           ))
@@ -281,9 +287,11 @@ export const MarksFigures = ({ items, skeleton }: { items: MarksFigure[]; skelet
 
 const s = StyleSheet.create({
   list: { gap: 12 },
+  listPlain: { gap: 0, paddingHorizontal: 20, paddingTop: 4 },
 
   // An exam
   exam: { flexDirection: 'row', gap: 14, padding: 14 },
+  examPlain: { paddingHorizontal: 0, borderBottomWidth: 1, borderBottomColor: SITE.edge },
   date: {
     width: 52,
     height: 56,

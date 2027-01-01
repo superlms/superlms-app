@@ -8,8 +8,10 @@ import { AppAlert } from '../../components/AppDialog';
 import { useFocusLoad } from '../../hooks/useRefresh';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
 import { pickPdf } from '../../utils/filePickers';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader, DocNoData } from '../more/docUi';
+import { FONT_HEADING } from '../../utils/appFont';
+import { DocError, DocNoData } from '../more/docUi';
+import { MorePage } from '../more/moreLook';
+import { SITE } from '../more/siteLook';
 import {
   getCopySheet,
   marksErrorMessage,
@@ -305,13 +307,13 @@ const CopySheetScreen = ({ navigation, route }: any) => {
   );
 
   const renderAction = (st: CopyStudent, hasMarks: boolean, skeleton: boolean) => {
-    if (skeleton) return <Skeleton width={84} height={30} radius={theme.radius.full} />;
+    if (skeleton) return <Skeleton width={84} height={32} radius={16} />;
 
     if (busy === st.student_detail_id) {
       // The copy going up: the rising arrow and how far along it is.
       return (
         <View style={[s.pill, s.pillUp]}>
-          <UploadStatus color={theme.colors.primary} label="Uploading" textStyle={s.pillUpText} />
+          <UploadStatus color={SITE.teal700} label="Uploading" textStyle={s.pillUpText} />
         </View>
       );
     }
@@ -328,7 +330,7 @@ const CopySheetScreen = ({ navigation, route }: any) => {
           disabled={busy !== null}
           onPress={() => openCopyMenu(st)}
         >
-          <VectorIcon iconSet="Ionicons" iconName="document-text" size={13} color={theme.colors.primary} />
+          <VectorIcon iconSet="Ionicons" iconName="document-text" size={13} color={SITE.teal700} />
           <Text style={s.pillUpText}>Copy</Text>
         </TouchableOpacity>
       );
@@ -345,7 +347,7 @@ const CopySheetScreen = ({ navigation, route }: any) => {
           iconSet="Ionicons"
           iconName="cloud-upload-outline"
           size={13}
-          color={theme.colors.textSecondary}
+          color={SITE.muted}
         />
         <Text style={s.pillText}>Upload</Text>
       </TouchableOpacity>
@@ -407,13 +409,7 @@ const CopySheetScreen = ({ navigation, route }: any) => {
 
     if (!sheet) {
       return (
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error ?? 'Something went wrong. Please try again.'}</Text>
-          <TouchableOpacity onPress={reload} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
+        <DocError message={error ?? 'Something went wrong. Please try again.'} onRetry={reload} />
       );
     }
 
@@ -421,61 +417,60 @@ const CopySheetScreen = ({ navigation, route }: any) => {
   };
 
   return (
-    <View style={s.root}>
-      <DocHeader title="Upload Copy" onBackPress={() => navigation.goBack()} />
+    <MorePage title="Upload Copy" onBack={() => navigation.goBack()}>
       <View style={s.fill}>{renderBody()}</View>
-    </View>
+    </MorePage>
   );
 };
 
 export default CopySheetScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
+const s = StyleSheet.create({
   fill: { flex: 1 },
   fillGrow: { flexGrow: 1 },
   list: { paddingHorizontal: 20, paddingBottom: 40 },
 
   // Exam, class, totals
   intro: { paddingTop: 16, paddingBottom: 14, gap: 3 },
-  introTitle: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
+  introTitle: {
+    fontFamily: FONT_HEADING,
+    fontSize: 17,
+    lineHeight: 23,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    color: SITE.ink,
+  },
   totals: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 6 },
-  total: { fontSize: 13, color: theme.colors.textSecondary },
-  totalNum: { fontWeight: '600', color: theme.colors.textPrimary },
-  accent: { color: theme.colors.primary },
-  hint: { fontSize: 12, color: theme.colors.textMuted, marginTop: 6, lineHeight: 18 },
+  total: { fontSize: 13, color: SITE.muted },
+  totalNum: { fontWeight: '700', color: SITE.ink },
+  accent: { color: SITE.teal700 },
+  hint: { fontSize: 12, color: SITE.muted, marginTop: 6, lineHeight: 18 },
 
   // Marks first
-  notice: {
-    gap: 6,
-    marginTop: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.background,
-  },
-  noticeText: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 19 },
+  notice: { gap: 6, marginTop: 10 },
+  noticeText: { fontSize: 13, color: SITE.text, lineHeight: 19 },
+  linkText: { fontSize: 14, fontWeight: '600', color: SITE.teal700 },
 
   // Column headings
   columns: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: SITE.edge,
   },
-  column: { fontSize: 12, fontWeight: '500', color: theme.colors.textMuted },
+  column: { fontSize: 12, fontWeight: '600', color: SITE.muted },
 
   // Row
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13 },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: SITE.edge },
   roll: { width: 32 },
-  rollText: { fontSize: 13, color: theme.colors.textMuted },
-  body: { flex: 1, gap: 3 },
-  name: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  meta: { fontSize: 13, color: theme.colors.textSecondary },
+  rollText: { fontSize: 13, color: SITE.muted },
+  body: { flex: 1, gap: 2 },
+  name: { fontSize: 15, lineHeight: 20, fontWeight: '500', color: SITE.ink },
+  meta: { fontSize: 13, lineHeight: 19, color: SITE.muted },
 
   // The copy itself
   action: { width: 96, alignItems: 'flex-end' },
@@ -483,23 +478,15 @@ const __mk_s = () => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    height: 30,
+    height: 32,
     paddingHorizontal: 12,
-    borderRadius: theme.radius.full,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
   },
-  pillText: { fontSize: 12, fontWeight: '500', color: theme.colors.textSecondary },
-  pillUp: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight },
-  pillUpText: { fontSize: 12, fontWeight: '600', color: theme.colors.primary },
-  waiting: { fontSize: 13, color: theme.colors.textMuted },
-
-  // Error
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+  pillText: { fontSize: 12, fontWeight: '600', color: SITE.muted },
+  pillUp: { borderColor: SITE.teal100, backgroundColor: SITE.teal50 },
+  pillUpText: { fontSize: 12, fontWeight: '600', color: SITE.teal700 },
+  waiting: { fontSize: 13, color: SITE.muted },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

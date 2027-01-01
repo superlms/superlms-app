@@ -1,11 +1,13 @@
 import React, { useCallback, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { Image, Linking, ScrollView, Text, View } from 'react-native';
-import { SitePage, site } from './siteLook';
+import { MorePage } from './moreLook';
+import { site } from './siteLook';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getSchoolInfo } from '../../api/authApi';
 import {
-  DocHeader,
+  DocParts,
   DocSection,
   DocList,
   DocBody,
@@ -59,6 +61,8 @@ const sectionsOf = (info: SchoolInfo) =>
   ].filter(sec => !!sec.content?.trim());
 
 const SchoolInfoScreen = () => {
+  const navigation = useNavigation<any>();
+  const back = () => navigation.goBack();
   const [info, setInfo] = useState<SchoolInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -91,8 +95,20 @@ const SchoolInfoScreen = () => {
   // The centred head — logo, name, address, and the phone · email line — and
   // its rule; then the school's sections as they read last time, down to the
   // bottom of the screen.
-  if (loading) return <DocSkeleton title={TITLE} hero={{ logo: true, lines: 2 }} shape={shape} />;
-  if (error || !info) return <DocError title={TITLE} message={error || 'Something went wrong.'} onRetry={load} />;
+  if (loading) {
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocSkeleton hero={{ logo: true, lines: 2 }} shape={shape} />
+      </MorePage>
+    );
+  }
+  if (error || !info) {
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocError message={error || 'Something went wrong.'} onRetry={load} />
+      </MorePage>
+    );
+  }
 
   const sections = sectionsOf(info);
   const team = info.management_team ?? [];
@@ -121,8 +137,7 @@ const SchoolInfoScreen = () => {
     contacts.length === 0;
 
   return (
-    <SitePage>
-      <DocHeader title={TITLE} />
+    <MorePage title={TITLE} onBack={back}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -151,7 +166,7 @@ const SchoolInfoScreen = () => {
 
         <View style={[docStyles.rule, site.rule]} />
 
-        <View style={docStyles.scroll}>
+        <DocParts>
           {isEmpty && (
             <DocNoData
               icon="school-outline"
@@ -196,9 +211,9 @@ const SchoolInfoScreen = () => {
               </DocList>
             </DocSection>
           )}
-        </View>
+        </DocParts>
       </ScrollView>
-    </SitePage>
+    </MorePage>
   );
 };
 

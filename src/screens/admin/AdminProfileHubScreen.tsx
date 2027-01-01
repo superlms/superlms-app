@@ -13,14 +13,15 @@ import VectorIcon from '../../components/VectorIcon';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { Skeleton } from '../../components/Skeleton';
 import { AppAlert, AppDialog } from '../../components/AppDialog';
-import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr, pickImage, takePhoto } from '../../utils/filePickers';
 import { updateAdminLogo } from '../../api/adminProfileApi';
-import { DocError, DocHeader, docStyles } from '../more/docUi';
+import { DocError, docStyles } from '../more/docUi';
+import { MorePage, MoreRow, MoreRowsSkeleton, moreStyles } from '../more/moreLook';
+import { SITE, site } from '../more/siteLook';
 import { useSchoolProfile } from './adminProfileUi';
 
 /**
- * Profile — the web panel's Profile, drawn as the student app draws a page. It
+ * Profile — the web panel's Profile, straight on the page as More is. It
  * opens on the school as the panel heads it: the logo (changed from here, by
  * camera or gallery, up to 2 MB), the name, the address, the phone · email and
  * the website; then the panel's two tabs as plain rows, the way the Exams hub
@@ -79,8 +80,15 @@ const AdminProfileHubScreen = ({ navigation }: any) => {
     }
   };
 
-  if (loading && !profile) return <ProfileLoading />;
-  if (error && !profile) return <DocError title="Profile" message={error} onRetry={load} />;
+  const back = () => navigation.goBack();
+  if (loading && !profile) return <ProfileLoading onBack={back} />;
+  if (error && !profile) {
+    return (
+      <MorePage title="Profile" onBack={back}>
+        <DocError message={error} onRetry={load} />
+      </MorePage>
+    );
+  }
   if (!profile) return null;
 
   const org = profile.organization;
@@ -97,12 +105,11 @@ const AdminProfileHubScreen = ({ navigation }: any) => {
   const website = (info.website_url || '').trim();
 
   return (
-    <View style={s.root}>
-      <DocHeader title="Profile" onBackPress={() => navigation.goBack()} />
+    <MorePage title="Profile" onBack={back}>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={s.scroll}
+        contentContainerStyle={moreStyles.list}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* The school: logo, name, address, phone · email, website */}
@@ -118,11 +125,11 @@ const AdminProfileHubScreen = ({ navigation }: any) => {
                 {org?.logo ? (
                   <Image source={{ uri: org.logo }} style={s.logo} resizeMode="contain" />
                 ) : (
-                  <VectorIcon iconSet="Ionicons" iconName="school-outline" size={34} color={theme.colors.primary} />
+                  <VectorIcon iconSet="Ionicons" iconName="school-outline" size={34} color={SITE.teal700} />
                 )}
                 {logoBusy && (
                   <View style={s.logoBusy}>
-                    <ActivityIndicator color={theme.colors.white} />
+                    <ActivityIndicator color={SITE.white} />
                   </View>
                 )}
               </View>
@@ -134,19 +141,19 @@ const AdminProfileHubScreen = ({ navigation }: any) => {
               hitSlop={8}
               accessibilityLabel="Change logo"
             >
-              <VectorIcon iconSet="Ionicons" iconName="camera" size={14} color={theme.colors.white} />
+              <VectorIcon iconSet="Ionicons" iconName="camera" size={14} color={SITE.white} />
             </TouchableOpacity>
           </View>
 
-          <Text style={docStyles.heroName}>{org?.name || 'School Profile'}</Text>
+          <Text style={[docStyles.heroName, site.heroName]}>{org?.name || 'School Profile'}</Text>
           {/* One run across the width, even when the address was typed on several lines */}
-          {!!address && <Text style={docStyles.heroLine}>{address.replace(/\s*\n\s*/g, ', ')}</Text>}
+          {!!address && <Text style={[docStyles.heroLine, site.heroLine]}>{address.replace(/\s*\n\s*/g, ', ')}</Text>}
           {contacts.length > 0 && (
-            <Text style={docStyles.heroLine}>
+            <Text style={[docStyles.heroLine, site.heroLine]}>
               {contacts.map((c, i) => (
                 <Text key={c.key}>
                   {i > 0 ? '  ·  ' : ''}
-                  <Text style={docStyles.heroLink} onPress={c.onPress}>
+                  <Text style={[docStyles.heroLink, site.heroLink]} onPress={c.onPress}>
                     {c.label}
                   </Text>
                 </Text>
@@ -154,9 +161,9 @@ const AdminProfileHubScreen = ({ navigation }: any) => {
             </Text>
           )}
           {!!website && (
-            <Text style={docStyles.heroLine}>
+            <Text style={[docStyles.heroLine, site.heroLine]}>
               <Text
-                style={docStyles.heroLink}
+                style={[docStyles.heroLink, site.heroLink]}
                 onPress={() => Linking.openURL(/^https?:\/\//i.test(website) ? website : `https://${website}`).catch(() => {})}
               >
                 {website.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
@@ -165,28 +172,21 @@ const AdminProfileHubScreen = ({ navigation }: any) => {
           )}
         </View>
 
-        <View style={docStyles.rule} />
+        <View style={[docStyles.rule, site.rule]} />
 
         {/* The panel's two tabs, as plain rows */}
-        {ENTRIES.map((item, i) => (
-          <TouchableOpacity
-            key={item.route}
-            style={s.row}
-            activeOpacity={0.6}
-            onPress={() => navigation.navigate(item.route)}
-          >
-            <View style={s.rowIcon}>
-              <VectorIcon iconSet="Ionicons" iconName={item.icon} size={20} color={theme.colors.textSecondary} />
-            </View>
-            <View style={[s.rowMain, i < ENTRIES.length - 1 && s.rowDivider]}>
-              <View style={s.rowText}>
-                <Text style={s.rowTitle}>{item.title}</Text>
-                <Text style={s.rowSub} numberOfLines={1}>{item.sub}</Text>
-              </View>
-              <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={16} color={theme.colors.textMuted} />
-            </View>
-          </TouchableOpacity>
-        ))}
+        <View style={moreStyles.rows}>
+          {ENTRIES.map((item, i) => (
+            <MoreRow
+              key={item.route}
+              icon={item.icon}
+              title={item.title}
+              body={item.sub}
+              isLast={i === ENTRIES.length - 1}
+              onPress={() => navigation.navigate(item.route)}
+            />
+          ))}
+        </View>
       </ScrollView>
 
       <AppDialog
@@ -200,17 +200,16 @@ const AdminProfileHubScreen = ({ navigation }: any) => {
         ]}
         onRequestClose={() => setAskingLogo(false)}
       />
-    </View>
+    </MorePage>
   );
 };
 
 // The page as it will stand: the logo, the name and two lines under it, the
 // rule, then the two rows.
-const ProfileLoading = () => (
-  <View style={s.root}>
-    <DocHeader title="Profile" />
+const ProfileLoading = ({ onBack }: { onBack: () => void }) => (
+  <MorePage title="Profile" onBack={onBack}>
     <View style={s.hero}>
-      <Skeleton width={88} height={88} radius={16} />
+      <Skeleton width={88} height={88} radius={22} />
       <View style={s.skName}>
         <Skeleton width="56%" height={18} />
       </View>
@@ -221,47 +220,28 @@ const ProfileLoading = () => (
         <Skeleton width="52%" height={11} />
       </View>
     </View>
-    <View style={docStyles.rule} />
-    {ENTRIES.map((item, i) => (
-      <View key={item.route} style={s.row}>
-        <View style={s.rowIcon}>
-          <Skeleton width={20} height={20} radius={5} />
-        </View>
-        <View style={[s.rowMain, i < ENTRIES.length - 1 && s.rowDivider]}>
-          <View style={s.rowText}>
-            <View style={s.skRowTitle}>
-              <Skeleton width={110} height={13} />
-            </View>
-            <View style={s.skRowSub}>
-              <Skeleton width={190} height={11} />
-            </View>
-          </View>
-        </View>
-      </View>
-    ))}
-  </View>
+    <View style={[docStyles.rule, site.rule]} />
+    <MoreRowsSkeleton rows={ENTRIES.length} />
+  </MorePage>
 );
 
 export default AdminProfileHubScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  scroll: { paddingBottom: 40 },
-
+const s = StyleSheet.create({
   // The school
   hero: { alignItems: 'center', paddingTop: 24, paddingBottom: 24, paddingHorizontal: 25 },
   logoBox: {
     width: 88,
     height: 88,
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
+    borderColor: SITE.edge,
+    backgroundColor: SITE.white,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  logo: { width: 76, height: 76 },
+  logo: { width: 72, height: 72 },
   logoBusy: {
     position: 'absolute',
     top: 0,
@@ -279,36 +259,14 @@ const __mk_s = () => StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: SITE.teal,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: theme.colors.card,
+    borderColor: SITE.white,
   },
-
-  // The two tabs — plain icon, title and line, with an inset hairline (as the Exams hub)
-  row: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingLeft: 20 },
-  rowIcon: { width: 22, alignItems: 'center' },
-  rowMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 15,
-    paddingRight: 20,
-  },
-  rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  rowText: { flex: 1 },
-  rowTitle: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  rowSub: { fontSize: 13, color: theme.colors.textMuted, marginTop: 2 },
 
   // Loading
   skName: { alignSelf: 'stretch', alignItems: 'center', height: 27, justifyContent: 'center', marginTop: 14 },
   skLine: { alignSelf: 'stretch', alignItems: 'center', height: 19, justifyContent: 'center', marginTop: 6 },
-  skRowTitle: { height: 20, justifyContent: 'center' },
-  skRowSub: { height: 18, justifyContent: 'center', marginTop: 2 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

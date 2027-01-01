@@ -3,11 +3,10 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AppAlert } from '../../components/AppDialog';
 import { useKeyboardLiftStyle } from '../../hooks/useKeyboardLift';
-import { theme, onThemeChange } from '../../utils/theme';
 import { updateAdminPassword } from '../../api/adminProfileApi';
-import { DocHeader } from '../more/docUi';
+import { MorePage, MoreSection, moreStyles } from '../more/moreLook';
+import { SITE } from '../more/siteLook';
 import {
-  FormHeading,
   OutlinedPasswordField,
   PasswordBox,
   PasswordWrong,
@@ -91,53 +90,54 @@ const AdminChangePasswordScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={s.root}>
-      <DocHeader title="Change Password" onBackPress={() => navigation.goBack()} />
-      <Animated.View style={[s.flex, lift]}>
+    <MorePage title="Change Password" onBack={() => navigation.goBack()}>
+      <Animated.View style={[moreStyles.fill, lift]}>
         <ScrollView ref={scrollRef} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false} {...scrollProps}>
-          <Text style={s.intro}>Set a new strong password for the admin login.</Text>
+          <Text style={moreStyles.hint}>Set a new strong password for the admin login.</Text>
 
-          <FormHeading title="Current" first />
-          <OutlinedPasswordField
-            ref={currentRef}
-            required
-            label="Current Password"
-            placeholder="Enter current password"
-            value={current}
-            onChangeText={typed('current', setCurrent)}
-            error={errorOf('current')}
-            returnKeyType="next"
-            onSubmitEditing={() => nextRef.current?.focus()}
-          />
+          <MoreSection title="Current" first>
+            <OutlinedPasswordField
+              ref={currentRef}
+              required
+              label="Current Password"
+              placeholder="Enter current password"
+              value={current}
+              onChangeText={typed('current', setCurrent)}
+              error={errorOf('current')}
+              returnKeyType="next"
+              onSubmitEditing={() => nextRef.current?.focus()}
+            />
+          </MoreSection>
 
-          <FormHeading title="New" />
-          <OutlinedPasswordField
-            ref={nextRef}
-            required
-            label="New Password"
-            placeholder="Enter new password"
-            value={next}
-            onChangeText={typed('next', setNext)}
-            error={errorOf('next')}
-            returnKeyType="next"
-            onSubmitEditing={() => confirmRef.current?.focus()}
-          />
-          <OutlinedPasswordField
-            ref={confirmRef}
-            required
-            label="Confirm Password"
-            placeholder="Enter the new password again"
-            value={confirm}
-            onChangeText={typed('confirm', setConfirm)}
-            error={errorOf('confirm')}
-            returnKeyType="done"
-            onSubmitEditing={save}
-          />
+          <MoreSection title="New">
+            <OutlinedPasswordField
+              ref={nextRef}
+              required
+              label="New Password"
+              placeholder="Enter new password"
+              value={next}
+              onChangeText={typed('next', setNext)}
+              error={errorOf('next')}
+              returnKeyType="next"
+              onSubmitEditing={() => confirmRef.current?.focus()}
+            />
+            <OutlinedPasswordField
+              ref={confirmRef}
+              required
+              label="Confirm Password"
+              placeholder="Enter the new password again"
+              value={confirm}
+              onChangeText={typed('confirm', setConfirm)}
+              error={errorOf('confirm')}
+              returnKeyType="done"
+              onSubmitEditing={save}
+            />
 
-          <PasswordRules password={next} />
+            <PasswordRules password={next} />
+          </MoreSection>
 
           {/* What the server said that is about none of the boxes */}
-          {!!wrong && !wrong.box && <Text style={s.errorText}>{wrong.message}</Text>}
+          {!!wrong && !wrong.box && <Text style={moreStyles.error}>{wrong.message}</Text>}
 
           <View style={s.tail} />
         </ScrollView>
@@ -154,31 +154,23 @@ const AdminChangePasswordScreen = ({ navigation }: any) => {
           />
         </View>
       </Animated.View>
-    </View>
+    </MorePage>
   );
 };
 
 export default AdminChangePasswordScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  flex: { flex: 1 },
+const s = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingTop: 16 },
   tail: { height: 24 },
-  intro: { fontSize: 13, lineHeight: 19, color: theme.colors.textSecondary },
-  errorText: { fontSize: 13, color: theme.colors.danger, lineHeight: 18, marginTop: 16 },
 
   // Save, at the foot (the app's root keeps clear of the phone's own bar below)
   footer: {
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
+    borderTopWidth: 1,
+    borderTopColor: SITE.edge,
+    backgroundColor: SITE.white,
   },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { Image, Linking, ScrollView, Text, View } from 'react-native';
-import { SitePage, site } from './siteLook';
+import { MorePage } from './moreLook';
+import { site } from './siteLook';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getAboutApp } from '../../api/authApi';
 import {
-  DocHeader,
+  DocParts,
   DocSection,
   DocList,
   DocBody,
@@ -86,6 +88,8 @@ const socialIcon = (platform: string) => {
 };
 
 const AboutAppScreen = () => {
+  const navigation = useNavigation<any>();
+  const back = () => navigation.goBack();
   const [info, setInfo]       = useState<AboutData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -118,9 +122,19 @@ const AboutAppScreen = () => {
   // The big logo, "SUPERLMS", the company name and the sub heading, the rule,
   // then the content line for line down to the bottom of the screen.
   if (loading) {
-    return <DocSkeleton title={TITLE} hero={{ logo: true, name: 8, lines: [31, 127] }} shape={shape} />;
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocSkeleton hero={{ logo: true, name: 8, lines: [31, 127] }} shape={shape} />
+      </MorePage>
+    );
   }
-  if (error || !info) return <DocError title={TITLE} message={error || 'Something went wrong.'} onRetry={fetchData} />;
+  if (error || !info) {
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocError message={error || 'Something went wrong.'} onRetry={fetchData} />
+      </MorePage>
+    );
+  }
 
   const content = info.content ?? [];
   const contacts = info.contact_details ?? [];
@@ -139,8 +153,7 @@ const AboutAppScreen = () => {
   const updated = lastUpdated(info.updated_at);
 
   return (
-    <SitePage>
-      <DocHeader title={TITLE} />
+    <MorePage title={TITLE} onBack={back}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -160,7 +173,7 @@ const AboutAppScreen = () => {
           </>
         )}
 
-        <View style={docStyles.scroll}>
+        <DocParts>
           {!hasAnyBody && (
             <DocNoData
               icon="information-circle-outline"
@@ -254,9 +267,9 @@ const AboutAppScreen = () => {
           )}
 
           {hasAnyBody && !!updated && <Text style={[docStyles.footnote, site.footnote]}>{updated}</Text>}
-        </View>
+        </DocParts>
       </ScrollView>
-    </SitePage>
+    </MorePage>
   );
 };
 

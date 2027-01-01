@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -11,13 +10,15 @@ import {
   View,
 } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
+import SavingButton from '../../components/SavingButton';
 import { AppAlert, AppDialog } from '../../components/AppDialog';
-import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr, pickPdf } from '../../utils/filePickers';
 import { PickedFile } from '../../api/adminProfileApi';
 import { AdminRules, RuleFile, removeAdminRulesFile, saveAdminRules } from '../../api/adminRulesApi';
-import { DocHeader } from '../more/docUi';
-import { FileChip, FormCard, FormError, Hint, SubmitButton, confirmDestructive } from './adminFormUi';
+import { FormField } from '../homework/homeworkLook';
+import { MoreLink, MorePage, MoreRow, MoreSection, moreStyles } from '../more/moreLook';
+import { SITE } from '../more/siteLook';
+import { confirmDestructive } from './adminFormUi';
 
 /**
  * Rules & Regulations, edited as the web panel's editor has them: the
@@ -149,153 +150,124 @@ const AdminRulesFormScreen = ({ navigation, route }: any) => {
   };
 
   return (
-    <View style={s.root}>
-      <DocHeader
-        title={isCreate ? 'Create Rules' : 'Edit Rules'}
-        onBackPress={() => navigation.goBack()}
-      />
-
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+    <MorePage title={isCreate ? 'Create Rules' : 'Edit Rules'} onBack={() => navigation.goBack()}>
+      <KeyboardAvoidingView style={moreStyles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={moreStyles.form}
+          keyboardShouldPersistTaps="handled"
+        >
           {usingDefaults && (
-            <View style={s.note}>
-              <VectorIcon iconSet="Ionicons" iconName="information-circle-outline" size={18} color={theme.colors.primary} />
-              <Text style={s.noteText}>
-                These are the standard school rules, loaded for you to start from. Edit or remove whichever you like
-                and press Save to publish them as your school's rules.
-              </Text>
-            </View>
+            <Text style={[moreStyles.hint, s.note]}>
+              These are the standard school rules, loaded for you to start from. Edit or remove whichever you like
+              and press Save to publish them as your school's rules.
+            </Text>
           )}
 
-          {/* Sections */}
-          <Text style={s.listTitle}>{`Sections · ${sections.length}`}</Text>
-          {sections.map((sec, i) => (
-            <View key={sec.id} style={s.row}>
-              <View style={s.rowHead}>
-                <Text style={s.rowLabel}>{`Section ${i + 1}`}</Text>
-                {sections.length > 1 && (
-                  <TouchableOpacity onPress={() => removeSection(i)} hitSlop={8} activeOpacity={0.6}>
-                    <VectorIcon iconSet="Ionicons" iconName="close" size={18} color={theme.colors.textMuted} />
-                  </TouchableOpacity>
-                )}
+          <MoreSection title={`Sections · ${sections.length}`} first>
+            {sections.map((sec, i) => (
+              <View key={sec.id} style={s.entry}>
+                <EntryHead
+                  label={`Section ${i + 1}`}
+                  onRemove={sections.length > 1 ? () => removeSection(i) : undefined}
+                />
+                <FormField
+                  label="Heading"
+                  value={sec.head}
+                  onChangeText={v => setSection(i, { head: v })}
+                  placeholder="e.g., Attendance Rules"
+                  maxLength={255}
+                />
+                <FormField
+                  label="Description"
+                  tall
+                  value={sec.desc}
+                  onChangeText={v => setSection(i, { desc: v })}
+                  placeholder="Detailed description of the rule..."
+                />
               </View>
-              <FormCard
-                label="Heading"
-                value={sec.head}
-                onChangeText={v => setSection(i, { head: v })}
-                placeholder="e.g., Attendance Rules"
-                maxLength={255}
-              />
-              <FormCard
-                label="Description"
-                value={sec.desc}
-                onChangeText={v => setSection(i, { desc: v })}
-                placeholder="Detailed description of the rule..."
-                multiline
-                minHeight={100}
-              />
-            </View>
-          ))}
-          <TouchableOpacity
-            style={s.addRow}
-            onPress={() => setSections(prev => [...prev, { id: rowId(), head: '', desc: '' }])}
-            activeOpacity={0.7}
-          >
-            <VectorIcon iconSet="Ionicons" iconName="add" size={16} color={theme.colors.primary} />
-            <Text style={s.addRowText}>Add section</Text>
-          </TouchableOpacity>
+            ))}
+            <MoreLink
+              icon="add"
+              label="Add section"
+              onPress={() => setSections(prev => [...prev, { id: rowId(), head: '', desc: '' }])}
+            />
+          </MoreSection>
 
-          <View style={s.divider} />
-
-          {/* Additional information */}
-          <Text style={s.listTitle}>Additional Information</Text>
-          {info.length === 0 && <Hint>Optional: fees, contact and anything else students should know.</Hint>}
-          {info.map((a, i) => (
-            <View key={a.id} style={s.row}>
-              <View style={s.rowHead}>
-                <Text style={s.rowLabel}>{`Information ${i + 1}`}</Text>
-                <TouchableOpacity onPress={() => setInfo(prev => prev.filter((_, j) => j !== i))} hitSlop={8} activeOpacity={0.6}>
-                  <VectorIcon iconSet="Ionicons" iconName="close" size={18} color={theme.colors.textMuted} />
-                </TouchableOpacity>
+          <MoreSection title="Additional Information">
+            {info.length === 0 && (
+              <Text style={moreStyles.hint}>Optional: fees, contact and anything else students should know.</Text>
+            )}
+            {info.map((a, i) => (
+              <View key={a.id} style={s.entry}>
+                <EntryHead
+                  label={`Information ${i + 1}`}
+                  onRemove={() => setInfo(prev => prev.filter((_, j) => j !== i))}
+                />
+                <FormField
+                  label="Key"
+                  value={a.key}
+                  onChangeText={v => setInfoRow(i, { key: v })}
+                  placeholder="e.g., Fees, Contact"
+                  maxLength={255}
+                />
+                <FormField
+                  label="Value"
+                  value={a.value}
+                  onChangeText={v => setInfoRow(i, { value: v })}
+                  placeholder="Detailed information..."
+                />
               </View>
-              <FormCard
-                label="Key"
-                value={a.key}
-                onChangeText={v => setInfoRow(i, { key: v })}
-                placeholder="e.g., Fees, Contact"
-                maxLength={255}
-              />
-              <FormCard
-                label="Value"
-                value={a.value}
-                onChangeText={v => setInfoRow(i, { value: v })}
-                placeholder="Detailed information..."
-                multiline
-                minHeight={60}
-              />
-            </View>
-          ))}
-          <TouchableOpacity
-            style={s.addRow}
-            onPress={() => setInfo(prev => [...prev, { id: rowId(), key: '', value: '' }])}
-            activeOpacity={0.7}
-          >
-            <VectorIcon iconSet="Ionicons" iconName="add" size={16} color={theme.colors.primary} />
-            <Text style={s.addRowText}>Add information</Text>
-          </TouchableOpacity>
+            ))}
+            <MoreLink
+              icon="add"
+              label="Add information"
+              onPress={() => setInfo(prev => [...prev, { id: rowId(), key: '', value: '' }])}
+            />
+          </MoreSection>
 
-          <View style={s.divider} />
-
-          {/* Documents: the saved ones, then the new ones */}
-          <Text style={s.listTitle}>Documents</Text>
-          {savedFiles.map(file => (
-            <View key={file.file_path} style={s.fileRow}>
-              <TouchableOpacity style={s.fileMain} activeOpacity={0.6} onPress={() => Linking.openURL(file.file_path)}>
-                <View style={s.fileIcon}>
-                  <VectorIcon iconSet="Feather" iconName="file-text" size={16} color={theme.colors.primary} />
-                </View>
-                <View style={s.flex}>
-                  <Text style={s.fileTitle} numberOfLines={1}>
-                    {file.title || 'Document'}
-                  </Text>
-                  <Text style={s.fileSub}>{fileSub(file.file_type, file.file_size)}</Text>
-                </View>
-              </TouchableOpacity>
-              {removing === file.file_path ? (
-                <ActivityIndicator size="small" color={theme.colors.textMuted} />
-              ) : (
-                <TouchableOpacity onPress={() => removeSaved(file)} hitSlop={8} activeOpacity={0.6} disabled={!!removing}>
-                  <VectorIcon iconSet="Ionicons" iconName="close" size={18} color={theme.colors.textMuted} />
-                </TouchableOpacity>
-              )}
-            </View>
-          ))}
-          {newFiles.map((n, i) => (
-            <View key={n.id} style={s.row}>
-              <View style={s.rowHead}>
-                <FileChip kind="pdf" />
-                <TouchableOpacity onPress={() => setNewFiles(prev => prev.filter((_, j) => j !== i))} hitSlop={8} activeOpacity={0.6}>
-                  <VectorIcon iconSet="Ionicons" iconName="close" size={18} color={theme.colors.textMuted} />
-                </TouchableOpacity>
+          {/* The saved documents, then the new ones */}
+          <MoreSection title="Documents">
+            <Text style={moreStyles.hint}>PDF only · max 2 MB each.</Text>
+            {savedFiles.map((file, i) => (
+              <MoreRow
+                key={file.file_path}
+                icon="document-text-outline"
+                title={file.title || 'Document'}
+                body={removing === file.file_path ? 'Removing…' : fileSub(file.file_type, file.file_size)}
+                isLast={i === savedFiles.length - 1}
+                onPress={() => Linking.openURL(file.file_path)}
+                action={{
+                  icon: 'close',
+                  label: `Remove ${file.title || 'document'}`,
+                  disabled: !!removing,
+                  onPress: () => removeSaved(file),
+                }}
+              />
+            ))}
+            {newFiles.map((n, i) => (
+              <View key={n.id} style={s.entry}>
+                <EntryHead label="New PDF" onRemove={() => setNewFiles(prev => prev.filter((_, j) => j !== i))} />
+                <FormField
+                  label="Document Title"
+                  value={n.title}
+                  onChangeText={v => setNewTitle(i, v)}
+                  placeholder="e.g., Fee Structure PDF"
+                  maxLength={255}
+                />
               </View>
-              <FormCard
-                label="Document Title"
-                value={n.title}
-                onChangeText={v => setNewTitle(i, v)}
-                placeholder="e.g., Fee Structure PDF"
-                maxLength={255}
-              />
-            </View>
-          ))}
-          {savedFiles.length === 0 && newFiles.length === 0 && <Hint>No documents attached.</Hint>}
-          <TouchableOpacity style={s.addRow} onPress={addDocument} activeOpacity={0.7}>
-            <VectorIcon iconSet="Ionicons" iconName="add" size={16} color={theme.colors.primary} />
-            <Text style={s.addRowText}>Add document</Text>
-          </TouchableOpacity>
-          <Hint>PDF only · max 2 MB each.</Hint>
+            ))}
+            <MoreLink icon="add" label="Add document" onPress={addDocument} />
+          </MoreSection>
 
-          <FormError>{error}</FormError>
-          <SubmitButton label="Save Rules & Regulations" busy={saving} onPress={save} />
+          {!!error && <Text style={moreStyles.error}>{error}</Text>}
+          <SavingButton
+            busy={saving}
+            label="Save Rules & Regulations"
+            onPress={save}
+            style={moreStyles.button}
+            textStyle={moreStyles.buttonText}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -307,51 +279,33 @@ const AdminRulesFormScreen = ({ navigation, route }: any) => {
         actions={[{ text: 'Done', onPress: closeSuccess }]}
         onRequestClose={closeSuccess}
       />
-    </View>
+    </MorePage>
   );
 };
 
 export default AdminRulesFormScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  flex: { flex: 1 },
-  scroll: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, gap: 14 },
+/** Which entry the fields under it are, and the cross that takes it off. */
+const EntryHead = ({ label, onRemove }: { label: string; onRemove?: () => void }) => (
+  <View style={s.entryHead}>
+    <Text style={s.entryLabel}>{label}</Text>
+    {onRemove && (
+      <TouchableOpacity
+        onPress={onRemove}
+        hitSlop={10}
+        activeOpacity={0.6}
+        accessibilityRole="button"
+        accessibilityLabel={`Remove ${label}`}
+      >
+        <VectorIcon iconSet="Ionicons" iconName="close" size={19} color={SITE.muted} />
+      </TouchableOpacity>
+    )}
+  </View>
+);
 
-  // The standard rules, loaded to start from
-  note: {
-    flexDirection: 'row',
-    gap: 10,
-    padding: 12,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.background,
-  },
-  noteText: { flex: 1, fontSize: 13, lineHeight: 19, color: theme.colors.textSecondary },
-
-  listTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
-  row: { gap: 6 },
-  rowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  rowLabel: { fontSize: 12, fontWeight: '600', color: theme.colors.textMuted },
-  divider: { height: 1, backgroundColor: theme.colors.border },
-
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
-  addRowText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
-
-  // A saved document
-  fileRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  fileMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  fileIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.background,
-  },
-  fileTitle: { fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
-  fileSub: { fontSize: 12, color: theme.colors.textMuted, marginTop: 2 },
+const s = StyleSheet.create({
+  note: { marginTop: 12 },
+  entry: { gap: 9, marginTop: 6, marginBottom: 12 },
+  entryHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  entryLabel: { fontSize: 13, lineHeight: 19, fontWeight: '600', color: SITE.muted },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

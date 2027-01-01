@@ -3,13 +3,14 @@ import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import Animated from 'react-native-reanimated';
 import VectorIcon from '../../components/VectorIcon';
 import { AppDialog } from '../../components/AppDialog';
+import SavingButton from '../../components/SavingButton';
 import { useKeyboardLiftStyle } from '../../hooks/useKeyboardLift';
-import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr, pickImage, takePhoto } from '../../utils/filePickers';
 import { ManagementMember, PickedFile, addMember, deleteMember, updateMember } from '../../api/adminProfileApi';
-import { DocHeader } from '../more/docUi';
-import { FormField, FormSection } from '../teacherStudents/studentFormUi';
-import { FormError, QuietAction, SubmitButton, confirmDestructive } from './adminFormUi';
+import { MorePage, moreStyles } from '../more/moreLook';
+import { SITE } from '../more/siteLook';
+import { OutlinedField as Field } from '../teacherStudents/outlinedFormUi';
+import { QuietAction, confirmDestructive } from './adminFormUi';
 import { useRevealFocused } from './adminProfileUi';
 
 /**
@@ -26,8 +27,6 @@ import { useRevealFocused } from './adminProfileUi';
 // upload inside the panel's 2 MB.
 const PHOTO_SIDE = 1024;
 const TWO_MB = 2 * 1024 * 1024;
-
-const Field = (props: any) => <FormField markFilled {...props} />;
 
 const AdminSchoolMemberFormScreen = ({ navigation, route }: any) => {
   const member: ManagementMember | undefined = route?.params?.member;
@@ -87,10 +86,9 @@ const AdminSchoolMemberFormScreen = ({ navigation, route }: any) => {
     });
 
   return (
-    <View style={s.root}>
-      <DocHeader title={member ? 'Edit Member' : 'Add Member'} onBackPress={() => navigation.goBack()} />
-      <Animated.View style={[s.flex, lift]}>
-        <ScrollView ref={scrollRef} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false} {...scrollProps}>
+    <MorePage title={member ? 'Edit Member' : 'Add Member'} onBack={() => navigation.goBack()}>
+      <Animated.View style={[moreStyles.fill, lift]}>
+        <ScrollView ref={scrollRef} contentContainerStyle={moreStyles.form} showsVerticalScrollIndicator={false} {...scrollProps}>
           {/* The photo */}
           <View style={s.photoBlock}>
             <TouchableOpacity activeOpacity={0.8} onPress={() => setAsking(true)}>
@@ -98,11 +96,11 @@ const AdminSchoolMemberFormScreen = ({ navigation, route }: any) => {
                 <Image source={{ uri: photoUri }} style={s.photo} resizeMethod="resize" />
               ) : (
                 <View style={[s.photo, s.photoEmpty]}>
-                  <VectorIcon iconSet="Ionicons" iconName="person" size={34} color={theme.colors.textMuted} />
+                  <VectorIcon iconSet="Ionicons" iconName="person" size={34} color={SITE.teal700} />
                 </View>
               )}
               <View style={s.camera}>
-                <VectorIcon iconSet="Ionicons" iconName="camera" size={15} color={theme.colors.white} />
+                <VectorIcon iconSet="Ionicons" iconName="camera" size={15} color={SITE.white} />
               </View>
             </TouchableOpacity>
             <View style={s.photoLinks}>
@@ -120,13 +118,18 @@ const AdminSchoolMemberFormScreen = ({ navigation, route }: any) => {
             </View>
           </View>
 
-          <FormSection title="Member" first />
           <Field label="Name" value={name} onChangeText={(t: string) => { setName(t); setError(''); }} placeholder="e.g. Mr. Sharma" maxLength={255} autoCapitalize="words" />
           <Field label="Designation" value={designation} onChangeText={(t: string) => { setDesignation(t); setError(''); }} placeholder="e.g. Principal" maxLength={255} />
 
           <View style={s.submit}>
-            <FormError>{error}</FormError>
-            <SubmitButton label={member ? 'Update Member' : 'Add Member'} busy={saving} onPress={save} />
+            {!!error && <Text style={moreStyles.error}>{error}</Text>}
+            <SavingButton
+              busy={saving}
+              label={member ? 'Update Member' : 'Add Member'}
+              onPress={save}
+              style={moreStyles.button}
+              textStyle={moreStyles.buttonText}
+            />
           </View>
 
           {!!member && (
@@ -134,8 +137,6 @@ const AdminSchoolMemberFormScreen = ({ navigation, route }: any) => {
               <QuietAction icon="trash-2" label="Remove member" danger busy={removing} onPress={remove} />
             </View>
           )}
-
-          <View style={s.tail} />
         </ScrollView>
       </Animated.View>
 
@@ -150,22 +151,17 @@ const AdminSchoolMemberFormScreen = ({ navigation, route }: any) => {
         ]}
         onRequestClose={() => setAsking(false)}
       />
-    </View>
+    </MorePage>
   );
 };
 
 export default AdminSchoolMemberFormScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  flex: { flex: 1 },
-  scroll: { paddingHorizontal: 20, paddingTop: 8 },
-  tail: { height: 48 },
-
+const s = StyleSheet.create({
   // Photo
-  photoBlock: { alignItems: 'center', paddingTop: 12, paddingBottom: 4 },
-  photo: { width: 88, height: 88, borderRadius: 44, backgroundColor: theme.colors.background },
-  photoEmpty: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.border },
+  photoBlock: { alignItems: 'center', paddingTop: 16, paddingBottom: 10 },
+  photo: { width: 88, height: 88, borderRadius: 44, backgroundColor: SITE.teal100 },
+  photoEmpty: { alignItems: 'center', justifyContent: 'center' },
   camera: {
     position: 'absolute',
     right: -2,
@@ -173,21 +169,17 @@ const __mk_s = () => StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: SITE.teal,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: theme.colors.card,
+    borderColor: SITE.white,
   },
   photoLinks: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
-  photoText: { fontSize: 13, fontWeight: '600', color: theme.colors.primary },
-  photoRemove: { color: theme.colors.danger },
-  photoDot: { fontSize: 13, color: theme.colors.textMuted },
+  photoText: { fontSize: 13, fontWeight: '600', color: SITE.teal700 },
+  photoRemove: { color: SITE.red },
+  photoDot: { fontSize: 13, color: SITE.muted },
 
-  submit: { marginTop: 28, gap: 12 },
+  submit: { marginTop: 24 },
   foot: { marginTop: 22 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

@@ -1,31 +1,19 @@
 import React, { useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Linking,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import VectorIcon from '../../components/VectorIcon';
+import { Keyboard, KeyboardAvoidingView, Linking, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { AppAlert, AppDialog } from '../../components/AppDialog';
-import { theme, onThemeChange } from '../../utils/theme';
+import SavingButton from '../../components/SavingButton';
 import { apiErr, pickImage, pickPdf } from '../../utils/filePickers';
 import { PickedFile } from '../../api/adminProfileApi';
 import { SuperAdminContact, sendSuperAdminContact, updateSuperAdminContact } from '../../api/adminContactApi';
-import { DocHeader } from '../more/docUi';
-import { FileChip, FormCard, FormError, Hint, SubmitButton, isPdfFile } from './adminFormUi';
+import { FormField } from '../homework/homeworkLook';
+import { MoreLink, MorePage, MoreRow, MoreSection, moreStyles } from '../more/moreLook';
+import { OptionSheet, isPdfFile } from './adminFormUi';
 
 /**
  * A new message to the Super Admin, or one being edited, as the panel's
  * Contact Admin form has it: the topic (up to 255 characters), the message,
- * and an optional JPG, PNG or PDF of up to 2 MB from the clip in the header.
- * On an edit the file already on it shows as a chip; a new one replaces it.
+ * and an optional JPG, PNG or PDF of up to 2 MB.
+ * On an edit the file already on it shows as a row; a new one replaces it.
  *
  * Route params: item – the message being edited.
  */
@@ -65,7 +53,6 @@ const AdminContactAdminFormScreen = ({ navigation, route }: any) => {
   const [successMsg, setSuccessMsg] = useState('');
 
   const messageRef = useRef<TextInput>(null);
-  const insets = useSafeAreaInsets();
 
   // The file already on the message stays until a new one replaces it.
   const keptFile = !file && item?.image_url ? item.image_url : null;
@@ -112,87 +99,95 @@ const AdminContactAdminFormScreen = ({ navigation, route }: any) => {
   };
 
   return (
-    <View style={s.root}>
-      {/* The clip icon in the header attaches an image or a PDF */}
-      <DocHeader
-        title={isEdit ? 'Edit Message' : 'New Message'}
-        onBackPress={() => navigation.goBack()}
-        rightIcon="attach"
-        onRightPress={() => setPickerOpen(true)}
-      />
-
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <MorePage title={isEdit ? 'Edit Message' : 'New Message'} onBack={() => navigation.goBack()}>
+      <KeyboardAvoidingView style={moreStyles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={s.scroll}
+          contentContainerStyle={moreStyles.form}
           keyboardShouldPersistTaps="handled"
         >
-          <FormCard
-            label="Topic"
-            value={topic}
-            onChangeText={t => {
-              setTopic(t);
-              setError('');
-            }}
-            placeholder="What is this about?"
-            multiline
-            maxLength={255}
-            returnKeyType="next"
-            onSubmitEditing={() => messageRef.current?.focus()}
-          />
-
-          <FormCard
-            label="Your Message"
-            inputRef={messageRef}
-            value={message}
-            onChangeText={t => {
-              setMessage(t);
-              setError('');
-            }}
-            placeholder="Describe your query in detail..."
-            multiline
-            minHeight={140}
-          />
-
-          {/* The attachment: the new file, the one already on it, or a quiet hint */}
-          {file || keptFile ? (
-            <View style={s.group}>
-              <View style={s.chips}>
-                {!!keptFile && (
-                  <FileChip kind={item?.image_is_pdf ? 'pdf' : 'image'} onPress={() => Linking.openURL(keptFile)} />
-                )}
-                {!!file && <FileChip kind={isPdfFile(file) ? 'pdf' : 'image'} onRemove={() => setFile(null)} />}
-              </View>
-              <Hint>JPG, PNG or PDF · max 2 MB. The clip at the top {keptFile ? 'replaces it' : 'picks another'}.</Hint>
+          <MoreSection title="Message" first>
+            <View style={moreStyles.fields}>
+              <FormField
+                label="Topic"
+                value={topic}
+                onChangeText={t => {
+                  setTopic(t);
+                  setError('');
+                }}
+                placeholder="What is this about?"
+                maxLength={255}
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => messageRef.current?.focus()}
+              />
+              <FormField
+                ref={messageRef}
+                label="Your Message"
+                tall
+                value={message}
+                onChangeText={t => {
+                  setMessage(t);
+                  setError('');
+                }}
+                placeholder="Describe your query in detail..."
+              />
             </View>
-          ) : (
-            <Hint>Optional: attach a JPG, PNG or PDF (max 2 MB) with the clip icon at the top.</Hint>
-          )}
+          </MoreSection>
 
-          <FormError>{error}</FormError>
+          {/* The attachment: the new file, or the one already on it */}
+          <MoreSection title="Attachment">
+            <Text style={moreStyles.hint}>Optional: a JPG, PNG or PDF, max 2 MB.</Text>
+            {!!keptFile && (
+              <MoreRow
+                icon={item?.image_is_pdf ? 'document-text-outline' : 'image-outline'}
+                title={item?.image_is_pdf ? 'PDF' : 'Image'}
+                body="Tap to view"
+                isLast
+                onPress={() => Linking.openURL(keptFile)}
+              />
+            )}
+            {!!file && (
+              <MoreRow
+                icon={isPdfFile(file) ? 'document-text-outline' : 'image-outline'}
+                title={isPdfFile(file) ? 'PDF' : 'Image'}
+                body="New file"
+                isLast
+                action={{ icon: 'close', label: 'Remove file', onPress: () => setFile(null) }}
+              />
+            )}
+            <MoreLink
+              icon="attach-outline"
+              label={file || keptFile ? 'Replace the file' : 'Attach a file'}
+              onPress={() => {
+                Keyboard.dismiss();
+                setPickerOpen(true);
+              }}
+            />
+          </MoreSection>
 
-          <SubmitButton label={isEdit ? 'Update' : 'Send Message'} busy={saving} onPress={save} />
+          {!!error && <Text style={moreStyles.error}>{error}</Text>}
+          <SavingButton
+            busy={saving}
+            label={isEdit ? 'Update' : 'Send Message'}
+            onPress={save}
+            style={moreStyles.button}
+            textStyle={moreStyles.buttonText}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Attachment type chooser */}
-      <Modal transparent visible={pickerOpen} animationType="fade" onRequestClose={() => setPickerOpen(false)}>
-        <View style={s.sheetWrap}>
-          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setPickerOpen(false)} />
-          <View style={[s.sheet, { paddingBottom: insets.bottom + 12 }]}>
-            <View style={s.sheetHandle} />
-            <Text style={s.sheetTitle}>Attach a file</Text>
-            <TouchableOpacity style={[s.sheetRow, s.sheetRowDivider]} activeOpacity={0.6} onPress={() => attach('image')}>
-              <VectorIcon iconSet="Feather" iconName="image" size={18} color={theme.colors.textSecondary} />
-              <Text style={s.sheetRowText}>Image</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.sheetRow} activeOpacity={0.6} onPress={() => attach('pdf')}>
-              <VectorIcon iconSet="Feather" iconName="file-text" size={18} color={theme.colors.textSecondary} />
-              <Text style={s.sheetRowText}>PDF</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <OptionSheet
+        visible={pickerOpen}
+        title="Attach a file"
+        options={[
+          { key: 'image', label: 'Image' },
+          { key: 'pdf', label: 'PDF' },
+        ]}
+        selected={[]}
+        onPick={k => attach(k as 'image' | 'pdf')}
+        onClose={() => setPickerOpen(false)}
+      />
 
       {/* Saved */}
       <AppDialog
@@ -202,42 +197,8 @@ const AdminContactAdminFormScreen = ({ navigation, route }: any) => {
         actions={[{ text: 'Done', onPress: closeSuccess }]}
         onRequestClose={closeSuccess}
       />
-    </View>
+    </MorePage>
   );
 };
 
 export default AdminContactAdminFormScreen;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  flex: { flex: 1 },
-  scroll: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40, gap: 14 },
-  group: { gap: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-
-  // Attachment sheet
-  sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: {
-    backgroundColor: theme.colors.card,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-  },
-  sheetHandle: {
-    alignSelf: 'center',
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: theme.colors.border,
-    marginBottom: 14,
-  },
-  sheetTitle: { fontSize: 16, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 4 },
-  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
-  sheetRowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  sheetRowText: { flex: 1, fontSize: 15, color: theme.colors.textPrimary },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

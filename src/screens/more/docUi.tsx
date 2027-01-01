@@ -16,6 +16,7 @@ import { Skeleton, SkeletonIcon, SkeletonText } from '../../components/Skeleton'
 import VectorIcon from '../../components/VectorIcon';
 import { theme, onThemeChange } from '../../utils/theme';
 import { TransferIcon } from '../../components/TransferToast';
+import { MoreRow } from './moreLook';
 import { SITE, site, useSiteLook } from './siteLook';
 
 /**
@@ -26,6 +27,10 @@ import { SITE, site, useSiteLook } from './siteLook';
  * body text separated by whitespace, while list data (contacts, documents,
  * team, links) sits in one plain bordered container with inset hairline
  * separators. No accent strips, shadows or coloured icon boxes.
+ *
+ * On a page in the website's look (MorePage) there is no container either: the
+ * page's parts follow each other with a line between them (DocParts) and its
+ * lists are More's own rows. Such a page draws its own header.
  */
 
 type IconSet = 'Ionicons' | 'Feather' | 'FontAwesome6' | 'MaterialCommunityIcons';
@@ -97,6 +102,20 @@ export const DocIntro = ({
   );
 };
 
+/**
+ * The parts of a page in the website's look, straight on the page with a line
+ * between them. Parts that are not there (false, null) leave no line.
+ */
+export const DocParts = ({ children }: { children: React.ReactNode }) => (
+  <View style={site.parts}>
+    {React.Children.toArray(children).map((part, i) => (
+      <View key={i} style={[site.part, i > 0 && site.partLine]}>
+        {part}
+      </View>
+    ))}
+  </View>
+);
+
 // ── Section: a heading and its content ────────────────────────────────────────
 // As a skeleton, the heading and body are bars on the lines they take.
 export const DocSection = ({
@@ -134,7 +153,7 @@ export const DocBody = ({ children, skeleton }: { children: React.ReactNode; ske
 // ── Container for list data (DocRow / DocPeople) ──────────────────────────────
 export const DocList = ({ children }: { children: React.ReactNode }) => {
   const web = useSiteLook();
-  return <View style={[s.list, web && site.list]}>{children}</View>;
+  return <View style={!web && s.list}>{children}</View>;
 };
 
 // ── List row: plain icon, title (+ sub), trailing icon, inset separator ───────
@@ -161,6 +180,20 @@ export const DocRow = ({
   isLast?: boolean;
 }) => {
   const web = useSiteLook();
+  if (web) {
+    return (
+      <MoreRow
+        icon={icon}
+        iconSet={iconSet}
+        title={title}
+        body={sub}
+        end={trailingIcon}
+        busy={trailingBusy}
+        isLast={isLast}
+        onPress={onPress}
+      />
+    );
+  }
   return (
     <TouchableOpacity
       style={s.row}
@@ -173,23 +206,23 @@ export const DocRow = ({
           iconSet={iconSet as any}
           iconName={icon}
           size={18}
-          color={web ? SITE.teal : theme.colors.textSecondary}
+          color={theme.colors.textSecondary}
         />
       </View>
-      <View style={[s.rowMain, !isLast && s.rowBorder, !isLast && web && site.rowBorder]}>
+      <View style={[s.rowMain, !isLast && s.rowBorder]}>
         <View style={{ flex: 1 }}>
-          <Text style={[s.rowTitle, web && site.rowTitle]} numberOfLines={2}>{title}</Text>
-          {!!sub && <Text style={[s.rowSub, web && site.rowSub]}>{sub}</Text>}
+          <Text style={s.rowTitle} numberOfLines={2}>{title}</Text>
+          {!!sub && <Text style={s.rowSub}>{sub}</Text>}
         </View>
         {trailingBusy ? (
-          <TransferIcon kind="download" size={17} color={web ? SITE.teal : theme.colors.primary} />
+          <TransferIcon kind="download" size={17} color={theme.colors.primary} />
         ) : (
           !!trailingIcon && (
             <VectorIcon
               iconSet={trailingIconSet as any}
               iconName={trailingIcon}
               size={16}
-              color={web ? SITE.hint : theme.colors.textMuted}
+              color={theme.colors.textMuted}
             />
           )
         )}
@@ -219,6 +252,19 @@ export const DocPeople = ({
   <View>
     {people.map((p, i) => {
       const tappable = !!onPressPerson && !!(p.url || p.photo_url);
+      if (web) {
+        return (
+          <MoreRow
+            key={p.id}
+            image={p.photo_url}
+            letter={p.name}
+            title={p.name}
+            body={p.designation}
+            isLast={i === people.length - 1}
+            onPress={tappable ? () => onPressPerson!(p) : undefined}
+          />
+        );
+      }
       return (
         <TouchableOpacity
           key={p.id}
@@ -230,15 +276,15 @@ export const DocPeople = ({
           {p.photo_url ? (
             <Image source={{ uri: p.photo_url }} style={s.avatar} resizeMethod="resize" />
           ) : (
-            <View style={[s.avatar, s.avatarFallback, web && site.avatar]}>
-              <Text style={[s.avatarInitial, web && site.avatarInitial]}>{p.name.charAt(0).toUpperCase()}</Text>
+            <View style={[s.avatar, s.avatarFallback]}>
+              <Text style={s.avatarInitial}>{p.name.charAt(0).toUpperCase()}</Text>
             </View>
           )}
-          <View style={[s.rowMain, i < people.length - 1 && s.rowBorder, i < people.length - 1 && web && site.rowBorder]}>
+          <View style={[s.rowMain, i < people.length - 1 && s.rowBorder]}>
             <View style={{ flex: 1 }}>
-              <Text style={[s.rowTitle, web && site.rowTitle]} numberOfLines={1}>{p.name}</Text>
+              <Text style={s.rowTitle} numberOfLines={1}>{p.name}</Text>
               {!!p.designation && (
-                <Text style={[s.rowSub, web && site.rowSub]} numberOfLines={1}>{p.designation}</Text>
+                <Text style={s.rowSub} numberOfLines={1}>{p.designation}</Text>
               )}
             </View>
             {tappable && (
@@ -246,7 +292,7 @@ export const DocPeople = ({
                 iconSet="Ionicons"
                 iconName="chevron-forward"
                 size={16}
-                color={web ? SITE.hint : theme.colors.textMuted}
+                color={theme.colors.textMuted}
               />
             )}
           </View>
@@ -432,6 +478,9 @@ const CHAR_W = { body: 7.6, head: 9.5, title: 13.5, subtitle: 7.2, heroName: 12.
 // Heights on the page: header bar, top padding, gap between blocks, a section
 // heading with its margin, one body line.
 const SK_H = { header: 50, top: 16, gap: 28, head: 31, line: 24 };
+// The same for a page in the website's look, whose text is a size smaller.
+const WEB_CHAR_W = { ...CHAR_W, body: 7.1, head: 8.2, title: 9.4, subtitle: 6.6 };
+const WEB_SK_H = { header: 56, top: 16, gap: 33, head: 26, line: 22 };
 
 // A paragraph's lines wrapped to the screen: one width per drawn line, null for a blank line.
 const wrapLines = (lines: number[], perLine: number) => {
@@ -450,14 +499,15 @@ const wrapLines = (lines: number[], perLine: number) => {
 };
 
 export const DocSkeleton = ({
-  title,
+  title = '',
   intro = {},
   sections = 3,
   shape,
   hero,
   lists = [],
 }: {
-  title: string;
+  /** The header's; a page in the website's look has its own header already. */
+  title?: string;
   /**
    * A centred head instead of the intro: the logo, the name (its length in
    * characters, when known), the lines under it — how many, or each one's
@@ -473,14 +523,17 @@ export const DocSkeleton = ({
   lists?: { rows: number; people?: boolean }[];
 }) => {
   const { width, height } = useWindowDimensions();
+  const web = useSiteLook();
+  const charW = web ? WEB_CHAR_W : CHAR_W;
+  const skH = web ? WEB_SK_H : SK_H;
   const textW = width - 40;
   const hasIntro = !!(intro.logo || intro.title || intro.subtitle || intro.meta);
-  const introW = (part: boolean | number | undefined, charW: number, fallback: string) =>
-    typeof part === 'number' ? Math.min(part * charW, textW) : fallback;
+  const introW = (part: boolean | number | undefined, each: number, fallback: string) =>
+    typeof part === 'number' ? Math.min(part * each, textW) : fallback;
 
   // The hero's lines as drawn: one row each, or each wrapped to the width.
   const heroW = width - 50;
-  const heroPerLine = Math.max(10, Math.floor(heroW / CHAR_W.heroLine));
+  const heroPerLine = Math.max(10, Math.floor(heroW / charW.heroLine));
   const heroLines: (number | string)[][] = !hero?.lines
     ? []
     : typeof hero.lines === 'number'
@@ -490,15 +543,15 @@ export const DocSkeleton = ({
           return Array.from({ length: count }, (_, r) =>
             r < count - 1
               ? Math.round(heroW * 0.94)
-              : Math.min((len - (count - 1) * heroPerLine) * CHAR_W.heroLine, heroW),
+              : Math.min((len - (count - 1) * heroPerLine) * charW.heroLine, heroW),
           );
         });
 
   // The shaped sections, cut off once they pass the bottom of the screen.
   const shaped: { head: number; rows: (string | null)[] }[] = [];
   if (shape) {
-    const perLine = Math.max(20, Math.floor(textW / CHAR_W.body));
-    let room = height - SK_H.header - SK_H.top;
+    const perLine = Math.max(20, Math.floor(textW / charW.body));
+    let room = height - skH.header - skH.top;
     // Hero: top padding, logo, name, each line with its rows, bottom padding, rule.
     if (hero) {
       room -= 28 + (hero.logo ? 96 : 0) + 41 + 24 + 1;
@@ -511,26 +564,30 @@ export const DocSkeleton = ({
 
     for (const sec of shape) {
       if (room <= 0) break;
-      room -= (hasIntro || shaped.length > 0 ? SK_H.gap : 0) + SK_H.head;
+      room -= (hasIntro || shaped.length > 0 ? skH.gap : 0) + skH.head;
       const rows: (string | null)[] = [];
       for (const row of wrapLines(sec.lines, perLine)) {
         if (room <= 0) break;
         rows.push(row);
-        room -= SK_H.line;
+        room -= skH.line;
       }
-      shaped.push({ head: Math.min(sec.head * CHAR_W.head, textW), rows });
+      shaped.push({ head: Math.min(sec.head * charW.head, textW), rows });
     }
   }
 
+  const Parts = web ? DocParts : PlainParts;
+  const headStyle = [s.skLine, web ? site.skSectionTitle : s.skSectionTitle];
+  const lineStyle = [s.skLine, web ? site.skBodyLine : s.skBodyLine];
+
   return (
-    <View style={s.skRoot}>
-      <DocHeader title={title} />
+    <View style={[s.skRoot, web && site.clear]}>
+      {!web && <DocHeader title={title} />}
       {hero && (
         <>
           <View style={docStyles.hero}>
             {hero.logo && <Skeleton width={96} height={96} radius={14} />}
             <View style={[s.skLine, s.skHeroName]}>
-              <Skeleton width={hero.name ? Math.min(hero.name * CHAR_W.heroName, heroW) : '56%'} height={18} />
+              <Skeleton width={hero.name ? Math.min(hero.name * charW.heroName, heroW) : '56%'} height={18} />
             </View>
             {heroLines.map((rows, i) => (
               <View key={i} style={s.skHeroText}>
@@ -542,21 +599,21 @@ export const DocSkeleton = ({
               </View>
             ))}
           </View>
-          <View style={docStyles.rule} />
+          <View style={[docStyles.rule, web && site.rule]} />
         </>
       )}
-      <View style={docStyles.scroll}>
+      <Parts>
         {hasIntro && (
           <View>
             {intro.logo && <Skeleton width={56} height={56} radius={12} style={s.skLogo} />}
             {!!intro.title && (
-              <View style={[s.skLine, s.skIntroTitle]}>
-                <Skeleton width={introW(intro.title, CHAR_W.title, '58%')} height={18} />
+              <View style={[s.skLine, web ? site.skIntroTitle : s.skIntroTitle]}>
+                <Skeleton width={introW(intro.title, charW.title, '58%')} height={18} />
               </View>
             )}
             {!!intro.subtitle && (
               <View style={[s.skLine, s.skIntroSub]}>
-                <Skeleton width={introW(intro.subtitle, CHAR_W.subtitle, '44%')} height={11} />
+                <Skeleton width={introW(intro.subtitle, charW.subtitle, '44%')} height={11} />
               </View>
             )}
             {intro.meta && (
@@ -570,11 +627,11 @@ export const DocSkeleton = ({
         {shape
           ? shaped.map((sec, i) => (
               <View key={`shape${i}`}>
-                <View style={[s.skLine, s.skSectionTitle]}>
+                <View style={headStyle}>
                   <Skeleton width={sec.head} height={14} />
                 </View>
                 {sec.rows.map((w, j) => (
-                  <View key={j} style={[s.skLine, s.skBodyLine]}>
+                  <View key={j} style={lineStyle}>
                     {w !== null && <Skeleton width={w} height={12} />}
                   </View>
                 ))}
@@ -582,11 +639,11 @@ export const DocSkeleton = ({
             ))
           : Array.from({ length: sections }, (_, i) => (
               <View key={`section${i}`}>
-                <View style={[s.skLine, s.skSectionTitle]}>
+                <View style={headStyle}>
                   <Skeleton width={SK_HEAD_W[i % SK_HEAD_W.length]} height={14} />
                 </View>
                 {SK_BODY_W.map((w, j) => (
-                  <View key={j} style={[s.skLine, s.skBodyLine]}>
+                  <View key={j} style={lineStyle}>
                     <Skeleton width={w} height={12} />
                   </View>
                 ))}
@@ -595,20 +652,22 @@ export const DocSkeleton = ({
 
         {lists.map((list, i) => (
           <View key={`list${i}`}>
-            <View style={[s.skLine, s.skSectionTitle]}>
+            <View style={headStyle}>
               <Skeleton width={90} height={14} />
             </View>
-            <View style={s.list}>
+            <View style={!web && s.list}>
               {Array.from({ length: list.rows }, (_, r) => (
                 <View key={r} style={s.row}>
                   {list.people ? (
                     <Skeleton width={40} height={40} radius={20} />
+                  ) : web ? (
+                    <Skeleton width={42} height={42} radius={21} />
                   ) : (
                     <View style={s.rowIcon}>
                       <Skeleton width={18} height={18} radius={4} />
                     </View>
                   )}
-                  <View style={[s.rowMain, r < list.rows - 1 && s.rowBorder]}>
+                  <View style={[s.rowMain, r < list.rows - 1 && !web && s.rowBorder]}>
                     <View style={s.skRowText}>
                       <View style={[s.skLine, s.skRowTitle]}>
                         <Skeleton width={SK_ROW_W[r % SK_ROW_W.length]} height={12} />
@@ -623,31 +682,44 @@ export const DocSkeleton = ({
             </View>
           </View>
         ))}
-      </View>
+      </Parts>
     </View>
   );
 };
 
+const PlainParts = ({ children }: { children: React.ReactNode }) => (
+  <View style={docStyles.scroll}>{children}</View>
+);
+
 export const DocError = ({
-  title,
+  title = '',
   message,
   onRetry,
 }: {
-  title: string;
+  /** The header's; a page in the website's look has its own header already. */
+  title?: string;
   message: string;
   onRetry: () => void;
-}) => (
-  <View style={s.root}>
-    <DocHeader title={title} />
-    <View style={s.center}>
-      <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-      <Text style={s.errorText}>{message}</Text>
-      <TouchableOpacity onPress={onRetry} hitSlop={10}>
-        <Text style={s.retryText}>Try again</Text>
-      </TouchableOpacity>
+}) => {
+  const web = useSiteLook();
+  return (
+    <View style={[s.root, web && site.clear]}>
+      {!web && <DocHeader title={title} />}
+      <View style={s.center}>
+        <VectorIcon
+          iconSet="Ionicons"
+          iconName="cloud-offline-outline"
+          size={32}
+          color={web ? SITE.teal700 : theme.colors.textMuted}
+        />
+        <Text style={[s.errorText, web && site.errorText]}>{message}</Text>
+        <TouchableOpacity style={web && site.retry} onPress={onRetry} hitSlop={10}>
+          <Text style={[s.retryText, web && site.retryText]}>Try again</Text>
+        </TouchableOpacity>
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 const __mk_docStyles = () => StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.card },

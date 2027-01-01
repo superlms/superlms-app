@@ -1,20 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, View } from 'react-native';
+import moment from 'moment';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useFocusLoad } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr } from '../../utils/filePickers';
 import { SuperAdminContact, SuperAdminContactStats, getSuperAdminContacts } from '../../api/adminContactApi';
-import { DocHeader, DocNoData } from '../more/docUi';
-import { FilterPills } from '../notification/inboxUi';
-import { ErrorState, RowsSkeleton } from './adminExamUi';
-import { EnquiryRow } from './AdminEnquiriesScreen';
+import { DocError, DocNoData } from '../more/docUi';
+import { MoreLink, MorePage, MoreRow, MoreRowsSkeleton, moreStyles } from '../more/moreLook';
+import { NotificationTabs } from '../notification/notificationLook';
 
 /**
  * The panel's Contact Admin — the school's messages to the Super Admin —
- * drawn as a student's Queries list is: a row per message led by a round
- * icon, its topic and when, the message and where it stands (pending or
- * replied), and who sent it. The last 7, 15 or 30 days and pending or
+ * drawn as Notifications are: a row per message with a line between them, its
+ * topic, the message, and where it stands (pending or replied), when and who
+ * sent it. The last 7, 15 or 30 days and pending or
  * replied, with their counts, as the panel filters them; newest first. The
  * + in the header writes a new message; a row opens it.
  */
@@ -31,19 +30,12 @@ const DAYS: { key: DaysKey; label: string }[] = [
 
 type StatusKey = 'all' | 'pending' | 'replied';
 
-// A message as the Enquiries row draws a query.
-const asRow = (c: SuperAdminContact) => ({
-  id: c.id,
-  topic: c.topic ?? '',
-  query: c.admin_query ?? '',
-  image_url: c.image_url,
-  admin_text: c.super_admin_text,
-  replied: c.replied,
-  user_name: c.user_name ?? '',
-  user_email: c.user_email,
-  replied_at: c.replied_at,
-  created_at: c.created_at ?? undefined,
-});
+// "Today" or "3d ago", as on a student's Queries.
+const ago = (iso?: string | null) => {
+  if (!iso) return '';
+  const n = moment().startOf('day').diff(moment(iso).startOf('day'), 'days');
+  return n <= 0 ? 'Today' : `${n}d ago`;
+};
 
 const AdminContactAdminScreen = ({ navigation }: any) => {
   const [items, setItems] = useState<SuperAdminContact[]>([]);
@@ -99,42 +91,35 @@ const AdminContactAdminScreen = ({ navigation }: any) => {
   const newMessage = () => navigation.navigate('AdminContactAdminForm');
   const narrowed = days !== 'all' || status !== 'all';
 
+  const withCount = (label: string, n?: number) => (n ? `${label} ${n}` : label);
+
   return (
-    <View style={s.root}>
-      <DocHeader
-        title={TITLE}
-        onBackPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PanelHome'))}
-        rightIcon="add"
-        onRightPress={newMessage}
+    <MorePage
+      title={TITLE}
+      onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PanelHome'))}
+      right={{ icon: 'add', size: 22, label: 'New message', onPress: newMessage }}
+    >
+      {/* The period, then pending or replied — with the panel's counts */}
+      <NotificationTabs tabs={DAYS} active={days} onChange={setDays} />
+      <NotificationTabs<StatusKey>
+        tabs={[
+          { key: 'all', label: withCount('All', stats?.total) },
+          { key: 'pending', label: withCount('Pending', stats?.pending) },
+          { key: 'replied', label: withCount('Replied', stats?.replied) },
+        ]}
+        active={status}
+        onChange={setStatus}
       />
 
-      {/* The period, then pending or replied — with the panel's counts */}
-      <View style={s.filters}>
-        <FilterPills compact options={DAYS} active={days} onChange={setDays} />
-      </View>
-      <View style={s.filtersNext}>
-        <FilterPills
-          compact
-          options={[
-            { key: 'all' as StatusKey, label: 'All', count: stats?.total },
-            { key: 'pending' as StatusKey, label: 'Pending', count: stats?.pending },
-            { key: 'replied' as StatusKey, label: 'Replied', count: stats?.replied },
-          ]}
-          active={status}
-          onChange={setStatus}
-        />
-      </View>
-      <View style={s.fullDivider} />
-
       {loading ? (
-        <RowsSkeleton lead="icon" />
+        <MoreRowsSkeleton meta />
       ) : error ? (
-        <ErrorState message={error} onRetry={() => load(true)} />
+        <DocError message={error} onRetry={() => load(true)} />
       ) : (
         <FlatList
           data={items}
           keyExtractor={c => String(c.id)}
-          contentContainerStyle={[s.list, items.length === 0 && s.grow]}
+          contentContainerStyle={[moreStyles.list, moreStyles.rows]}
           showsVerticalScrollIndicator={false}
           refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           ListEmptyComponent={
@@ -145,39 +130,29 @@ const AdminContactAdminScreen = ({ navigation }: any) => {
                 subtitle={narrowed ? 'No message matches these filters.' : 'Messages sent to Super Admin will appear here.'}
               />
               {!narrowed && (
-                <TouchableOpacity style={s.emptyAction} onPress={newMessage} hitSlop={10}>
-                  <Text style={s.linkText}>Send a message</Text>
-                </TouchableOpacity>
+                <View style={moreStyles.emptyLink}>
+                  <MoreLink icon="add" label="Send a message" onPress={newMessage} />
+                </View>
               )}
             </View>
           }
           renderItem={({ item, index }) => (
-            <EnquiryRow
-              item={asRow(item)}
-              website={false}
+            <MoreRow
+              icon="chatbubble-ellipses-outline"
+              title={item.topic || 'No topic'}
+              body={item.admin_query || '—'}
+              bodyLines={2}
+              meta={[item.replied ? 'Replied' : 'Pending', ago(item.created_at), item.user_name].filter(Boolean).join(' · ')}
+              tone={item.replied ? 'teal' : 'amber'}
+              attachment={!!item.image_url}
               isLast={index === items.length - 1}
               onPress={() => navigation.navigate('AdminContactAdminDetail', { item })}
             />
           )}
         />
       )}
-    </View>
+    </MorePage>
   );
 };
 
 export default AdminContactAdminScreen;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  filters: { paddingHorizontal: 20, paddingTop: 12 },
-  filtersNext: { paddingHorizontal: 20, paddingTop: 8 },
-  fullDivider: { height: 1, backgroundColor: theme.colors.border, marginTop: 12 },
-  list: { paddingHorizontal: 20, paddingBottom: 30 },
-  grow: { flexGrow: 1 },
-  emptyAction: { alignSelf: 'center', marginTop: 16 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

@@ -6,6 +6,8 @@ import { useFocusLoad, useRefresh } from '../../hooks/useRefresh';
 import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr } from '../../utils/filePickers';
 import { AdminProfile, SchoolInfoData, getAdminProfile } from '../../api/adminProfileApi';
+import { MoreFact, MoreSection } from '../more/moreLook';
+import { SITE, useSiteLook } from '../more/siteLook';
 
 /**
  * The pieces the admin app's Profile pages share (School Profile, School
@@ -72,8 +74,27 @@ export const stampOf = (v?: string | null) => {
 };
 
 // A heading and its lines, as the panel lists them — every one, with a dash
-// where the school has nothing — the last keeping no divider under it.
-export const Block = ({ title, lines, first }: { title: string; lines: Line[]; first?: boolean }) => (
+// where the school has nothing — the last keeping no divider under it. On a
+// page in the website's look, a section of it (moreLook).
+export const Block = ({ title, lines, first }: { title: string; lines: Line[]; first?: boolean }) => {
+  const web = useSiteLook();
+  if (web) {
+    return (
+      <MoreSection title={title} first={first}>
+        {lines.map(l =>
+          l.node ? (
+            <View key={l.label} style={s.webNode}>
+              <Text style={s.webLabel}>{l.label}</Text>
+              {l.node}
+            </View>
+          ) : (
+            <MoreFact key={l.label} label={l.label} value={dash(l.value)} />
+          ),
+        )}
+      </MoreSection>
+    );
+  }
+  return (
   <View>
     <Text style={[s.blockTitle, first && s.blockTitleFirst]}>{title.toUpperCase()}</Text>
     {lines.map((l, i) => (
@@ -83,7 +104,8 @@ export const Block = ({ title, lines, first }: { title: string; lines: Line[]; f
       </View>
     ))}
   </View>
-);
+  );
+};
 
 /** A block's heading on its own, for what follows it that isn't lines. */
 export const BlockTitle = ({ children, first }: { children: string; first?: boolean }) => (
@@ -210,6 +232,8 @@ const __mk_s = () => StyleSheet.create({
   lineNode: { flex: 1, alignItems: 'flex-end' },
   lineDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   lineLabel: { fontSize: 13, color: theme.colors.textSecondary, flexShrink: 0 },
+  webNode: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingVertical: 5 },
+  webLabel: { fontSize: 13, lineHeight: 20, color: SITE.muted },
   lineValue: { fontSize: 14, color: theme.colors.textPrimary, flex: 1, textAlign: 'right' },
 
   // Rules

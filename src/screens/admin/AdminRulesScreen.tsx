@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
 import { getRulesRegulations } from '../../api/authApi';
 import { AdminRules, getAdminRules } from '../../api/adminRulesApi';
 import {
-  DocHeader,
+  DocParts,
   DocIntro,
   DocSection,
   DocList,
@@ -15,12 +14,12 @@ import {
   DocNoData,
   DocSkeleton,
   DocError,
-  docStyles,
   lastUpdated,
   DOC_FALLBACK_SHAPE,
   docShapeOf,
   useDocShape,
 } from '../more/docUi';
+import { MoreLink, MorePage, moreStyles } from '../more/moreLook';
 
 /**
  * The school's Rules & Regulations as its students and teachers read them —
@@ -81,9 +80,19 @@ const AdminRulesScreen = ({ navigation }: any) => {
   const back = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PanelHome'));
 
   if (loading) {
-    return <DocSkeleton title={TITLE} intro={{ meta: true }} shape={shape} lists={[{ rows: 2 }]} />;
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocSkeleton intro={{ meta: true }} shape={shape} lists={[{ rows: 2 }]} />
+      </MorePage>
+    );
   }
-  if (error || !data) return <DocError title={TITLE} message={error || 'Something went wrong.'} onRetry={fetchData} />;
+  if (error || !data) {
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocError message={error || 'Something went wrong.'} onRetry={fetchData} />
+      </MorePage>
+    );
+  }
 
   const edit = () => navigation.navigate('AdminRulesForm', { rules: data });
 
@@ -95,90 +104,79 @@ const AdminRulesScreen = ({ navigation }: any) => {
   const isEmpty = sections.length === 0 && files.length === 0 && additional.length === 0;
 
   return (
-    <View style={docStyles.root}>
-      <DocHeader
-        title={TITLE}
-        onBackPress={back}
-        rightIcon={canEdit ? 'create-outline' : undefined}
-        onRightPress={canEdit ? edit : undefined}
-      />
+    <MorePage
+      title={TITLE}
+      onBack={back}
+      right={canEdit ? { icon: 'create-outline', size: 18, label: 'Edit rules', onPress: edit } : undefined}
+    >
       <ScrollView
-        contentContainerStyle={docStyles.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {isEmpty ? (
-          <View>
-            <DocNoData
-              icon="shield-checkmark-outline"
-              title="No Rules & Regulations Yet"
-              subtitle={
-                canEdit
-                  ? "Create your school's rules — you start from the standard school rules."
-                  : 'Nothing has been added yet. Pull down to refresh.'
-              }
-            />
-            {canEdit && (
-              <TouchableOpacity style={s.emptyAction} onPress={edit} hitSlop={10}>
-                <Text style={s.linkText}>Create Rules & Regulations</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        ) : (
-          <DocIntro meta={lastUpdated(data.last_updated)} />
-        )}
+        <DocParts>
+          {isEmpty && (
+            <View>
+              <DocNoData
+                icon="shield-checkmark-outline"
+                title="No Rules & Regulations Yet"
+                subtitle={
+                  canEdit
+                    ? "Create your school's rules — you start from the standard school rules."
+                    : 'Nothing has been added yet. Pull down to refresh.'
+                }
+              />
+              {canEdit && (
+                <View style={moreStyles.emptyLink}>
+                  <MoreLink icon="add" label="Create Rules & Regulations" onPress={edit} />
+                </View>
+              )}
+            </View>
+          )}
+          {!isEmpty && !!data.last_updated && <DocIntro meta={lastUpdated(data.last_updated)} />}
 
-        {sections.map((sec, i) => (
-          <DocSection key={i} title={sec.head}>
-            <DocBody>{sec.desc}</DocBody>
-          </DocSection>
-        ))}
+          {sections.map((sec, i) => (
+            <DocSection key={i} title={sec.head}>
+              <DocBody>{sec.desc}</DocBody>
+            </DocSection>
+          ))}
 
-        {additional.length > 0 && (
-          <DocSection title="Additional Information">
-            <DocList>
-              {additional.map((item, i) => (
-                <DocRow
-                  key={i}
-                  icon="info"
-                  title={item.value ?? ''}
-                  sub={item.key ?? undefined}
-                  isLast={i === additional.length - 1}
-                />
-              ))}
-            </DocList>
-          </DocSection>
-        )}
+          {additional.length > 0 && (
+            <DocSection title="Additional Information">
+              <DocList>
+                {additional.map((item, i) => (
+                  <DocRow
+                    key={i}
+                    icon="info"
+                    title={item.value ?? ''}
+                    sub={item.key ?? undefined}
+                    isLast={i === additional.length - 1}
+                  />
+                ))}
+              </DocList>
+            </DocSection>
+          )}
 
-        {files.length > 0 && (
-          <DocSection title="Documents">
-            <DocList>
-              {files.map((file, i) => (
-                <DocRow
-                  key={file.file_path || i}
-                  icon="file-text"
-                  title={file.title || 'Document'}
-                  sub={fileSub(file.file_type, file.file_size)}
-                  trailingIcon="download-outline"
-                  onPress={() => Linking.openURL(file.file_path)}
-                  isLast={i === files.length - 1}
-                />
-              ))}
-            </DocList>
-          </DocSection>
-        )}
+          {files.length > 0 && (
+            <DocSection title="Documents">
+              <DocList>
+                {files.map((file, i) => (
+                  <DocRow
+                    key={file.file_path || i}
+                    icon="file-text"
+                    title={file.title || 'Document'}
+                    sub={fileSub(file.file_type, file.file_size)}
+                    trailingIcon="download-outline"
+                    onPress={() => Linking.openURL(file.file_path)}
+                    isLast={i === files.length - 1}
+                  />
+                ))}
+              </DocList>
+            </DocSection>
+          )}
+        </DocParts>
       </ScrollView>
-    </View>
+    </MorePage>
   );
 };
 
 export default AdminRulesScreen;
-
-const __mk_s = () => StyleSheet.create({
-  emptyAction: { alignSelf: 'center', marginTop: 16 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

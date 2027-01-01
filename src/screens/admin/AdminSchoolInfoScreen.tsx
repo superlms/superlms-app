@@ -1,21 +1,21 @@
 import React from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import VectorIcon from '../../components/VectorIcon';
-import { HeaderIconButton } from '../../components/Header';
+import { Linking, ScrollView, Text, View } from 'react-native';
 import AppRefreshControl from '../../components/AppRefreshControl';
-import { theme, onThemeChange } from '../../utils/theme';
 import {
   DOC_FALLBACK_SHAPE,
   DocBody,
   DocError,
-  DocHeader,
+  DocNoData,
   DocList,
+  DocParts,
   DocPeople,
   DocRow,
   DocSection,
   DocSkeleton,
   docStyles,
 } from '../more/docUi';
+import { MoreLink, MorePage, moreStyles } from '../more/moreLook';
+import { site } from '../more/siteLook';
 import { stampOf, useSchoolProfile } from './adminProfileUi';
 
 /**
@@ -32,8 +32,21 @@ const TITLE = 'School Details';
 const AdminSchoolInfoScreen = ({ navigation }: any) => {
   const { profile, loading, error, load, refreshing, onRefresh } = useSchoolProfile();
 
-  if (loading && !profile) return <DocSkeleton title={TITLE} shape={DOC_FALLBACK_SHAPE} />;
-  if (error && !profile) return <DocError title={TITLE} message={error} onRetry={load} />;
+  const back = () => navigation.goBack();
+  if (loading && !profile) {
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocSkeleton shape={DOC_FALLBACK_SHAPE} />
+      </MorePage>
+    );
+  }
+  if (error && !profile) {
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocError message={error} onRetry={load} />
+      </MorePage>
+    );
+  }
   if (!profile) return null;
 
   const info = profile.school_info ?? {};
@@ -59,34 +72,29 @@ const AdminSchoolInfoScreen = ({ navigation }: any) => {
   const openForm = () => navigation.navigate('AdminSchoolInfoForm');
 
   return (
-    <View style={s.root}>
-      <DocHeader
-        title={TITLE}
-        onBackPress={() => navigation.goBack()}
-        rightSlot={hasAnyInfo ? <HeaderIconButton icon="create-outline" onPress={openForm} /> : undefined}
-      />
-
+    <MorePage
+      title={TITLE}
+      onBack={back}
+      right={hasAnyInfo ? { icon: 'create-outline', size: 18, label: 'Edit school details', onPress: openForm } : undefined}
+    >
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {!hasAnyInfo ? (
           // The panel's "no information" state, with its Add button.
-          <View style={s.empty}>
-            <View style={s.emptyIcon}>
-              <VectorIcon iconSet="Ionicons" iconName="information-circle-outline" size={34} color={theme.colors.textMuted} />
+          <View>
+            <DocNoData
+              icon="information-circle-outline"
+              title="No School Info Yet"
+              subtitle="Add your school's about, vision, management team and documents to bring this page to life."
+            />
+            <View style={moreStyles.emptyLink}>
+              <MoreLink icon="add" label="Add School Info" onPress={openForm} />
             </View>
-            <Text style={s.emptyTitle}>No School Info Yet</Text>
-            <Text style={s.emptySub}>
-              Add your school's about, vision, management team and documents to bring this page to life.
-            </Text>
-            <TouchableOpacity style={s.addBtn} activeOpacity={0.85} onPress={openForm}>
-              <VectorIcon iconSet="Ionicons" iconName="add" size={16} color={theme.colors.white} />
-              <Text style={s.addBtnText}>Add School Info</Text>
-            </TouchableOpacity>
           </View>
         ) : (
-          <View style={docStyles.scroll}>
+          <DocParts>
             {paragraphs.map((p, i) => (
               <DocSection key={i} title={p.title?.trim() || undefined}>
                 {!!p.body?.trim() && <DocBody>{p.body.trim()}</DocBody>}
@@ -127,44 +135,12 @@ const AdminSchoolInfoScreen = ({ navigation }: any) => {
               </DocSection>
             )}
 
-            {!!updated && <Text style={docStyles.footnote}>Last updated {updated}</Text>}
-          </View>
+            {!!updated && <Text style={[docStyles.footnote, site.footnote]}>Last updated {updated}</Text>}
+          </DocParts>
         )}
       </ScrollView>
-    </View>
+    </MorePage>
   );
 };
 
 export default AdminSchoolInfoScreen;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-
-  // No school info yet
-  empty: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 32, paddingBottom: 48 },
-  emptyIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: theme.colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: { fontSize: 17, fontWeight: '600', color: theme.colors.textPrimary, marginTop: 16 },
-  emptySub: { fontSize: 13, lineHeight: 19, color: theme.colors.textMuted, textAlign: 'center', marginTop: 6 },
-  addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 20,
-    paddingHorizontal: 18,
-    height: 42,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.primary,
-  },
-  addBtnText: { fontSize: 14, fontWeight: '600', color: theme.colors.white },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

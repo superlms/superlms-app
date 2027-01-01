@@ -1,12 +1,13 @@
 import React, { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton, SkeletonIcon } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useFocusLoad } from '../../hooks/useRefresh';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader, DocNoData } from '../more/docUi';
+import { DocError, DocNoData } from '../more/docUi';
+import { MorePage, moreStyles } from '../more/moreLook';
+import { SITE } from '../more/siteLook';
 import { SubjectIcon } from '../subjects/subjectIcon';
 import { plural } from '../subjects/subjectsUi';
 import { getCopyClasses, marksErrorMessage, type CopyClass } from '../../api/marksApi';
@@ -16,7 +17,7 @@ import { marksClassLabel } from './MarksClassesScreen';
 
 /**
  * Upload Copy, step two: the classes and sections the teacher teaches (one
- * row per subject taught there), each saying how many copies are up. A row
+ * row per subject taught there, a line between them, no card), each saying how many copies are up. A row
  * opens the class's students (CopySheet).
  *
  * As in the admin panel, a copy can only go up against saved marks, so a class
@@ -81,14 +82,15 @@ const ClassRow = ({
 }) => (
   <TouchableOpacity
     style={[s.row, !isLast && s.rowDivider]}
-    activeOpacity={0.6}
+    activeOpacity={0.7}
     onPress={onPress}
     disabled={skeleton}
+    accessibilityRole="button"
   >
     {skeleton ? (
-      <Skeleton width={30} height={30} radius={6} />
+      <Skeleton width={42} height={42} radius={9} />
     ) : (
-      <SubjectIcon image={item.subject_image} size={30} />
+      <SubjectIcon image={item.subject_image} size={42} />
     )}
     <View style={s.body}>
       <Words skeleton={skeleton} style={s.name} numberOfLines={1}>
@@ -106,9 +108,9 @@ const ClassRow = ({
       </Words>
     </View>
     {skeleton ? (
-      <SkeletonIcon iconName="chevron-forward" size={13} />
+      <SkeletonIcon iconName="chevron-forward" size={16} />
     ) : (
-      <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={13} color={theme.colors.textMuted} />
+      <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={16} color={SITE.hint} />
     )}
   </TouchableOpacity>
 );
@@ -180,57 +182,36 @@ const CopyClassesScreen = ({ navigation, route }: any) => {
     );
 
   return (
-    <View style={s.root}>
-      <DocHeader title={exam.name} onBackPress={() => navigation.goBack()} />
+    <MorePage title={exam.name} onBack={() => navigation.goBack()}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[s.list, (shown.length === 0 || (!loading && error && !loaded)) && s.listEmpty]}
+        contentContainerStyle={moreStyles.page}
         // The skeleton stands in for the spinner.
         refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
       >
         {loading ? (
           page(true)
         ) : error && !loaded ? (
-          <View style={s.centeredBox}>
-            <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-            <Text style={s.errorText}>{error}</Text>
-            <TouchableOpacity onPress={reload} hitSlop={10}>
-              <Text style={s.linkText}>Try again</Text>
-            </TouchableOpacity>
-          </View>
+          <DocError message={error} onRetry={reload} />
         ) : (
           page(false)
         )}
       </ScrollView>
-    </View>
+    </MorePage>
   );
 };
 
 export default CopyClassesScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-
-  // List
-  list: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40 },
-  listEmpty: { flexGrow: 1 },
-  count: { fontSize: 12, color: theme.colors.textMuted, marginTop: 12, marginBottom: 2 },
+const s = StyleSheet.create({
+  count: { marginTop: 14, marginBottom: 2, fontSize: 12.5, lineHeight: 18, color: SITE.muted },
 
   // Row — the subject's icon tile, then the class, subject and copies status
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  body: { flex: 1, gap: 3 },
-  name: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  meta: { fontSize: 13, color: theme.colors.textSecondary },
-  status: { fontSize: 12, color: theme.colors.textMuted },
-  statusUploaded: { color: theme.colors.primary, fontWeight: '500' },
-
-  // Error
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: SITE.edge },
+  body: { flex: 1, gap: 2 },
+  name: { fontSize: 15, lineHeight: 20, fontWeight: '500', color: SITE.ink },
+  meta: { fontSize: 13, lineHeight: 19, color: SITE.muted },
+  status: { fontSize: 12, lineHeight: 17, color: SITE.muted },
+  statusUploaded: { color: SITE.teal700, fontWeight: '600' },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

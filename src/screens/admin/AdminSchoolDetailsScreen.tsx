@@ -2,10 +2,10 @@ import React from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { Skeleton } from '../../components/Skeleton';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocError, DocHeader } from '../more/docUi';
-import { PlainRow } from './adminExamUi';
-import { Block, BlockTitle, day, useSchoolProfile } from './adminProfileUi';
+import { DocError } from '../more/docUi';
+import { MorePage, MoreRow, MoreSection, moreStyles } from '../more/moreLook';
+import { SITE } from '../more/siteLook';
+import { Block, day, useSchoolProfile } from './adminProfileUi';
 
 /**
  * School Profile — the panel's School Profile tab, opened from Profile: the
@@ -26,8 +26,15 @@ const cap = (v?: string | null) => (v ? v.charAt(0).toUpperCase() + v.slice(1) :
 const AdminSchoolDetailsScreen = ({ navigation }: any) => {
   const { profile, loading, error, load, refreshing, onRefresh } = useSchoolProfile();
 
-  if (loading && !profile) return <DetailsLoading onBack={() => navigation.goBack()} />;
-  if (error && !profile) return <DocError title={TITLE} message={error} onRetry={load} />;
+  const back = () => navigation.goBack();
+  if (loading && !profile) return <DetailsLoading onBack={back} />;
+  if (error && !profile) {
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocError message={error} onRetry={load} />
+      </MorePage>
+    );
+  }
   if (!profile) return null;
 
   const org = profile.organization;
@@ -36,11 +43,10 @@ const AdminSchoolDetailsScreen = ({ navigation }: any) => {
   const granted = user?.granted_access ?? [];
 
   return (
-    <View style={s.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
+    <MorePage title={TITLE} onBack={back}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={s.body}
+        contentContainerStyle={moreStyles.page}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <Block
@@ -98,8 +104,7 @@ const AdminSchoolDetailsScreen = ({ navigation }: any) => {
         />
 
         {isSubAdmin && (
-          <>
-            <BlockTitle>Granted Access</BlockTitle>
+          <MoreSection title="Granted Access">
             {granted.length > 0 ? (
               <View style={s.chips}>
                 {granted.map(p => (
@@ -111,82 +116,72 @@ const AdminSchoolDetailsScreen = ({ navigation }: any) => {
             ) : (
               <Text style={s.muted}>No functionalities granted.</Text>
             )}
-          </>
+          </MoreSection>
         )}
 
         <View style={s.passwordRow}>
-          <PlainRow
+          <MoreRow
             icon="lock-closed-outline"
             title="Change Password"
-            lines={['Set a new strong password for the admin login']}
+            body="Set a new strong password for the admin login"
             isLast
             onPress={() => navigation.navigate('AdminChangePassword')}
           />
         </View>
       </ScrollView>
-    </View>
+    </MorePage>
   );
 };
 
 // The page as it will stand: a heading, then its lines — a label and a value.
 const DetailsLoading = ({ onBack }: { onBack: () => void }) => (
-  <View style={s.root}>
-    <DocHeader title={TITLE} onBackPress={onBack} />
-    <View style={s.body}>
+  <MorePage title={TITLE} onBack={onBack}>
+    <View style={moreStyles.page}>
       <View style={s.skTitle}>
         <Skeleton width={110} height={10} />
       </View>
-      <View style={[s.skRow, s.skRowDivider, s.skLogoRow]}>
+      <View style={s.skRow}>
         <Skeleton width={90} height={12} />
         <Skeleton width={LOGO} height={LOGO} radius={10} />
       </View>
-      {['58%', '44%', '36%', '30%', '50%', '26%', '40%', '34%'].map((w, i, all) => (
-        <View key={i} style={[s.skRow, i < all.length - 1 && s.skRowDivider]}>
+      {['58%', '44%', '36%', '30%', '50%', '26%', '40%', '34%'].map((w, i) => (
+        <View key={i} style={s.skRow}>
           <Skeleton width={90} height={12} />
           <Skeleton width={w as any} height={12} />
         </View>
       ))}
     </View>
-  </View>
+  </MorePage>
 );
 
 export default AdminSchoolDetailsScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  body: { paddingHorizontal: 20, paddingBottom: 48 },
-
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.primaryLight,
-  },
-  chipText: { fontSize: 12, fontWeight: '500', color: theme.colors.primary },
-  muted: { fontSize: 13, color: theme.colors.textMuted, marginTop: 10 },
+const s = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: SITE.teal50 },
+  chipText: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: SITE.teal700 },
+  muted: { fontSize: 13, lineHeight: 19, color: SITE.muted },
   logoBox: {
     width: LOGO,
     height: LOGO,
-    borderRadius: 10,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
+    borderColor: SITE.edge,
+    backgroundColor: SITE.white,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   logo: { width: LOGO - 8, height: LOGO - 8 },
-  passwordRow: { marginTop: 24, borderTopWidth: 1, borderTopColor: theme.colors.border },
+  passwordRow: { borderTopWidth: 1, borderTopColor: SITE.edge },
 
   // Loading
-  skTitle: { height: 14, justifyContent: 'center', marginTop: 18, marginBottom: 2 },
-  skRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 15 },
-  skRowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  // The logo's line: the box and the line's own padding (12 a side).
-  skLogoRow: { paddingVertical: 12 },
+  skTitle: { height: 20, justifyContent: 'center', marginTop: 16, marginBottom: 6 },
+  skRow: {
+    minHeight: 30,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 5,
+  },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

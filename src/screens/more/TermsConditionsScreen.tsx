@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { Linking, ScrollView } from 'react-native';
-import { SitePage } from './siteLook';
+import { MorePage } from './moreLook';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getTermsConditions } from '../../api/authApi';
 import {
-  DocHeader,
+  DocParts,
   DocIntro,
   DocSection,
   DocList,
@@ -14,7 +15,6 @@ import {
   DocNoData,
   DocSkeleton,
   DocError,
-  docStyles,
   lastUpdated,
   type DocShape,
 } from './docUi';
@@ -55,6 +55,8 @@ const contactCfg = (key: string) => {
 };
 
 const TermsConditionsScreen = () => {
+  const navigation = useNavigation<any>();
+  const back = () => navigation.goBack();
   const [data, setData]       = useState<TermsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -82,14 +84,18 @@ const TermsConditionsScreen = () => {
   // Limited") and "Last updated" — there is no platform logo — then the sections.
   if (loading) {
     return (
-      <DocSkeleton
-        title={TITLE}
-        intro={{ title: 8, subtitle: 31, meta: true }}
-        shape={SHAPE}
-      />
+      <MorePage title={TITLE} onBack={back}>
+        <DocSkeleton intro={{ title: 8, subtitle: 31, meta: true }} shape={SHAPE} />
+      </MorePage>
     );
   }
-  if (error || !data) return <DocError title={TITLE} message={error || 'Something went wrong.'} onRetry={fetchData} />;
+  if (error || !data) {
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocError message={error || 'Something went wrong.'} onRetry={fetchData} />
+      </MorePage>
+    );
+  }
 
   const { metadata, platform_logo, platform_name, company_name, company_cin, last_updated } = data;
   const sections = metadata?.sections ?? [];
@@ -100,72 +106,74 @@ const TermsConditionsScreen = () => {
   const company = [company_name, company_cin ? `CIN: ${company_cin}` : ''].filter(Boolean).join(' · ');
 
   return (
-    <SitePage>
-      <DocHeader title={TITLE} />
+    <MorePage title={TITLE} onBack={back}>
       <ScrollView
-        contentContainerStyle={docStyles.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <DocIntro
-          logoUrl={platform_logo}
-          title={platform_name}
-          subtitle={company || undefined}
-          meta={isEmpty ? undefined : lastUpdated(last_updated)}
-        />
+        <DocParts>
+          {!!(platform_logo || platform_name || company || (!isEmpty && last_updated)) && (
+            <DocIntro
+              logoUrl={platform_logo}
+              title={platform_name}
+              subtitle={company || undefined}
+              meta={isEmpty ? undefined : lastUpdated(last_updated)}
+            />
+          )}
 
-        {isEmpty && (
-          <DocNoData
-            icon="document-text-outline"
-            subtitle="The terms & conditions haven’t been added yet. Pull down to refresh."
-          />
-        )}
+          {isEmpty && (
+            <DocNoData
+              icon="document-text-outline"
+              subtitle="The terms & conditions haven’t been added yet. Pull down to refresh."
+            />
+          )}
 
-        {sections.map((sec, i) => (
-          <DocSection key={i} title={sec.head}>
-            <DocBody>{sec.desc}</DocBody>
-          </DocSection>
-        ))}
+          {sections.map((sec, i) => (
+            <DocSection key={i} title={sec.head}>
+              <DocBody>{sec.desc}</DocBody>
+            </DocSection>
+          ))}
 
-        {files.length > 0 && (
-          <DocSection title="Documents">
-            <DocList>
-              {files.map((file, i) => (
-                <DocRow
-                  key={i}
-                  icon="file-text"
-                  title={file.title}
-                  sub={file.file_type?.toUpperCase()}
-                  trailingIcon="download-outline"
-                  onPress={() => Linking.openURL(file.file_path)}
-                  isLast={i === files.length - 1}
-                />
-              ))}
-            </DocList>
-          </DocSection>
-        )}
-
-        {additional.length > 0 && (
-          <DocSection title="Contact">
-            <DocList>
-              {additional.map((item, i) => {
-                const cfg = contactCfg(item.key);
-                return (
+          {files.length > 0 && (
+            <DocSection title="Documents">
+              <DocList>
+                {files.map((file, i) => (
                   <DocRow
                     key={i}
-                    icon={cfg.icon}
-                    title={item.value}
-                    trailingIcon={cfg.action ? 'chevron-forward' : undefined}
-                    onPress={cfg.action ? () => cfg.action!(item.value) : undefined}
-                    isLast={i === additional.length - 1}
+                    icon="file-text"
+                    title={file.title}
+                    sub={file.file_type?.toUpperCase()}
+                    trailingIcon="download-outline"
+                    onPress={() => Linking.openURL(file.file_path)}
+                    isLast={i === files.length - 1}
                   />
-                );
-              })}
-            </DocList>
-          </DocSection>
-        )}
+                ))}
+              </DocList>
+            </DocSection>
+          )}
+
+          {additional.length > 0 && (
+            <DocSection title="Contact">
+              <DocList>
+                {additional.map((item, i) => {
+                  const cfg = contactCfg(item.key);
+                  return (
+                    <DocRow
+                      key={i}
+                      icon={cfg.icon}
+                      title={item.value}
+                      trailingIcon={cfg.action ? 'chevron-forward' : undefined}
+                      onPress={cfg.action ? () => cfg.action!(item.value) : undefined}
+                      isLast={i === additional.length - 1}
+                    />
+                  );
+                })}
+              </DocList>
+            </DocSection>
+          )}
+        </DocParts>
       </ScrollView>
-    </SitePage>
+    </MorePage>
   );
 };
 

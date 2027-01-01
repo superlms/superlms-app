@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { ScrollView } from 'react-native';
-import { SitePage } from './siteLook';
+import { MorePage } from './moreLook';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getTermsOfUse } from '../../api/authApi';
 import {
-  DocHeader,
+  DocParts,
   DocIntro,
   DocSection,
   DocBody,
   DocNoData,
   DocSkeleton,
   DocError,
-  docStyles,
   lastUpdated,
   type DocShape,
 } from './docUi';
@@ -35,6 +35,8 @@ const SHAPE: DocShape[] = [
 ];
 
 const TermsOfUseScreen = () => {
+  const navigation = useNavigation<any>();
+  const back = () => navigation.goBack();
   const [data, setData]       = useState<TermsOfUseData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -59,36 +61,45 @@ const TermsOfUseScreen = () => {
   useFocusLoad(fetchData);
 
   // "Last updated", then the terms' sections.
-  if (loading) return <DocSkeleton title={TITLE} intro={{ meta: true }} shape={SHAPE} />;
-  if (error || !data) return <DocError title={TITLE} message={error || 'Something went wrong.'} onRetry={fetchData} />;
+  if (loading) {
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocSkeleton intro={{ meta: true }} shape={SHAPE} />
+      </MorePage>
+    );
+  }
+  if (error || !data) {
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocError message={error || 'Something went wrong.'} onRetry={fetchData} />
+      </MorePage>
+    );
+  }
 
   const sections = data.metadata?.sections ?? [];
 
   return (
-    <SitePage>
-      <DocHeader title={TITLE} />
+    <MorePage title={TITLE} onBack={back}>
       <ScrollView
-        contentContainerStyle={docStyles.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {sections.length === 0 ? (
-          <DocNoData
-            icon="document-text-outline"
-            subtitle="The terms of use haven’t been added yet. Pull down to refresh."
-          />
-        ) : (
-          <>
-            <DocIntro meta={lastUpdated(data.last_updated)} />
-            {sections.map((sec, i) => (
-              <DocSection key={i} title={sec.head}>
-                <DocBody>{sec.desc}</DocBody>
-              </DocSection>
-            ))}
-          </>
-        )}
+        <DocParts>
+          {sections.length === 0 && (
+            <DocNoData
+              icon="document-text-outline"
+              subtitle="The terms of use haven’t been added yet. Pull down to refresh."
+            />
+          )}
+          {sections.length > 0 && !!data.last_updated && <DocIntro meta={lastUpdated(data.last_updated)} />}
+          {sections.map((sec, i) => (
+            <DocSection key={i} title={sec.head}>
+              <DocBody>{sec.desc}</DocBody>
+            </DocSection>
+          ))}
+        </DocParts>
       </ScrollView>
-    </SitePage>
+    </MorePage>
   );
 };
 

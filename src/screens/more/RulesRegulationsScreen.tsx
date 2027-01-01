@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { Linking, ScrollView } from 'react-native';
-import { SitePage } from './siteLook';
+import { MorePage } from './moreLook';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { getRulesRegulations } from '../../api/authApi';
 import {
-  DocHeader,
+  DocParts,
   DocIntro,
   DocSection,
   DocList,
@@ -14,7 +15,6 @@ import {
   DocNoData,
   DocSkeleton,
   DocError,
-  docStyles,
   lastUpdated,
   DOC_FALLBACK_SHAPE,
   docShapeOf,
@@ -42,6 +42,8 @@ const contactCfg = (key: string) => {
 };
 
 const RulesRegulationsScreen = () => {
+  const navigation = useNavigation<any>();
+  const back = () => navigation.goBack();
   const [data, setData]       = useState<RulesData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
@@ -72,9 +74,19 @@ const RulesRegulationsScreen = () => {
   // "Last updated", then the school's rules line for line as they read last
   // time, down to the bottom of the screen; the documents list after them.
   if (loading) {
-    return <DocSkeleton title={TITLE} intro={{ meta: true }} shape={shape} lists={[{ rows: 2 }]} />;
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocSkeleton intro={{ meta: true }} shape={shape} lists={[{ rows: 2 }]} />
+      </MorePage>
+    );
   }
-  if (error || !data) return <DocError title={TITLE} message={error || 'Something went wrong.'} onRetry={fetchData} />;
+  if (error || !data) {
+    return (
+      <MorePage title={TITLE} onBack={back}>
+        <DocError message={error || 'Something went wrong.'} onRetry={fetchData} />
+      </MorePage>
+    );
+  }
 
   const sections = data.sections ?? [];
   const files = data.files ?? [];
@@ -82,67 +94,66 @@ const RulesRegulationsScreen = () => {
   const isEmpty = sections.length === 0 && files.length === 0 && additional.length === 0;
 
   return (
-    <SitePage>
-      <DocHeader title={TITLE} />
+    <MorePage title={TITLE} onBack={back}>
       <ScrollView
-        contentContainerStyle={docStyles.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {isEmpty ? (
-          <DocNoData
-            icon="shield-checkmark-outline"
-            subtitle="Nothing has been added yet. Pull down to refresh."
-          />
-        ) : (
-          <DocIntro meta={lastUpdated(data.last_updated)} />
-        )}
+        <DocParts>
+          {isEmpty && (
+            <DocNoData
+              icon="shield-checkmark-outline"
+              subtitle="Nothing has been added yet. Pull down to refresh."
+            />
+          )}
+          {!isEmpty && !!data.last_updated && <DocIntro meta={lastUpdated(data.last_updated)} />}
 
-        {sections.map((sec, i) => (
-          <DocSection key={i} title={sec.head}>
-            <DocBody>{sec.desc}</DocBody>
-          </DocSection>
-        ))}
+          {sections.map((sec, i) => (
+            <DocSection key={i} title={sec.head}>
+              <DocBody>{sec.desc}</DocBody>
+            </DocSection>
+          ))}
 
-        {files.length > 0 && (
-          <DocSection title="Documents">
-            <DocList>
-              {files.map((file, i) => (
-                <DocRow
-                  key={i}
-                  icon="file-text"
-                  title={file.title}
-                  sub={file.file_type?.toUpperCase()}
-                  trailingIcon="download-outline"
-                  onPress={() => Linking.openURL(file.file_path)}
-                  isLast={i === files.length - 1}
-                />
-              ))}
-            </DocList>
-          </DocSection>
-        )}
-
-        {additional.length > 0 && (
-          <DocSection title="Contact">
-            <DocList>
-              {additional.map((item, i) => {
-                const cfg = contactCfg(item.key);
-                return (
+          {files.length > 0 && (
+            <DocSection title="Documents">
+              <DocList>
+                {files.map((file, i) => (
                   <DocRow
                     key={i}
-                    icon={cfg.icon}
-                    title={item.value}
-                    trailingIcon={cfg.action ? 'chevron-forward' : undefined}
-                    onPress={cfg.action ? () => cfg.action!(item.value) : undefined}
-                    isLast={i === additional.length - 1}
+                    icon="file-text"
+                    title={file.title}
+                    sub={file.file_type?.toUpperCase()}
+                    trailingIcon="download-outline"
+                    onPress={() => Linking.openURL(file.file_path)}
+                    isLast={i === files.length - 1}
                   />
-                );
-              })}
-            </DocList>
-          </DocSection>
-        )}
+                ))}
+              </DocList>
+            </DocSection>
+          )}
+
+          {additional.length > 0 && (
+            <DocSection title="Contact">
+              <DocList>
+                {additional.map((item, i) => {
+                  const cfg = contactCfg(item.key);
+                  return (
+                    <DocRow
+                      key={i}
+                      icon={cfg.icon}
+                      title={item.value}
+                      trailingIcon={cfg.action ? 'chevron-forward' : undefined}
+                      onPress={cfg.action ? () => cfg.action!(item.value) : undefined}
+                      isLast={i === additional.length - 1}
+                    />
+                  );
+                })}
+              </DocList>
+            </DocSection>
+          )}
+        </DocParts>
       </ScrollView>
-    </SitePage>
+    </MorePage>
   );
 };
 
