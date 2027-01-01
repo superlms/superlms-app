@@ -26,12 +26,18 @@ export function useChapters(fetchChapters: () => Promise<SyllabusChapter[]>): Ch
   // Every chapter starts closed; the reader opens the ones they want.
   const [openIds, setOpenIds] = useState<number[]>([]);
 
+  // Only the newest load's answer counts: an older one, for a subject picked
+  // before, may come in after it.
+  const newest = useRef(0);
+
   const load = useCallback(async () => {
+    const mine = ++newest.current;
     setError(null);
     try {
       const list = await fetchRef.current();
-      setChapters(list);
+      if (mine === newest.current) setChapters(list);
     } catch (e: any) {
+      if (mine !== newest.current) return;
       console.log('[getChapters] Error:', e?.response?.status, e?.message);
       // A failed refresh keeps whatever was already on screen.
       setError(contentErrorMessage(e));

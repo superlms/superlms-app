@@ -1,22 +1,22 @@
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
-import Header from '../../components/Header';
-import { theme } from '../../utils/theme';
+import SavingButton from '../../components/SavingButton';
 import { apiErr, pickImage, pickPdf } from '../../utils/filePickers';
 import { PickedFile } from '../../api/adminProfileApi';
 import { ContentType, saveContent } from '../../api/adminContentLibApi';
 import { AppAlert } from '../../components/AppDialog';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { AttachRow, contentForm as form } from '../content/contentUi';
+import { examStyles } from '../exam/examLook';
+import { FormField } from '../homework/homeworkLook';
+import { SITE, SitePage } from '../more/siteLook';
+import { subjectStyles as look } from '../subjects/SubjectsScreen';
+
+/**
+ * What a chapter or a topic holds to study, in the website's look: one text,
+ * link, image or PDF, which takes the place of whatever it held before.
+ */
 
 const TYPES: { id: ContentType; label: string; icon: string }[] = [
   { id: 'text', label: 'Text', icon: 'text-outline' },
@@ -62,82 +62,106 @@ const AdminContentFormScreen = ({ navigation, route }: any) => {
   };
 
   return (
-    <View style={s.root}>
-      <Header title="Set Content" onBackPress={() => navigation.goBack()} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+    <SitePage>
+      <KeyboardAvoidingView style={form.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <AttendanceHeader title="Set Content" onBack={() => navigation.goBack()} />
+        <ScrollView
+          style={form.fill}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={form.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
           {!!name && (
-            <View style={s.contextCard}>
-              <VectorIcon iconSet="Ionicons" iconName={targetType === 'chapter' ? 'book-outline' : 'document-text-outline'} size={15} color={theme.colors.primary} />
-              <Text style={s.contextText} numberOfLines={1}>{name}</Text>
+            <View style={[look.card, look.summary]}>
+              <Text style={look.kicker}>{targetType === 'chapter' ? 'CHAPTER' : 'TOPIC'}</Text>
+              <Text style={examStyles.title}>{name}</Text>
             </View>
           )}
 
-          <Text style={s.label}>Content type</Text>
-          <View style={s.typeRow}>
-            {TYPES.map(t => {
-              const active = cType === t.id;
-              return (
-                <TouchableOpacity key={t.id} style={[s.typeChip, active && s.typeChipActive]} onPress={() => setCType(t.id)} activeOpacity={0.85}>
-                  <VectorIcon iconSet="Ionicons" iconName={t.icon} size={15} color={active ? theme.colors.primary : theme.colors.textMuted} />
-                  <Text style={[s.typeText, active && s.typeTextActive]}>{t.label}</Text>
-                </TouchableOpacity>
-              );
-            })}
+          <View style={form.card}>
+            <Text style={form.cardTitle}>Content type</Text>
+            <View style={s.types}>
+              {TYPES.map(t => {
+                const active = cType === t.id;
+                return (
+                  <TouchableOpacity
+                    key={t.id}
+                    style={[s.type, active && s.typeOn]}
+                    onPress={() => setCType(t.id)}
+                    activeOpacity={0.75}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <VectorIcon iconSet="Ionicons" iconName={t.icon} size={15} color={active ? SITE.white : SITE.muted} />
+                    <Text style={[s.typeText, active && s.typeTextOn]}>{t.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {cType === 'text' && (
+              <FormField label="Text" tall value={text} onChangeText={setText} placeholder="Enter content text" />
+            )}
+            {cType === 'url' && (
+              <FormField
+                label="Link"
+                value={url}
+                // One address, however it is pasted.
+                onChangeText={v => setUrl(v.replace(/\n/g, ''))}
+                placeholder="https://..."
+                keyboardType="url"
+                autoCapitalize="none"
+                autoCorrect={false}
+                submitBehavior="blurAndSubmit"
+                returnKeyType="done"
+              />
+            )}
+            {cType === 'image' && (
+              <AttachRow
+                icon="image-outline"
+                title={image ? image.name || 'Image' : 'Pick an image'}
+                line={image ? 'Tap to change it' : 'From your gallery'}
+                on={!!image}
+                onPress={() => choose('image')}
+                onRemove={image ? () => setImage(null) : undefined}
+              />
+            )}
+            {cType === 'pdf' && (
+              <AttachRow
+                icon="document-text-outline"
+                title={pdf ? pdf.name || 'PDF' : 'Pick a PDF'}
+                line={pdf ? 'Tap to change it' : 'From your files'}
+                on={!!pdf}
+                onPress={() => choose('pdf')}
+                onRemove={pdf ? () => setPdf(null) : undefined}
+              />
+            )}
+            <Text style={form.note}>Saving replaces the existing content of this {targetType}.</Text>
           </View>
 
-          {cType === 'text' && (
-            <TextInput style={[s.input, s.multi]} placeholder="Enter content text" placeholderTextColor={theme.colors.textMuted}
-              multiline value={text} onChangeText={setText} />
-          )}
-          {cType === 'url' && (
-            <TextInput style={s.input} placeholder="https://..." placeholderTextColor={theme.colors.textMuted}
-              autoCapitalize="none" value={url} onChangeText={setUrl} />
-          )}
-          {cType === 'image' && (
-            <TouchableOpacity style={s.pickBtn} onPress={() => choose('image')} activeOpacity={0.85}>
-              <VectorIcon iconSet="Ionicons" iconName="image-outline" size={16} color={theme.colors.primary} />
-              <Text style={s.pickText} numberOfLines={1}>{image ? image.name : 'Pick image'}</Text>
-            </TouchableOpacity>
-          )}
-          {cType === 'pdf' && (
-            <TouchableOpacity style={s.pickBtn} onPress={() => choose('pdf')} activeOpacity={0.85}>
-              <VectorIcon iconSet="Ionicons" iconName="document-outline" size={16} color={theme.colors.primary} />
-              <Text style={s.pickText} numberOfLines={1}>{pdf ? pdf.name : 'Pick PDF'}</Text>
-            </TouchableOpacity>
-          )}
-
-          <Text style={s.note}>Saving replaces the existing content of this {targetType}.</Text>
+          <SavingButton label="Save Content" busy={saving} onPress={save} style={form.save} textStyle={form.saveText} />
         </ScrollView>
-        <View style={s.footer}>
-          <TouchableOpacity style={s.saveBtn} onPress={save} activeOpacity={0.9} disabled={saving}>
-            {saving ? <ActivityIndicator color="#fff" /> : <Text style={s.saveText}>Save Content</Text>}
-          </TouchableOpacity>
-        </View>
       </KeyboardAvoidingView>
-    </View>
+    </SitePage>
   );
 };
 
 export default AdminContentFormScreen;
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  scroll: { padding: 16 },
-  contextCard: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.colors.primaryLight, borderRadius: 12, padding: 12, marginBottom: 16 },
-  contextText: { flex: 1, fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary },
-  label: { fontSize: 13, fontWeight: '800', color: theme.colors.textPrimary, marginBottom: 8 },
-  typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  typeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: theme.radius.full, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
-  typeChipActive: { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary },
-  typeText: { fontSize: 12, fontWeight: '700', color: theme.colors.textSecondary },
-  typeTextActive: { color: theme.colors.primary },
-  input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: theme.colors.textPrimary, backgroundColor: theme.colors.card, marginTop: 16 },
-  multi: { minHeight: 140, textAlignVertical: 'top' },
-  pickBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16, paddingVertical: 14, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight },
-  pickText: { fontSize: 13, fontWeight: '700', color: theme.colors.primary, maxWidth: '80%' },
-  note: { fontSize: 11, color: theme.colors.textMuted, marginTop: 16 },
-  footer: { padding: 16, borderTopWidth: 1, borderTopColor: theme.colors.border, backgroundColor: theme.colors.card },
-  saveBtn: { height: 52, borderRadius: 14, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' },
-  saveText: { fontSize: 16, fontWeight: '800', color: '#fff' },
+  types: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  type: {
+    height: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
+  },
+  typeOn: { borderColor: SITE.teal, backgroundColor: SITE.teal },
+  typeText: { fontSize: 13.5, fontWeight: '600', color: SITE.muted },
+  typeTextOn: { color: SITE.white },
 });

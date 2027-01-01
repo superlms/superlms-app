@@ -1,6 +1,5 @@
 import React from 'react';
-import { TeacherSubjectList } from '../subjects/subjectLists';
-import { SAMPLE_TEACHER_SUBJECTS } from './contentUi';
+import { TeacherSubjectList, SAMPLE_TEACHER_SUBJECTS } from '../subjects/subjectPages';
 
 // Kept on the phone, so the list draws itself from its own subjects while it loads.
 const KEEP = { name: 'content:subjects:teacher', sample: SAMPLE_TEACHER_SUBJECTS };

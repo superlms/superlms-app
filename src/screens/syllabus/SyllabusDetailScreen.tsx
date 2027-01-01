@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Platform, StyleSheet, ToastAndroid, View } from 'react-native';
+import { Platform, ToastAndroid } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
-import { HeaderIconButton } from '../../components/Header';
 import { getChapters, type TeacherCombo } from '../../api/contentApi';
-import { AUTH } from '../auth/authLook';
-import { OutlineScreen, comboChapters, comboClass } from '../subjects/outlineUi';
+import { SITE } from '../more/siteLook';
+import { OutlineScreen } from '../subjects/chapterOutline';
+import { comboChapters, comboClass } from '../subjects/outlineUi';
 import { AddToSyllabusSheet } from './AddToSyllabusSheet';
 
 /**
@@ -29,22 +29,22 @@ const SyllabusDetailScreen = ({ navigation, route }: any) => {
       image={combo ? combo.subjectImage : route?.params?.subjectImage}
       fetchChapters={() => (combo ? comboChapters(combo) : getChapters({ subject_id: subjectId }))}
       hideTopics
-      progress={{}}
+      progress
       renderTrailing={chapter =>
         chapter.completed ? (
-          <VectorIcon iconSet="Ionicons" iconName="checkmark-circle" size={20} color={AUTH.teal} />
+          <VectorIcon iconSet="Ionicons" iconName="checkmark-circle" size={22} color={SITE.teal} />
         ) : null
       }
-      rightSlot={
-        combo ? (
-          <View style={s.headActions}>
-            <HeaderIconButton icon="add" size={22} onPress={() => setAdding(true)} />
-            <HeaderIconButton
-              icon="create-outline"
-              onPress={() => navigation.navigate('ManageSyllabus', { combo })}
-            />
-          </View>
-        ) : undefined
+      right={combo ? { icon: 'add', size: 21, label: 'Add chapter', onPress: () => setAdding(true) } : undefined}
+      also={
+        combo
+          ? {
+              icon: 'create-outline',
+              size: 18,
+              label: 'Manage syllabus',
+              onPress: () => navigation.navigate('ManageSyllabus', { combo }),
+            }
+          : undefined
       }
       renderExtra={outline =>
         combo ? (
@@ -79,7 +79,3 @@ const SyllabusDetailScreen = ({ navigation, route }: any) => {
 };
 
 export default SyllabusDetailScreen;
-
-const s = StyleSheet.create({
-  headActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-});

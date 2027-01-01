@@ -1,18 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
 import { quietCaps } from '../../utils/quietCaps';
-import { DocHeader, DocNoData } from '../more/docUi';
 import {
   createChapter,
   updateChapter,
@@ -24,15 +14,20 @@ import {
   type SyllabusChapter,
   type SyllabusTopic,
 } from '../../api/contentApi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { DocNoData } from '../more/docUi';
+import { SITE, SitePage } from '../more/siteLook';
 import { useChapters } from '../subjects/useChapters';
-import {
-  ChapterOutline,
-  comboChapters,
-  comboClass,
-  comboLabel,
-} from '../subjects/outlineUi';
+import { ChapterActions, ChapterOutline } from '../subjects/chapterOutline';
+import { comboChapters, comboClass, comboLabel } from '../subjects/outlineUi';
 import { AppAlert } from '../../components/AppDialog';
-import SavingButton from '../../components/SavingButton';
+import { NameOrderFields, SyllabusSheet } from './syllabusSheet';
+
+/**
+ * A class-and-subject's chapters to add to, rename, reorder and delete, in the
+ * website's look as Syllabus is: a chapter opens onto its own Edit and Delete,
+ * and Add chapter stays at the foot of the page.
+ */
 
 const TITLE = 'Manage Syllabus';
 
@@ -81,58 +76,27 @@ const NameOrderModal = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <TouchableOpacity style={s.overlay} activeOpacity={1} onPress={onClose}>
-        <TouchableOpacity activeOpacity={1} style={s.sheet}>
-          <Text style={s.sheetTitle}>{title}</Text>
-          {!!subtitle && (
-            <Text style={s.sheetSub} numberOfLines={1}>
-              {subtitle}
-            </Text>
-          )}
-
-          <Text style={s.fieldLabel}>{nameLabel}</Text>
-          <TextInput
-            style={s.field}
-            placeholder={namePlaceholder}
-            placeholderTextColor={theme.colors.textMuted}
-            value={name}
-            onChangeText={setName}
-            autoFocus
-          />
-
-          <Text style={s.fieldLabel}>Order</Text>
-          <TextInput
-            style={s.field}
-            placeholder="e.g. 1"
-            placeholderTextColor={theme.colors.textMuted}
-            value={order}
-            onChangeText={t => setOrder(t.replace(/[^0-9]/g, ''))}
-            keyboardType="number-pad"
-          />
-
-          <View style={s.sheetActions}>
-            <TouchableOpacity
-              style={[s.sheetBtn, s.sheetBtnGhost]}
-              onPress={onClose}
-              activeOpacity={0.7}
-              disabled={saving}
-            >
-              <Text style={s.sheetBtnGhostText}>Cancel</Text>
-            </TouchableOpacity>
-            <SavingButton
-              label="Save"
-              busy={saving}
-              busyLabel="Saving"
-              onPress={submit}
-              disabled={!canSave}
-              style={[s.sheetBtn, s.sheetBtnPrimary]}
-              textStyle={s.sheetBtnPrimaryText}
-            />
-          </View>
-        </TouchableOpacity>
-      </TouchableOpacity>
-    </Modal>
+    <SyllabusSheet
+      visible={visible}
+      title={title}
+      subtitle={subtitle}
+      saveLabel="Save"
+      busyLabel="Saving"
+      saving={saving}
+      canSave={canSave}
+      onClose={onClose}
+      onSave={submit}
+    >
+      <NameOrderFields
+        nameLabel={nameLabel}
+        namePlaceholder={namePlaceholder}
+        name={name}
+        onName={setName}
+        order={order}
+        onOrder={setOrder}
+        autoFocus
+      />
+    </SyllabusSheet>
   );
 };
 
@@ -253,20 +217,20 @@ const ManageSyllabusScreen = ({ navigation, route }: any) => {
   // ── Render ───────────────────────────────────────────────────────────────
   if (!combo) {
     return (
-      <View style={s.root}>
-        <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
+      <SitePage>
+        <AttendanceHeader title={TITLE} onBack={() => navigation.goBack()} />
         <DocNoData
           icon="library-outline"
           title="No subject chosen"
           subtitle="Open a subject from the Syllabus screen to manage its chapters."
         />
-      </View>
+      </SitePage>
     );
   }
 
   return (
-    <View style={s.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
+    <SitePage>
+      <AttendanceHeader title={TITLE} onBack={() => navigation.goBack()} />
 
       <ChapterOutline
         outline={outline}
@@ -286,27 +250,22 @@ const ManageSyllabusScreen = ({ navigation, route }: any) => {
         chapterExpandable={() => true}
         renderTrailing={chapter =>
           busyChapterId === chapter.id ? (
-            <ActivityIndicator size="small" color={theme.colors.primary} />
+            <ActivityIndicator size="small" color={SITE.teal} />
           ) : undefined
         }
         renderTopics={chapter => (
-          <>
-            <View style={s.chapterActions}>
-              <TouchableOpacity hitSlop={8} activeOpacity={0.6} onPress={() => setChapterModal({ mode: 'edit', chapter })}>
-                <Text style={s.action}>Edit chapter</Text>
-              </TouchableOpacity>
-              <TouchableOpacity hitSlop={8} activeOpacity={0.6} onPress={() => confirmDeleteChapter(chapter)}>
-                <Text style={s.actionDanger}>Delete</Text>
-              </TouchableOpacity>
-            </View>
-          </>
+          <ChapterActions
+            disabled={busyChapterId === chapter.id}
+            onEdit={() => setChapterModal({ mode: 'edit', chapter })}
+            onDelete={() => confirmDeleteChapter(chapter)}
+          />
         )}
       />
 
       {outline.chapters !== null && (
         <View style={s.bar}>
-          <TouchableOpacity style={s.addBtn} activeOpacity={0.85} onPress={() => setChapterModal({ mode: 'add' })}>
-            <VectorIcon iconSet="Ionicons" iconName="add" size={18} color={theme.colors.white} />
+          <TouchableOpacity style={s.addBtn} activeOpacity={0.85} onPress={() => setChapterModal({ mode: 'add' })} accessibilityRole="button">
+            <VectorIcon iconSet="Ionicons" iconName="add" size={19} color={SITE.white} />
             <Text style={s.addBtnText}>Add chapter</Text>
           </TouchableOpacity>
         </View>
@@ -347,72 +306,30 @@ const ManageSyllabusScreen = ({ navigation, route }: any) => {
         onClose={() => !saving && setTopicModal(null)}
         onSubmit={submitTopic}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default ManageSyllabusScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-
-  // Inside an open chapter
-  noTopics: { fontSize: 13, color: theme.colors.textMuted, paddingVertical: 6 },
-  topicActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  topicDivider: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
-  chapterActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 22, paddingTop: 10 },
-  actionPrimary: { fontSize: 13, fontWeight: '600', color: theme.colors.primary },
-  action: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary },
-  actionDanger: { fontSize: 13, fontWeight: '500', color: theme.colors.danger },
-
-  // Add chapter
+const s = StyleSheet.create({
+  // Add chapter, at the foot of the page
   bar: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 14,
     borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
+    borderTopColor: SITE.edge,
+    backgroundColor: SITE.white,
   },
   addBtn: {
-    height: 48,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.primary,
+    height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    borderRadius: 26,
+    backgroundColor: SITE.teal,
   },
-  addBtnText: { fontSize: 15, fontWeight: '600', color: theme.colors.white },
-
-  // Sheet
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  sheet: {
-    backgroundColor: theme.colors.card,
-    borderTopLeftRadius: theme.radius.lg,
-    borderTopRightRadius: theme.radius.lg,
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 28,
-  },
-  sheetTitle: { fontSize: 17, fontWeight: '600', color: theme.colors.textPrimary },
-  sheetSub: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 3 },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary, marginTop: 18, marginBottom: 8 },
-  field: {
-    backgroundColor: theme.colors.background,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: theme.colors.textPrimary,
-  },
-  sheetActions: { flexDirection: 'row', gap: 10, marginTop: 24 },
-  sheetBtn: { flex: 1, height: 46, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },
-  sheetBtnGhost: { borderWidth: 1, borderColor: theme.colors.border },
-  sheetBtnGhostText: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  sheetBtnPrimary: { backgroundColor: theme.colors.primary },
-  sheetBtnPrimaryText: { fontSize: 15, fontWeight: '600', color: theme.colors.white },
+  addBtnText: { fontSize: 16, fontWeight: '600', color: SITE.white },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

@@ -1,21 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { OptionRow } from '../../components/OptionRow';
 import { AppAlert } from '../../components/AppDialog';
-import { useKeyboardHeight } from '../../hooks/useKeyboardLift';
-import { theme, onThemeChange } from '../../utils/theme';
 import { quietCaps } from '../../utils/quietCaps';
 import {
   createChapter,
@@ -24,8 +11,10 @@ import {
   type SyllabusChapter,
   type TeacherCombo,
 } from '../../api/contentApi';
+import { FieldName, formStyles } from '../homework/homeworkLook';
+import { CARD_EDGE, SITE } from '../more/siteLook';
 import { comboLabel } from '../subjects/outlineUi';
-import SavingButton from '../../components/SavingButton';
+import { NameOrderFields, SyllabusSheet } from './syllabusSheet';
 
 export type SyllabusAddKind = 'chapter' | 'topic';
 
@@ -60,8 +49,6 @@ export const AddToSyllabusSheet = ({
   const [name, setName] = useState('');
   const [order, setOrder] = useState('');
   const [saving, setSaving] = useState(false);
-  // The field being typed in wears the blue outline.
-  const [focused, setFocused] = useState<'name' | 'order' | null>(null);
 
   const chapter = chapters.find(c => c.id === chapterId) ?? null;
   const chapterCount = useRef(chapters.length);
@@ -77,20 +64,6 @@ export const AddToSyllabusSheet = ({
     setOrder(String(chapterCount.current + 1));
   }, [visible]);
 
-  // Inside the popup the screen's insets can come through as zero — the
-  // window's own insets, measured at launch, fill in.
-  const contextInsets = useSafeAreaInsets();
-  const insets = {
-    top: Math.max(contextInsets.top, initialWindowMetrics?.insets.top ?? 0),
-    bottom: Math.max(contextInsets.bottom, initialWindowMetrics?.insets.bottom ?? 0),
-  };
-
-  // The sheet rides up with the keyboard as it opens, instead of jumping.
-  const keyboardHeight = useKeyboardHeight();
-  const liftStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -Math.max(0, keyboardHeight.value - insets.bottom) }],
-  }));
-
   // A chapter goes after the last chapter; a topic after its chapter's last topic.
   const switchKind = (next: SyllabusAddKind) => {
     setKind(next);
@@ -102,10 +75,6 @@ export const AddToSyllabusSheet = ({
     setChapterId(picked.id);
     setPicking(false);
     setOrder(String(picked.topics.length + 1));
-  };
-
-  const close = () => {
-    if (!saving) onClose();
   };
 
   const canSave = !!name.trim() && !saving && (kind === 'chapter' || !!chapter);
@@ -139,220 +108,120 @@ export const AddToSyllabusSheet = ({
   const isTopic = kind === 'topic';
 
   return (
-    <Modal
+    <SyllabusSheet
       visible={visible}
-      transparent
-      animationType="slide"
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={close}
+      title={chapterOnly ? 'Add chapter' : 'Add to syllabus'}
+      subtitle={comboLabel(combo)}
+      saveLabel="Add"
+      busyLabel="Adding"
+      saving={saving}
+      canSave={canSave}
+      onClose={onClose}
+      onSave={submit}
     >
-      <View style={s.backdrop}>
-        {/* Tap outside to close */}
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} />
-        <View style={[s.statusStrip, { height: insets.top }]} />
-
-        <Animated.View style={liftStyle}>
-          <View style={[s.sheet, { paddingBottom: insets.bottom + 28 }]}>
-            <Text style={s.sheetTitle}>{chapterOnly ? 'Add chapter' : 'Add to syllabus'}</Text>
-            <Text style={s.sheetSub} numberOfLines={1}>
-              {comboLabel(combo)}
-            </Text>
-
-            {/* Chapter or topic */}
-            {!chapterOnly && (
-              <View style={s.segment}>
-                {KINDS.map(k => {
-                  const active = kind === k.key;
-                  return (
-                    <TouchableOpacity
-                      key={k.key}
-                      activeOpacity={0.7}
-                      onPress={() => switchKind(k.key)}
-                      style={[s.segmentItem, active && s.segmentItemActive]}
-                    >
-                      <Text style={[s.segmentText, active && s.segmentTextActive]}>{k.label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
-
-            {/* A topic's chapter */}
-            {isTopic && (
-              <>
-                <Text style={s.fieldLabel}>Chapter</Text>
-                {chapters.length === 0 ? (
-                  <Text style={s.hint}>Add a chapter first — every topic goes into one.</Text>
-                ) : (
-                  <>
-                    <TouchableOpacity
-                      style={[s.field, s.pickField, picking && s.fieldFocused]}
-                      activeOpacity={0.7}
-                      onPress={() => setPicking(p => !p)}
-                    >
-                      <Text style={[s.pickText, !chapter && s.placeholder]} numberOfLines={1}>
-                        {chapter ? quietCaps(chapter.name) : 'Select chapter'}
-                      </Text>
-                      <VectorIcon
-                        iconSet="Ionicons"
-                        iconName={picking ? 'chevron-up' : 'chevron-down'}
-                        size={18}
-                        color={theme.colors.textMuted}
-                      />
-                    </TouchableOpacity>
-
-                    {picking && (
-                      <ScrollView
-                        style={s.pickList}
-                        nestedScrollEnabled
-                        keyboardShouldPersistTaps="handled"
-                        showsVerticalScrollIndicator={false}
-                      >
-                        {chapters.map((c, i) => (
-                          <OptionRow
-                            key={c.id}
-                            no={i + 1}
-                            label={quietCaps(c.name)}
-                            active={c.id === chapterId}
-                            onPress={() => pickChapter(c)}
-                          />
-                        ))}
-                      </ScrollView>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-
-            <Text style={s.fieldLabel}>{isTopic ? 'Topic name' : 'Chapter name'}</Text>
-            <TextInput
-              style={[s.field, focused === 'name' && s.fieldFocused]}
-              placeholder={isTopic ? "e.g. Newton's Laws of Motion" : 'e.g. Thermodynamics'}
-              placeholderTextColor={theme.colors.textMuted}
-              value={name}
-              onChangeText={setName}
-              onFocus={() => setFocused('name')}
-              onBlur={() => setFocused(null)}
-            />
-
-            <Text style={s.fieldLabel}>Order</Text>
-            <TextInput
-              style={[s.field, focused === 'order' && s.fieldFocused]}
-              placeholder="e.g. 1"
-              placeholderTextColor={theme.colors.textMuted}
-              value={order}
-              onChangeText={t => setOrder(t.replace(/[^0-9]/g, ''))}
-              keyboardType="number-pad"
-              onFocus={() => setFocused('order')}
-              onBlur={() => setFocused(null)}
-            />
-
-            <View style={s.sheetActions}>
+      {/* Chapter or topic */}
+      {!chapterOnly && (
+        <View style={s.kinds}>
+          {KINDS.map(k => {
+            const active = kind === k.key;
+            return (
               <TouchableOpacity
-                style={[s.sheetBtn, s.sheetBtnGhost]}
-                onPress={close}
-                activeOpacity={0.7}
-                disabled={saving}
+                key={k.key}
+                activeOpacity={0.75}
+                onPress={() => switchKind(k.key)}
+                style={[s.kind, active && s.kindOn]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
               >
-                <Text style={s.sheetBtnGhostText}>Cancel</Text>
+                <Text style={[s.kindText, active && s.kindTextOn]}>{k.label}</Text>
               </TouchableOpacity>
-              <SavingButton
-                label="Add"
-                busy={saving}
-                busyLabel="Adding"
-                onPress={submit}
-                disabled={!canSave}
-                style={[s.sheetBtn, s.sheetBtnPrimary]}
-                textStyle={s.sheetBtnPrimaryText}
-              />
+            );
+          })}
+        </View>
+      )}
+
+      {/* A topic's chapter: a field that opens onto the chapters, numbered */}
+      {isTopic &&
+        (chapters.length === 0 ? (
+          <Text style={s.hint}>Add a chapter first — every topic goes into one.</Text>
+        ) : (
+          <>
+            <View style={[formStyles.wrap, s.pickWrap]}>
+              <TouchableOpacity
+                style={[formStyles.field, s.pick, (picking || !!chapter) && formStyles.fieldOn]}
+                activeOpacity={0.7}
+                onPress={() => setPicking(p => !p)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: picking }}
+              >
+                <Text style={[s.pickText, !chapter && s.placeholder]} numberOfLines={1}>
+                  {chapter ? quietCaps(chapter.name) : 'Select chapter'}
+                </Text>
+                <VectorIcon
+                  iconSet="Ionicons"
+                  iconName={picking ? 'chevron-up' : 'chevron-down'}
+                  size={16}
+                  color={chapter ? SITE.teal700 : SITE.hint}
+                />
+              </TouchableOpacity>
+              <FieldName label="Chapter" on={!!chapter} />
             </View>
-          </View>
-        </Animated.View>
-      </View>
-    </Modal>
+
+            {picking && (
+              <ScrollView
+                style={s.pickList}
+                nestedScrollEnabled
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
+                {chapters.map((c, i) => (
+                  <OptionRow
+                    key={c.id}
+                    no={i + 1}
+                    label={quietCaps(c.name)}
+                    active={c.id === chapterId}
+                    onPress={() => pickChapter(c)}
+                  />
+                ))}
+              </ScrollView>
+            )}
+          </>
+        ))}
+
+      <NameOrderFields
+        nameLabel={isTopic ? 'Topic name' : 'Chapter name'}
+        namePlaceholder={isTopic ? "e.g. Newton's Laws of Motion" : 'e.g. Thermodynamics'}
+        name={name}
+        onName={setName}
+        order={order}
+        onOrder={setOrder}
+      />
+    </SyllabusSheet>
   );
 };
 
-const __mk_s = () => StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  // The status bar's own colour over the dimmed backdrop.
-  statusStrip: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: theme.colors.statusBar,
-  },
-
-  // Sheet — as Manage Syllabus's chapter and topic sheet
-  sheet: {
-    backgroundColor: theme.colors.card,
-    borderTopLeftRadius: theme.radius.lg,
-    borderTopRightRadius: theme.radius.lg,
-    paddingHorizontal: 20,
-    paddingTop: 22,
-  },
-  sheetTitle: { fontSize: 17, fontWeight: '600', color: theme.colors.textPrimary },
-  sheetSub: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 3 },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary, marginTop: 18, marginBottom: 8 },
-  // No fill — an outline in that grey, as Switch account's fields, blue while in use
-  field: {
-    borderWidth: 1,
-    borderColor: theme.colors.background,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: theme.colors.textPrimary,
-  },
-  fieldFocused: { borderColor: theme.colors.primary },
-  hint: { fontSize: 14, lineHeight: 20, color: theme.colors.textMuted },
-
-  // Chapter or topic — the app's segmented switch
-  segment: {
-    flexDirection: 'row',
-    padding: 3,
-    marginTop: 18,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.background,
-  },
-  segmentItem: {
-    flex: 1,
-    alignItems: 'center',
+const s = StyleSheet.create({
+  // Chapter or topic
+  kinds: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  kind: {
+    height: 40,
     justifyContent: 'center',
-    paddingVertical: 8,
-    borderRadius: theme.radius.sm,
+    paddingHorizontal: 18,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
   },
-  segmentItemActive: { backgroundColor: theme.colors.card, borderColor: theme.colors.border },
-  segmentText: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary },
-  segmentTextActive: { color: theme.colors.primary, fontWeight: '600' },
+  kindOn: { borderColor: SITE.teal, backgroundColor: SITE.teal },
+  kindText: { fontSize: 13.5, fontWeight: '600', color: SITE.muted },
+  kindTextOn: { color: SITE.white },
 
-  // A topic's chapter: a field that opens onto the chapters, numbered
-  pickField: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  pickText: { flex: 1, fontSize: 15, color: theme.colors.textPrimary },
-  placeholder: { color: theme.colors.textMuted },
-  pickList: {
-    maxHeight: 220,
-    marginTop: 6,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-  },
+  hint: { marginTop: 14, fontSize: 13.5, lineHeight: 20, color: SITE.muted },
 
-  sheetActions: { flexDirection: 'row', gap: 10, marginTop: 24 },
-  sheetBtn: { flex: 1, height: 46, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },
-  sheetBtnGhost: { borderWidth: 1, borderColor: theme.colors.border },
-  sheetBtnGhostText: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  sheetBtnPrimary: { backgroundColor: theme.colors.primary },
-  sheetBtnPrimaryText: { fontSize: 15, fontWeight: '600', color: theme.colors.white },
+  // A topic's chapter
+  pickWrap: { marginTop: 10 },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pickText: { flex: 1, fontSize: 15, color: SITE.ink },
+  placeholder: { color: SITE.hint },
+  pickList: { maxHeight: 200, marginTop: 6, padding: 6, borderRadius: 20, ...CARD_EDGE },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

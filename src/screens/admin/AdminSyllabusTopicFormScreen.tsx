@@ -1,13 +1,17 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import VectorIcon from '../../components/VectorIcon';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { AppDialog } from '../../components/AppDialog';
-import { theme, onThemeChange } from '../../utils/theme';
+import SavingButton from '../../components/SavingButton';
 import { quietCaps } from '../../utils/quietCaps';
 import { apiErr } from '../../utils/filePickers';
 import { OutlineTopic, saveTopicSet, updateTopic } from '../../api/adminSyllabusApi';
-import { DocHeader } from '../more/docUi';
-import { FormCard, FormError, Hint, SubmitButton } from './adminFormUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { contentForm as form } from '../content/contentUi';
+import { examStyles } from '../exam/examLook';
+import { SitePage } from '../more/siteLook';
+import { subjectStyles as look } from '../subjects/SubjectsScreen';
+import { OutlinedField } from '../teacherStudents/outlinedFormUi';
+import { FormErrorLine, SetRows } from './curriculumLook';
 
 interface Row {
   id: number | null;
@@ -103,85 +107,60 @@ const AdminSyllabusTopicFormScreen = ({ navigation, route }: any) => {
   const title = isEdit ? 'Edit Topic' : hasSaved ? 'Manage Topics' : 'Add Topics';
 
   return (
-    <View style={s.root}>
-      <DocHeader title={title} onBackPress={() => navigation.goBack()} />
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+    <SitePage>
+      <KeyboardAvoidingView style={form.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <AttendanceHeader title={title} onBack={() => navigation.goBack()} />
+        <ScrollView
+          style={form.fill}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={form.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
           {isEdit ? (
-            <FormCard label="Topic name" value={rows[0].name} onChangeText={v => setRow(0, { name: v })} placeholder="e.g. Newton's Laws of Motion" maxLength={255} />
+            <View style={[form.card, form.tight]}>
+              <OutlinedField
+                label="Topic name"
+                value={rows[0].name}
+                onChangeText={(v: string) => setRow(0, { name: v })}
+                placeholder="e.g. Newton's Laws of Motion"
+                maxLength={255}
+              />
+            </View>
           ) : (
             <>
-              {!!chapterName && <Text style={s.context}>{quietCaps(chapterName)}</Text>}
-              <Text style={s.listTitle}>{`Topics · ${rows.length}`}</Text>
-              {rows.length === 0 && <Hint>No topics in this chapter — add one below, or save to remove the ones taken off.</Hint>}
-
-              {rows.map((r, i) => (
-                <View key={r.id ?? `new-${i}`} style={s.row}>
-                  <View style={s.rowHead}>
-                    <Text style={[s.state, r.id ? s.saved : s.fresh]}>{r.id ? 'Saved' : 'New'}</Text>
-                    <TouchableOpacity onPress={() => removeRow(i)} hitSlop={8} activeOpacity={0.6}>
-                      <VectorIcon iconSet="Ionicons" iconName="close" size={18} color={theme.colors.textMuted} />
-                    </TouchableOpacity>
-                  </View>
-                  <View style={s.pair}>
-                    <FormCard
-                      label={`Topic ${i + 1}`}
-                      value={r.name}
-                      onChangeText={v => setRow(i, { name: v })}
-                      placeholder="Topic name"
-                      maxLength={255}
-                      style={s.flex}
-                    />
-                    <FormCard
-                      label="Order"
-                      value={r.order}
-                      onChangeText={v => setRow(i, { order: v.replace(/\D/g, '') })}
-                      keyboardType="number-pad"
-                      maxLength={4}
-                      style={s.order}
-                    />
-                  </View>
-                </View>
-              ))}
-
-              <TouchableOpacity style={s.addRow} onPress={addRow} activeOpacity={0.7}>
-                <VectorIcon iconSet="Ionicons" iconName="add" size={16} color={theme.colors.primary} />
-                <Text style={s.addRowText}>Add another topic</Text>
-              </TouchableOpacity>
+              <View style={[look.card, look.summary]}>
+                {!!chapterName && <Text style={look.kicker}>{quietCaps(chapterName).toUpperCase()}</Text>}
+                <Text style={examStyles.title}>{`${rows.length} ${rows.length === 1 ? 'topic' : 'topics'}`}</Text>
+              </View>
+              {rows.length === 0 && (
+                <Text style={form.note}>
+                  No topics in this chapter — add one below, or save to remove the ones taken off.
+                </Text>
+              )}
+              <SetRows what="Topic" rows={rows} onChange={setRow} onRemove={removeRow} onAdd={addRow} />
             </>
           )}
 
-          <FormError>{error}</FormError>
-          <SubmitButton label={isEdit ? 'Save changes' : 'Save topics'} busy={saving} onPress={save} />
+          <FormErrorLine>{error}</FormErrorLine>
+          <SavingButton
+            label={isEdit ? 'Save changes' : 'Save topics'}
+            busy={saving}
+            onPress={save}
+            style={form.save}
+            textStyle={form.saveText}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <AppDialog visible={!!savedMsg} title="Topics saved" message={savedMsg.replace(/^Topics saved!\s*/, '')} actions={[{ text: 'Done', onPress: closeSaved }]} onRequestClose={closeSaved} />
-    </View>
+      <AppDialog
+        visible={!!savedMsg}
+        title="Topics saved"
+        message={savedMsg.replace(/^Topics saved!\s*/, '')}
+        actions={[{ text: 'Done', onPress: closeSaved }]}
+        onRequestClose={closeSaved}
+      />
+    </SitePage>
   );
 };
 
 export default AdminSyllabusTopicFormScreen;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  flex: { flex: 1 },
-  scroll: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, gap: 14 },
-  context: { fontSize: 13, color: theme.colors.textSecondary },
-  listTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
-
-  row: { gap: 6 },
-  rowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  state: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
-  saved: { color: theme.colors.success },
-  fresh: { color: theme.colors.primary },
-  pair: { flexDirection: 'row', gap: 10 },
-  order: { width: 84 },
-
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
-  addRowText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

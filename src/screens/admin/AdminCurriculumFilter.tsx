@@ -1,8 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { theme } from '../../utils/theme';
 import { getAcademicLookups, LookupClass } from '../../api/adminStandardApi';
 import { getCurriculumSubjects, CurriculumSubject } from '../../api/adminCurriculumApi';
+import { useSiteLook } from '../more/siteLook';
+import { OptionSheet } from './adminFormUi';
+import { PickPill, PickPills } from './curriculumLook';
 
 export interface CurriculumSelection {
   standardId: number | null;
@@ -20,13 +23,18 @@ interface Props {
 
 // Class → Section (optional) → Subject cascading chip filter shared by the
 // Syllabus, Content and Quiz screens. Section is optional; picking a class then
-// a subject is enough to load a list.
+// a subject is enough to load a list. On a page in the website's look (Content)
+// the three are pills that open a sheet, as Syllabus has them.
 const AdminCurriculumFilter = ({ onChange }: Props) => {
   const [classes, setClasses] = useState<LookupClass[]>([]);
   const [subjects, setSubjects] = useState<CurriculumSubject[]>([]);
   const [standardId, setStandardId] = useState<number | null>(null);
   const [sectionId, setSectionId] = useState<number | null>(null);
   const [subjectId, setSubjectId] = useState<number | null>(null);
+  const web = useSiteLook();
+  const [sheet, setSheet] = useState<null | 'class' | 'section' | 'subject'>(null);
+  // Only the subjects of the class and section picked last are shown.
+  const newest = useRef(0);
 
   useEffect(() => {
     getAcademicLookups().then(r => setClasses(r.classes)).catch(() => setClasses([]));
@@ -45,10 +53,12 @@ const AdminCurriculumFilter = ({ onChange }: Props) => {
   };
 
   const loadSubjects = async (s: number, sec: number | null) => {
+    const mine = ++newest.current;
     try {
-      setSubjects(await getCurriculumSubjects(s, sec));
+      const list = await getCurriculumSubjects(s, sec);
+      if (mine === newest.current) setSubjects(list);
     } catch {
-      setSubjects([]);
+      if (mine === newest.current) setSubjects([]);
     }
   };
 
@@ -72,7 +82,52 @@ const AdminCurriculumFilter = ({ onChange }: Props) => {
     emit(standardId, sectionId, id);
   };
 
-  const sections = classes.find(c => c.id === standardId)?.sections ?? [];
+  const cls = classes.find(c => c.id === standardId);
+  const sections = cls?.sections ?? [];
+
+  if (web) {
+    const sec = sections.find(x => x.id === sectionId);
+    const sub = subjects.find(x => x.id === subjectId);
+    const close = () => setSheet(null);
+    return (
+      <>
+        <PickPills>
+          <PickPill label={cls ? cls.name : 'Class'} active={!!cls} onPress={() => setSheet('class')} />
+          {!!cls && sections.length > 0 && (
+            <PickPill label={sec ? `Section ${sec.name}` : 'All sections'} active={!!sec} onPress={() => setSheet('section')} />
+          )}
+          {!!cls && <PickPill label={sub ? sub.name : 'Subject'} active={!!sub} onPress={() => setSheet('subject')} />}
+        </PickPills>
+
+        <OptionSheet
+          visible={sheet === 'class'}
+          title="Class"
+          options={classes.map(c => ({ key: String(c.id), label: c.name }))}
+          selected={cls ? [String(cls.id)] : []}
+          onPick={k => pickClass(Number(k))}
+          onClose={close}
+          emptyText="No classes yet."
+        />
+        <OptionSheet
+          visible={sheet === 'section'}
+          title="Section"
+          options={[{ key: '', label: 'All sections' }, ...sections.map(x => ({ key: String(x.id), label: `Section ${x.name}` }))]}
+          selected={[sec ? String(sec.id) : '']}
+          onPick={k => pickSection(k ? Number(k) : null)}
+          onClose={close}
+        />
+        <OptionSheet
+          visible={sheet === 'subject'}
+          title="Subject"
+          options={subjects.map(x => ({ key: String(x.id), label: x.name }))}
+          selected={sub ? [String(sub.id)] : []}
+          onPick={k => pickSubject(Number(k))}
+          onClose={close}
+          emptyText="No subjects are taught here yet."
+        />
+      </>
+    );
+  }
 
   const Row = ({ label, children }: any) => (
     <View style={s.row}>

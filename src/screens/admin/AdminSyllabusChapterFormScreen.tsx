@@ -1,12 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import VectorIcon from '../../components/VectorIcon';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { AppDialog } from '../../components/AppDialog';
-import { theme, onThemeChange } from '../../utils/theme';
+import SavingButton from '../../components/SavingButton';
 import { apiErr } from '../../utils/filePickers';
 import { SyllabusChapter, saveChapterSet, updateChapter } from '../../api/adminSyllabusApi';
-import { DocHeader } from '../more/docUi';
-import { FormCard, FormError, Hint, SubmitButton } from './adminFormUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { contentForm as form } from '../content/contentUi';
+import { examStyles } from '../exam/examLook';
+import { SitePage } from '../more/siteLook';
+import { subjectStyles as look } from '../subjects/SubjectsScreen';
+import { OutlinedField } from '../teacherStudents/outlinedFormUi';
+import { FormErrorLine, SetRows } from './curriculumLook';
 
 interface Row {
   id: number | null;
@@ -115,98 +119,75 @@ const AdminSyllabusChapterFormScreen = ({ navigation, route }: any) => {
   const title = isEdit ? 'Edit Chapter' : hasSaved ? 'Manage Chapters' : 'Add Chapters';
 
   return (
-    <View style={s.root}>
-      <DocHeader title={title} onBackPress={() => navigation.goBack()} />
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+    <SitePage>
+      <KeyboardAvoidingView style={form.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <AttendanceHeader title={title} onBack={() => navigation.goBack()} />
+        <ScrollView
+          style={form.fill}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={form.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
           {isEdit ? (
-            <>
-              <FormCard label="Chapter name" value={rows[0].name} onChangeText={v => setRow(0, { name: v })} placeholder="e.g. Thermodynamics" maxLength={255} />
-              <FormCard
+            <View style={[form.card, form.tight]}>
+              <OutlinedField
+                label="Chapter name"
+                value={rows[0].name}
+                onChangeText={(v: string) => setRow(0, { name: v })}
+                placeholder="e.g. Thermodynamics"
+                maxLength={255}
+              />
+              <OutlinedField
                 label="Description"
                 value={rows[0].description}
-                onChangeText={v => setRow(0, { description: v })}
+                onChangeText={(v: string) => setRow(0, { description: v })}
                 placeholder="Optional"
                 multiline
-                minHeight={80}
               />
-              <FormCard label="Order" value={rows[0].order} onChangeText={v => setRow(0, { order: v.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={4} />
-            </>
+              <OutlinedField
+                label="Order"
+                value={rows[0].order}
+                onChangeText={(v: string) => setRow(0, { order: v.replace(/\D/g, '') })}
+                keyboardType="number-pad"
+                maxLength={4}
+              />
+            </View>
           ) : (
             <>
-              {!!subjectLine && <Text style={s.context}>{subjectLine}</Text>}
-              <Text style={s.listTitle}>{`Chapters · ${rows.length}`}</Text>
-              {rows.length === 0 && <Hint>No chapters for this subject — add one below, or save to remove the ones taken off.</Hint>}
-
-              {rows.map((r, i) => (
-                <View key={r.id ?? `new-${i}`} style={s.row}>
-                  <View style={s.rowHead}>
-                    <Text style={[s.state, r.id ? s.saved : s.fresh]}>{r.id ? 'Saved' : 'New'}</Text>
-                    <TouchableOpacity onPress={() => removeRow(i)} hitSlop={8} activeOpacity={0.6}>
-                      <VectorIcon iconSet="Ionicons" iconName="close" size={18} color={theme.colors.textMuted} />
-                    </TouchableOpacity>
-                  </View>
-                  <View style={s.pair}>
-                    <FormCard
-                      label={`Chapter ${i + 1}`}
-                      value={r.name}
-                      onChangeText={v => setRow(i, { name: v })}
-                      placeholder="Chapter name"
-                      maxLength={255}
-                      style={s.flex}
-                    />
-                    <FormCard
-                      label="Order"
-                      value={r.order}
-                      onChangeText={v => setRow(i, { order: v.replace(/\D/g, '') })}
-                      keyboardType="number-pad"
-                      maxLength={4}
-                      style={s.order}
-                    />
-                  </View>
-                </View>
-              ))}
-
-              <TouchableOpacity style={s.addRow} onPress={addRow} activeOpacity={0.7}>
-                <VectorIcon iconSet="Ionicons" iconName="add" size={16} color={theme.colors.primary} />
-                <Text style={s.addRowText}>Add another chapter</Text>
-              </TouchableOpacity>
-
-              {hasSaved && <Hint>Removing a saved chapter also deletes its topics when you save.</Hint>}
+              <View style={[look.card, look.summary]}>
+                {!!subjectLine && <Text style={look.kicker}>{subjectLine.toUpperCase()}</Text>}
+                <Text style={examStyles.title}>{`${rows.length} ${rows.length === 1 ? 'chapter' : 'chapters'}`}</Text>
+              </View>
+              {rows.length === 0 && (
+                <Text style={form.note}>
+                  No chapters for this subject — add one below, or save to remove the ones taken off.
+                </Text>
+              )}
+              <SetRows what="Chapter" rows={rows} onChange={setRow} onRemove={removeRow} onAdd={addRow} />
+              {hasSaved && <Text style={form.note}>Removing a saved chapter also deletes its topics when you save.</Text>}
             </>
           )}
 
-          <FormError>{error}</FormError>
-          <SubmitButton label={isEdit ? 'Save changes' : 'Save chapters'} busy={saving} onPress={save} />
+          <FormErrorLine>{error}</FormErrorLine>
+          <SavingButton
+            label={isEdit ? 'Save changes' : 'Save chapters'}
+            busy={saving}
+            onPress={save}
+            style={form.save}
+            textStyle={form.saveText}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <AppDialog visible={!!savedMsg} title="Chapters saved" message={savedMsg.replace(/^Chapters saved!\s*/, '')} actions={[{ text: 'Done', onPress: closeSaved }]} onRequestClose={closeSaved} />
-    </View>
+      <AppDialog
+        visible={!!savedMsg}
+        title="Chapters saved"
+        message={savedMsg.replace(/^Chapters saved!\s*/, '')}
+        actions={[{ text: 'Done', onPress: closeSaved }]}
+        onRequestClose={closeSaved}
+      />
+    </SitePage>
   );
 };
 
 export default AdminSyllabusChapterFormScreen;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  flex: { flex: 1 },
-  scroll: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, gap: 14 },
-  context: { fontSize: 13, color: theme.colors.textSecondary },
-  listTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
-
-  row: { gap: 6 },
-  rowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  state: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
-  saved: { color: theme.colors.success },
-  fresh: { color: theme.colors.primary },
-  pair: { flexDirection: 'row', gap: 10 },
-  order: { width: 84 },
-
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
-  addRowText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

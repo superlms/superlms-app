@@ -2,9 +2,10 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { SkeletonIcon } from '../../components/Skeleton';
-import { theme, onThemeChange } from '../../utils/theme';
+import { FONT_HEADING } from '../../utils/appFont';
 import type { SyllabusChapter, SyllabusTopic } from '../../api/contentApi';
-import type { KeptSubject } from '../subjects/subjectLists';
+import { examStyles } from '../exam/examLook';
+import { CARD_EDGE, SITE } from '../more/siteLook';
 
 /** The pieces the study-content screens share. */
 
@@ -31,9 +32,9 @@ export const MaterialMarks = ({ topic, skeleton }: { topic: SyllabusTopic; skele
     <View style={s.marks}>
       {icons.map(icon =>
         skeleton ? (
-          <SkeletonIcon key={icon} iconName={icon} size={14} />
+          <SkeletonIcon key={icon} iconName={icon} size={15} />
         ) : (
-          <VectorIcon key={icon} iconSet="Ionicons" iconName={icon} size={14} color={theme.colors.textMuted} />
+          <VectorIcon key={icon} iconSet="Ionicons" iconName={icon} size={15} color={SITE.muted} />
         ),
       )}
     </View>
@@ -41,22 +42,6 @@ export const MaterialMarks = ({ topic, skeleton }: { topic: SyllabusTopic; skele
 };
 
 // ── What the screens draw while loading before their first load ─────────────
-// Ordinary subjects, as the Study Content lists write them.
-export const SAMPLE_STUDENT_SUBJECTS: KeptSubject[] = [
-  { key: 's1', title: 'Mathematics', meta: '6 of 18 topics with material' },
-  { key: 's2', title: 'Science', meta: '4 of 15 topics with material' },
-  { key: 's3', title: 'English', meta: '3 of 12 topics with material' },
-  { key: 's4', title: 'Hindi', meta: 'No material yet' },
-  { key: 's5', title: 'Social Science', meta: '2 of 14 topics with material' },
-];
-
-export const SAMPLE_TEACHER_SUBJECTS: KeptSubject[] = [
-  { key: 't1', title: 'Mathematics', meta: '10 A' },
-  { key: 't2', title: 'Mathematics', meta: '9 B' },
-  { key: 't3', title: 'Science', meta: '8 A' },
-  { key: 't4', title: 'Science', meta: '8 B' },
-];
-
 // An ordinary subject's chapters, each with a few topics, some with material.
 const sampleTopic = (id: number, name: string, material: boolean) => ({
   id,
@@ -81,23 +66,35 @@ export const SAMPLE_CHAPTERS: SyllabusChapter[] = [
   topics: (topics as string[]).map((t, j) => sampleTopic(-(i * 10 + j + 1), t, j === 0)),
 }));
 
-// A link or a document that opens outside the app, as a plain row.
+// ── Rows ─────────────────────────────────────────────────────────────────────
+const Disc = ({ icon }: { icon: string }) => (
+  <View style={s.disc}>
+    <VectorIcon iconSet="Ionicons" iconName={icon} size={19} color={SITE.teal700} />
+  </View>
+);
+
+// A link or a document that opens outside the app, as a row of a card.
 export const ResourceRow = ({
   icon,
   title,
   sub,
   onPress,
-  isLast,
+  first,
 }: {
   icon: string;
   title: string;
   sub?: string;
   onPress: () => void;
-  isLast?: boolean;
+  first?: boolean;
 }) => (
-  <TouchableOpacity style={[s.row, !isLast && s.rowDivider]} activeOpacity={0.6} onPress={onPress}>
-    <VectorIcon iconSet="Ionicons" iconName={icon} size={20} color={theme.colors.textSecondary} />
-    <View style={s.rowText}>
+  <TouchableOpacity
+    style={[examStyles.row, !first && examStyles.rowLine]}
+    activeOpacity={0.7}
+    onPress={onPress}
+    accessibilityRole="link"
+  >
+    <Disc icon={icon} />
+    <View style={s.fill}>
       <Text style={s.rowTitle}>{title}</Text>
       {!!sub && (
         <Text style={s.rowSub} numberOfLines={1}>
@@ -105,20 +102,128 @@ export const ResourceRow = ({
         </Text>
       )}
     </View>
-    <VectorIcon iconSet="Ionicons" iconName="open-outline" size={16} color={theme.colors.textMuted} />
+    <VectorIcon iconSet="Ionicons" iconName="open-outline" size={17} color={SITE.teal700} />
   </TouchableOpacity>
 );
 
-const __mk_s = () => StyleSheet.create({
-  marks: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+/**
+ * An image or a PDF in a form: dashed while there is none, a tap picking one;
+ * outlined in teal once there is, with a cross to take it off.
+ */
+export const AttachRow = ({
+  icon,
+  title,
+  line,
+  on,
+  onPress,
+  onRemove,
+}: {
+  icon: string;
+  title: string;
+  line: string;
+  /** There is a file. */
+  on: boolean;
+  onPress?: () => void;
+  onRemove?: () => void;
+}) => (
+  <TouchableOpacity
+    style={[s.attach, on && s.attachOn]}
+    activeOpacity={0.7}
+    onPress={onPress}
+    disabled={!onPress}
+    accessibilityRole="button"
+  >
+    <Disc icon={icon} />
+    <View style={s.fill}>
+      <Text style={s.attachTitle} numberOfLines={1}>
+        {title}
+      </Text>
+      <Text style={s.attachLine}>{line}</Text>
+    </View>
+    {!!onRemove && (
+      <TouchableOpacity
+        style={s.attachRemove}
+        onPress={onRemove}
+        hitSlop={8}
+        activeOpacity={0.6}
+        accessibilityRole="button"
+        accessibilityLabel={`Remove ${title}`}
+      >
+        <VectorIcon iconSet="Ionicons" iconName="close" size={17} color={SITE.muted} />
+      </TouchableOpacity>
+    )}
+  </TouchableOpacity>
+);
 
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13 },
-  rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  rowText: { flex: 1 },
-  rowTitle: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  rowSub: { fontSize: 13, color: theme.colors.textMuted, marginTop: 2 },
+/** The forms' pages, a teacher's and the admin's: cards of pill fields, and the save under them. */
+export const contentForm = StyleSheet.create({
+  fill: { flex: 1 },
+  scroll: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32, gap: 14 },
+  card: {
+    padding: 14,
+    gap: 13,
+    borderRadius: 24,
+    ...CARD_EDGE,
+    backgroundColor: SITE.white,
+    boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
+  },
+  // For fields that bring the room over them (OutlinedField)
+  tight: { gap: 0, paddingTop: 2 },
+  cardTitle: {
+    marginLeft: 4,
+    fontFamily: FONT_HEADING,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    color: SITE.ink,
+  },
+  note: { marginHorizontal: 4, fontSize: 12.5, lineHeight: 18, color: SITE.muted },
+  save: {
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: SITE.teal,
+  },
+  saveText: { fontSize: 16, fontWeight: '600', color: SITE.white },
 });
 
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
+const s = StyleSheet.create({
+  fill: { flex: 1 },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+
+  disc: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: SITE.teal50,
+  },
+  rowTitle: { fontSize: 15, lineHeight: 20, fontWeight: '500', color: SITE.ink },
+  rowSub: { marginTop: 1, fontSize: 12.5, lineHeight: 17, color: SITE.muted },
+
+  attach: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
+  },
+  attachOn: { borderStyle: 'solid', borderColor: SITE.teal },
+  attachTitle: { fontSize: 14, fontWeight: '600', color: SITE.ink },
+  attachLine: { marginTop: 1, fontSize: 12.5, color: SITE.muted },
+  attachRemove: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#f4f7f6',
+  },
+});

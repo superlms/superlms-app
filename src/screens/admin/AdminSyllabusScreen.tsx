@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { AppAlert } from '../../components/AppDialog';
 import { useFocusLoad, useRefresh } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
 import { quietCaps } from '../../utils/quietCaps';
 import { apiErr } from '../../utils/filePickers';
 import { getAcademicLookups, LookupClass } from '../../api/adminStandardApi';
@@ -15,16 +14,18 @@ import {
   getSyllabusOutline,
 } from '../../api/adminSyllabusApi';
 import type { SyllabusChapter } from '../../api/contentApi';
-import { DocHeader, DocNoData } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { DocNoData } from '../more/docUi';
+import { SITE, SitePage } from '../more/siteLook';
 import { useChapters } from '../subjects/useChapters';
-import { ChapterOutline } from '../subjects/outlineUi';
+import { ChapterActions, ChapterOutline } from '../subjects/chapterOutline';
 import { confirmDestructive, OptionSheet } from './adminFormUi';
-import { DropPill } from './adminTransportUi';
+import { PickPill, PickPills } from './curriculumLook';
 import type { CurriculumSelection } from './AdminCurriculumFilter';
 
 /**
- * The school's Syllabus, as the admin panel keeps it and a teacher's Manage
- * Syllabus draws it. A class, a section (or all of them) and a subject the
+ * The school's Syllabus in the website's look, as the admin panel keeps it and
+ * a teacher's Manage Syllabus draws it. A class, a section (or all of them) and a subject the
  * class is taught are picked from the pills; the subject then opens as its
  * outline — every chapter it has, in order. The syllabus has no topics (the
  * user's ask of 8 Oct 2026): a chapter opens onto Edit chapter and Delete only.
@@ -59,8 +60,12 @@ const AdminSyllabusScreen = ({ navigation }: any) => {
   const [subject, setSubject] = useState<SyllabusOutline['subject']>(null);
   const [raw, setRaw] = useState<OutlineChapter[]>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
-  const pickedRef = useRef({ standardId, sectionId, subjectId });
-  pickedRef.current = { standardId, sectionId, subjectId };
+  // What is picked now; each pick puts a new one here, before it loads.
+  const pickedRef = useRef<{ standardId: number | null; sectionId: number | null; subjectId: number | null }>({
+    standardId: null,
+    sectionId: null,
+    subjectId: null,
+  });
 
   useEffect(() => {
     getAcademicLookups()
@@ -71,9 +76,12 @@ const AdminSyllabusScreen = ({ navigation }: any) => {
   const outline = useChapters(async () => {
     const p = pickedRef.current;
     const d = await getSyllabusOutline({ standard_id: p.standardId, section_id: p.sectionId, subject_id: p.subjectId });
-    setStats(d.stats);
-    setSubject(d.subject);
-    setRaw(d.chapters ?? []);
+    // Another subject was picked meanwhile: its own load fills the page.
+    if (pickedRef.current === p) {
+      setStats(d.stats);
+      setSubject(d.subject);
+      setRaw(d.chapters ?? []);
+    }
     return asChapters(d.chapters ?? []);
   });
   const { refreshing, onRefresh } = useRefresh(outline.load);
@@ -92,10 +100,13 @@ const AdminSyllabusScreen = ({ navigation }: any) => {
   const picked = !!standardId && !!subjectId;
 
   const loadSubjects = async (std: number, section: number | null) => {
+    // Only for the class and section still picked when they come.
+    const still = () => pickedRef.current.standardId === std && pickedRef.current.sectionId === section;
     try {
-      setSubjects(await getCurriculumSubjects(std, section));
+      const list = await getCurriculumSubjects(std, section);
+      if (still()) setSubjects(list);
     } catch {
-      setSubjects([]);
+      if (still()) setSubjects([]);
     }
   };
 
@@ -162,21 +173,20 @@ const AdminSyllabusScreen = ({ navigation }: any) => {
     : null;
 
   return (
-    <View style={s.root}>
-      <DocHeader
+    <SitePage>
+      <AttendanceHeader
         title={TITLE}
-        onBackPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PanelHome'))}
-        rightIcon="add"
-        onRightPress={manageChapters}
+        onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PanelHome'))}
+        right={{ icon: 'add', size: 21, label: 'Add chapters', onPress: manageChapters }}
       />
 
-      <View style={s.filters}>
-        <DropPill label={cls ? cls.name : 'Class'} active={!!cls} onPress={() => setSheet('class')} />
+      <PickPills>
+        <PickPill label={cls ? cls.name : 'Class'} active={!!cls} onPress={() => setSheet('class')} />
         {!!cls && cls.sections.length > 0 && (
-          <DropPill label={sec ? `Section ${sec.name}` : 'All sections'} active={!!sec} onPress={() => setSheet('section')} />
+          <PickPill label={sec ? `Section ${sec.name}` : 'All sections'} active={!!sec} onPress={() => setSheet('section')} />
         )}
-        {!!cls && <DropPill label={sub ? sub.name : 'Subject'} active={!!sub} onPress={() => setSheet('subject')} />}
-      </View>
+        {!!cls && <PickPill label={sub ? sub.name : 'Subject'} active={!!sub} onPress={() => setSheet('subject')} />}
+      </PickPills>
       {!!statLine && <Text style={s.stats}>{statLine}</Text>}
 
       {!picked ? (
@@ -195,18 +205,13 @@ const AdminSyllabusScreen = ({ navigation }: any) => {
           // Every chapter opens here — onto its own Edit and Delete; no topics.
           hideTopics
           chapterExpandable={() => true}
-          renderTrailing={c => (busyId === c.id ? <ActivityIndicator size="small" color={theme.colors.primary} /> : undefined)}
+          renderTrailing={c => (busyId === c.id ? <ActivityIndicator size="small" color={SITE.teal} /> : undefined)}
           renderTopics={chapter => (
-            <>
-              <View style={s.chapterActions}>
-                <TouchableOpacity hitSlop={8} activeOpacity={0.6} onPress={() => editChapter(chapter.id)}>
-                  <Text style={s.action}>Edit chapter</Text>
-                </TouchableOpacity>
-                <TouchableOpacity hitSlop={8} activeOpacity={0.6} onPress={() => removeChapter(chapter)}>
-                  <Text style={s.actionDanger}>Delete</Text>
-                </TouchableOpacity>
-              </View>
-            </>
+            <ChapterActions
+              disabled={busyId === chapter.id}
+              onEdit={() => editChapter(chapter.id)}
+              onDelete={() => removeChapter(chapter)}
+            />
           )}
         />
       )}
@@ -246,27 +251,12 @@ const AdminSyllabusScreen = ({ navigation }: any) => {
         onClose={() => setSheet(null)}
         emptyText="No subjects are taught here yet."
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default AdminSyllabusScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, paddingTop: 12 },
-  stats: { fontSize: 12, color: theme.colors.textMuted, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 2 },
-
-  // Inside an open chapter
-  noTopics: { fontSize: 13, color: theme.colors.textMuted, paddingVertical: 6 },
-  topicActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  topicDivider: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
-  chapterActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 22, paddingTop: 10 },
-  actionPrimary: { fontSize: 13, fontWeight: '600', color: theme.colors.primary },
-  action: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary },
-  actionDanger: { fontSize: 13, fontWeight: '500', color: theme.colors.danger },
+const s = StyleSheet.create({
+  stats: { paddingHorizontal: 20, paddingTop: 10, fontSize: 12.5, lineHeight: 17, color: SITE.muted },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
