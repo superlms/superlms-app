@@ -9,7 +9,6 @@ import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { apiErr } from '../../utils/filePickers';
 import { AdminAnnouncement, deleteAnnouncement, getAdminAnnouncements } from '../../api/adminContentApi';
 import {
-  AnnouncementBody,
   AnnouncementFact,
   AnnouncementFiles,
   AnnouncementHead,
@@ -26,7 +25,7 @@ import { confirmDestructive } from './adminFormUi';
 /**
  * One announcement, as a student's View Announcement page draws it — the title
  * and when it was posted, the description with its files, and who posted it, in
- * one card with lines between — with what the admin panel's view adds: who it went to. The
+ * on the page with lines between — with what the admin panel's view adds: who it went to. The
  * pencil opens it to edit; Delete removes it, and its files, for everyone.
  */
 
@@ -106,32 +105,26 @@ const AdminAnnouncementDetailScreen = ({ navigation, route }: any) => {
         contentContainerStyle={look.page}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <AnnouncementBody>
-          <AnnouncementHead title={item.announcement_name} date={dateLabel} />
+        <AnnouncementHead title={item.announcement_name} date={dateLabel} />
 
-          <AnnouncementSection title="Description">
-            <AnnouncementText>{item.announcement_content || 'No description available'}</AnnouncementText>
-            <AnnouncementFiles
-              title={item.announcement_name}
-              imageUrl={item.image_url}
-              pdfUrl={item.pdf_url}
-            />
-          </AnnouncementSection>
+        <AnnouncementSection title="Description">
+          <AnnouncementText>{item.announcement_content || 'No description available'}</AnnouncementText>
+        </AnnouncementSection>
+        <AnnouncementFiles title={item.announcement_name} imageUrl={item.image_url} pdfUrl={item.pdf_url} />
 
-          <AnnouncementSection title="Audience">
-            <AnnouncementFact first label="Sent to" value={SENT_TO[item.type] ?? SENT_TO.all} />
-            {item.type === 'user' && (
-              <AnnouncementFact label="Class" value={item.standard_name || 'All classes'} />
-            )}
-          </AnnouncementSection>
+        <AnnouncementSection title="Audience">
+          <AnnouncementFact label="Sent to" value={SENT_TO[item.type] ?? SENT_TO.all} />
+          {item.type === 'user' && (
+            <AnnouncementFact label="Class" value={item.standard_name || 'All classes'} />
+          )}
+        </AnnouncementSection>
 
-          <AnnouncementSection title="Posted by">
-            <AnnouncementPoster
-              name={item.creator_name || 'Admin'}
-              line={dateLabel ? `Posted ${dateLabel}` : undefined}
-            />
-          </AnnouncementSection>
-        </AnnouncementBody>
+        <AnnouncementSection title="Posted by">
+          <AnnouncementPoster
+            name={item.creator_name || 'Admin'}
+            line={dateLabel ? `Posted ${dateLabel}` : undefined}
+          />
+        </AnnouncementSection>
 
         <TouchableOpacity
           style={s.remove}

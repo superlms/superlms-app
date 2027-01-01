@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { FlatList } from 'react-native';
+import { SectionList } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import moment from 'moment';
 import AppRefreshControl from '../../components/AppRefreshControl';
@@ -9,22 +9,22 @@ import apiClient from '../../api/apiClient';
 import { FILTERS, mapApiItem } from './announcementData';
 import type { Announcement, FilterKey } from './announcementData';
 import { syncAnnouncementReads, useAnnouncementReads } from './announcementReads';
-import {
-  AnnouncementRow,
-  AnnouncementDay,
-  AnnouncementListSkeleton,
-  announcementStyles as look,
-} from './announcementLook';
-import { AnalyticsTabs } from '../analytics/analyticsLook';
 import { AttendanceHeader } from '../attendance/attendanceLook';
 import { DocNoData } from '../more/docUi';
 import { SitePage } from '../more/siteLook';
 import { groupByDay, timeLabel } from '../notification/inboxUi';
+import {
+  NotificationDay,
+  NotificationRow,
+  NotificationSkeleton,
+  NotificationTabs,
+  notificationStyles as look,
+} from '../notification/notificationLook';
 import { SubjectsError } from '../subjects/SubjectsScreen';
 
 /**
- * The student's and teacher's announcements in the website's look: the period
- * as rounded tabs, then a card per day with its announcements in it.
+ * The student's and teacher's announcements drawn exactly as Notifications
+ * are: the period as chips, then each day's rows with a line between them.
  */
 
 const TABS = FILTERS.map(f => ({ key: f.label, label: f.label }));
@@ -110,16 +110,17 @@ const AnnouncementScreen = ({ navigation }: any) => {
   return (
     <SitePage>
       <AttendanceHeader title="Announcement" onBack={() => navigation.goBack()} />
-      <AnalyticsTabs tabs={TABS} active={activeFilter} onChange={setActiveFilter} />
+      <NotificationTabs tabs={TABS} active={activeFilter} onChange={setActiveFilter} />
 
       {loading ? (
-        <AnnouncementListSkeleton />
+        <NotificationSkeleton />
       ) : error ? (
         <SubjectsError message={error} onRetry={() => fetchAnnouncements(true)} />
       ) : (
-        <FlatList
-          data={sections}
-          keyExtractor={day => day.title}
+        <SectionList
+          sections={sections}
+          keyExtractor={a => a.id}
+          stickySectionHeadersEnabled={false}
           contentContainerStyle={look.list}
           showsVerticalScrollIndicator={false}
           refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -131,26 +132,24 @@ const AnnouncementScreen = ({ navigation }: any) => {
             />
           }
           ListFooterComponent={<BarSpace />}
-          renderItem={({ item: day }) => (
-            <AnnouncementDay title={day.title}>
-              {day.data.map((item, i) => {
-                const at = postedAt(item);
-                return (
-                  <AnnouncementRow
-                    key={item.id}
-                    first={i === 0}
-                    title={item.title}
-                    body={item.content}
-                    time={at ? timeLabel(at) : undefined}
-                    // A green dot marks one not yet opened.
-                    unread={!!reads && !item.isRead && !reads.has(item.id)}
-                    attachment={item.hasImage || item.hasPdf}
-                    onPress={() => navigation.navigate('ViewAnnouncement', { item })}
-                  />
-                );
-              })}
-            </AnnouncementDay>
-          )}
+          renderSectionHeader={({ section }) => <NotificationDay title={section.title} />}
+          renderItem={({ item, index }) => {
+            const at = postedAt(item);
+            return (
+              <NotificationRow
+                icon="megaphone"
+                title={item.title}
+                body={item.content}
+                time={at ? timeLabel(at) : undefined}
+                // Not yet opened: bold, with a green dot.
+                unread={!!reads && !item.isRead && !reads.has(item.id)}
+                opens
+                attachment={item.hasImage || item.hasPdf}
+                first={index === 0}
+                onPress={() => navigation.navigate('ViewAnnouncement', { item })}
+              />
+            );
+          }}
         />
       )}
     </SitePage>

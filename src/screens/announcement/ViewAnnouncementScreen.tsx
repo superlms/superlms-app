@@ -13,7 +13,6 @@ import { DocNoData } from '../more/docUi';
 import { SitePage } from '../more/siteLook';
 import { SubjectsError } from '../subjects/SubjectsScreen';
 import {
-  AnnouncementBody,
   AnnouncementFiles,
   AnnouncementHead,
   AnnouncementPageSkeleton,
@@ -25,7 +24,7 @@ import {
 
 /**
  * One announcement in the website's look: its title and when it was posted, the
- * description with its files, and who posted it, in one card with lines between.
+ * description with its files, and who posted it, on the page with lines between.
  */
 
 const TITLE = 'View Announcement';
@@ -143,26 +142,24 @@ const ViewAnnouncementScreen = ({ navigation, route }: any) => {
       contentContainerStyle={look.page}
       refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
-      <AnnouncementBody>
-        <AnnouncementHead title={item.title} date={dateLabel} />
+      <AnnouncementHead title={item.title} date={dateLabel} />
 
-        <AnnouncementSection title="Description">
-          <AnnouncementText>{item.content || 'No description available'}</AnnouncementText>
-          <AnnouncementFiles title={item.title} imageUrl={imageUrl} pdfUrl={pdfUrl} />
-        </AnnouncementSection>
+      <AnnouncementSection title="Description">
+        <AnnouncementText>{item.content || 'No description available'}</AnnouncementText>
+      </AnnouncementSection>
+      <AnnouncementFiles title={item.title} imageUrl={imageUrl} pdfUrl={pdfUrl} />
 
-        {/* "Admin", with the school's name under it. Older servers send no school
+      {/* "Admin", with the school's name under it. Older servers send no school
           name; the admin account's own name is the school's there. */}
-        {!!item.creatorName && (
-          <AnnouncementSection title="Posted by">
-            <AnnouncementPoster
-              name="Admin"
-              line={item.organizationName || item.creatorName}
-              avatar={creatorAvatar}
-            />
-          </AnnouncementSection>
-        )}
-      </AnnouncementBody>
+      {!!item.creatorName && (
+        <AnnouncementSection title="Posted by">
+          <AnnouncementPoster
+            name="Admin"
+            line={item.organizationName || item.creatorName}
+            avatar={creatorAvatar}
+          />
+        </AnnouncementSection>
+      )}
       <BarSpace />
     </ScrollView>,
   );

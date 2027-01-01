@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import moment from 'moment';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
@@ -15,23 +15,23 @@ import {
   ClassOption,
   getAdminAnnouncements,
 } from '../../api/adminContentApi';
-import { AnalyticsTabs } from '../analytics/analyticsLook';
-import {
-  AnnouncementRow,
-  AnnouncementDay,
-  AnnouncementListSkeleton,
-  announcementStyles as look,
-} from '../announcement/announcementLook';
 import { AttendanceHeader } from '../attendance/attendanceLook';
 import { DocNoData } from '../more/docUi';
 import { SITE, SitePage } from '../more/siteLook';
 import { groupByDay, timeLabel } from '../notification/inboxUi';
+import {
+  NotificationDay,
+  NotificationRow,
+  NotificationSkeleton,
+  NotificationTabs,
+  notificationStyles as look,
+} from '../notification/notificationLook';
 import { SubjectsError } from '../subjects/SubjectsScreen';
 import { DateSheet } from './adminFormUi';
 
 /**
- * The school's announcements in the website's look, as a student's list is —
- * a card per day with its announcements in it — with the admin panel's filters over
+ * The school's announcements in the website's look, drawn as Notifications —
+ * each day's rows with a line between them — with the admin panel's filters over
  * it: the period (all, or the last 7 to 60 days), the audience, and one day
  * picked from the calendar beside it. The panel's totals come first. A tap
  * opens the announcement, to edit or delete; + posts a new one. Announcements
@@ -155,7 +155,7 @@ const AdminAnnouncementScreen = ({ navigation }: any) => {
   };
 
   const header = (
-    <>
+    <View style={s.head}>
       <Totals stats={stats} />
       {!!date && (
         <TouchableOpacity
@@ -169,7 +169,7 @@ const AdminAnnouncementScreen = ({ navigation }: any) => {
           <VectorIcon iconSet="Ionicons" iconName="close" size={15} color={SITE.teal700} />
         </TouchableOpacity>
       )}
-    </>
+    </View>
   );
 
   return (
@@ -186,14 +186,14 @@ const AdminAnnouncementScreen = ({ navigation }: any) => {
       />
 
       {/* A picked day stands in for the period, as on the panel. */}
-      <AnalyticsTabs<PeriodKey | 'date'>
+      <NotificationTabs<PeriodKey | 'date'>
         tabs={PERIODS}
         active={date ? 'date' : period}
         onChange={k => k !== 'date' && pickPeriod(k)}
       />
       <View style={s.audience}>
         <View style={s.fill}>
-          <AnalyticsTabs tabs={AUDIENCES} active={audience} onChange={setAudience} />
+          <NotificationTabs tabs={AUDIENCES} active={audience} onChange={setAudience} />
         </View>
         <TouchableOpacity
           style={[s.calendar, !!date && s.calendarOn]}
@@ -214,15 +214,16 @@ const AdminAnnouncementScreen = ({ navigation }: any) => {
 
       {loading ? (
         <>
-          <View style={s.loadingHead}>{header}</View>
-          <AnnouncementListSkeleton />
+          {header}
+          <NotificationSkeleton />
         </>
       ) : error ? (
         <SubjectsError message={error} onRetry={() => load(true)} />
       ) : (
-        <FlatList
-          data={sections}
-          keyExtractor={day => day.title}
+        <SectionList
+          sections={sections}
+          keyExtractor={a => String(a.id)}
+          stickySectionHeadersEnabled={false}
           contentContainerStyle={look.list}
           showsVerticalScrollIndicator={false}
           refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -239,25 +240,24 @@ const AdminAnnouncementScreen = ({ navigation }: any) => {
             />
           }
           ListFooterComponent={<BarSpace />}
-          renderItem={({ item: day }) => (
-            <AnnouncementDay title={day.title}>
-              {day.data.map((item, i) => {
-                const at = postedAt(item);
-                return (
-                  <AnnouncementRow
-                    key={item.id}
-                    first={i === 0}
-                    title={item.announcement_name}
-                    body={item.announcement_content}
-                    kind={audienceLabel(item)}
-                    time={at ? timeLabel(at) : undefined}
-                    attachment={!!(item.image_url || item.pdf_url)}
-                    onPress={() => navigation.navigate('AdminAnnouncementDetail', { item })}
-                  />
-                );
-              })}
-            </AnnouncementDay>
-          )}
+          renderSectionHeader={({ section }) => <NotificationDay title={section.title} />}
+          renderItem={({ item, index }) => {
+            const at = postedAt(item);
+            return (
+              <NotificationRow
+                icon="megaphone"
+                title={item.announcement_name}
+                body={item.announcement_content}
+                kind={audienceLabel(item)}
+                time={at ? timeLabel(at) : undefined}
+                unread={false}
+                opens
+                attachment={!!(item.image_url || item.pdf_url)}
+                first={index === 0}
+                onPress={() => navigation.navigate('AdminAnnouncementDetail', { item })}
+              />
+            );
+          }}
         />
       )}
 
@@ -281,10 +281,9 @@ const s = StyleSheet.create({
   // Audience, with the calendar at its end
   audience: { flexDirection: 'row', alignItems: 'flex-end', paddingRight: 16 },
   calendar: {
-    width: 38,
-    height: 38,
-    marginBottom: 2,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: SITE.edge,
     alignItems: 'center',
@@ -294,7 +293,7 @@ const s = StyleSheet.create({
   calendarOn: { borderColor: SITE.teal, backgroundColor: SITE.teal },
 
   // Totals
-  loadingHead: { paddingHorizontal: 16 },
+  head: { paddingHorizontal: 16 },
   totals: {
     flexDirection: 'row',
     marginTop: 14,

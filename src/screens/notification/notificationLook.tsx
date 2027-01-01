@@ -7,7 +7,8 @@ import { SITE } from '../more/siteLook';
 
 /**
  * Notifications in the website's look: under each day its notifications, straight
- * on the page with no card, a line between them.
+ * on the page with no card, a line between them. Announcements are drawn with
+ * the same pieces.
  */
 
 export const NotificationDay = ({ title }: { title: string }) => <Text style={s.day}>{title}</Text>;
@@ -73,18 +74,21 @@ export const NotificationTabs = <T extends string>({
 //         Exam · 2 hrs ago                            ›
 //  While picking, the bell's place holds a tick, so the text never shifts.
 export const NotificationRow = ({
+  icon = 'notifications',
   title,
   body,
   kind,
   time,
   unread,
   opens,
+  attachment,
   first,
-  selectionMode,
-  selected,
+  selectionMode = false,
+  selected = false,
   onPress,
   onLongPress,
 }: {
+  icon?: string;
   title: string;
   body?: string;
   kind?: string;
@@ -92,12 +96,14 @@ export const NotificationRow = ({
   unread: boolean;
   /** A tap goes on to a page: an arrow at the end. */
   opens: boolean;
+  /** Has a file: a clip after the time. */
+  attachment?: boolean;
   /** The day's first has no line over it. */
   first: boolean;
-  selectionMode: boolean;
-  selected: boolean;
+  selectionMode?: boolean;
+  selected?: boolean;
   onPress: () => void;
-  onLongPress: () => void;
+  onLongPress?: () => void;
 }) => (
   <TouchableOpacity
     style={[s.row, selected && s.picked]}
@@ -120,7 +126,7 @@ export const NotificationRow = ({
         <View style={[s.slot, s.disc, !unread && s.discRead]}>
           <VectorIcon
             iconSet="Ionicons"
-            iconName="notifications"
+            iconName={icon}
             size={19}
             color={unread ? SITE.teal700 : SITE.muted}
           />
@@ -137,9 +143,12 @@ export const NotificationRow = ({
           </Text>
         )}
         <View style={s.foot}>
-          <Text style={s.meta} numberOfLines={1}>
-            {[kind, time].filter(Boolean).join(' · ')}
-          </Text>
+          <View style={s.metaLine}>
+            <Text style={s.meta} numberOfLines={1}>
+              {[kind, time].filter(Boolean).join(' · ')}
+            </Text>
+            {attachment && <VectorIcon iconSet="Ionicons" iconName="attach" size={15} color={SITE.teal700} />}
+          </View>
           {opens && !selectionMode && (
             <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={16} color={SITE.hint} />
           )}
@@ -258,6 +267,7 @@ const s = StyleSheet.create({
     minHeight: 17,
     marginTop: 7,
   },
+  metaLine: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
   meta: { flexShrink: 1, fontSize: 12, lineHeight: 17, color: SITE.muted },
 
   // Skeleton boxes, at the heights of the real lines
