@@ -5,16 +5,15 @@ export type Query = {
   message: string;
   status: 'Pending' | 'In Progress' | 'Resolved';
   created_at: string;
-  daysAgo: number;
-  attachmentName?: string | null;
   attachmentUrl?: string | null;
   pdfUrl?: string | null;
   admin_reply?: string | null;
   replied_at?: string | null;
 };
 
-export const STATUS_META = {
-  'Pending': { color: '#F59E0B', bg: '#FEF3C7' },
-  'In Progress': { color: '#0EA5E9', bg: '#E0F2FE' },
-  'Resolved': { color: '#10B981', bg: '#D1FAE5' },
+// Amber while it waits and teal once answered, as on Contact Super Admin.
+export const STATUS_COLOR: Record<Query['status'], string> = {
+  'Pending': '#a15c07',
+  'In Progress': '#0369a1',
+  'Resolved': '#0f766e',
 };

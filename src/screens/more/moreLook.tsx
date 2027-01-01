@@ -316,7 +316,7 @@ export const moreStyles = StyleSheet.create({
     backgroundColor: SITE.teal,
   },
   buttonText: { fontSize: 16, fontWeight: '600', color: SITE.white },
-  emptyLink: { alignItems: 'center', marginTop: 10 },
+  emptyLink: { flexDirection: 'row', justifyContent: 'center', marginTop: 10 },
 });
 
 const s = StyleSheet.create({

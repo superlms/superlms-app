@@ -78,6 +78,7 @@ export const NotificationRow = ({
   title,
   body,
   kind,
+  kindColor,
   time,
   unread,
   tinted,
@@ -93,6 +94,8 @@ export const NotificationRow = ({
   title: string;
   body?: string;
   kind?: string;
+  /** The kind in a colour of its own: where a query stands. */
+  kindColor?: string;
   time?: string;
   unread: boolean;
   /** The icon in teal though there is nothing to read: the calendar's events. */
@@ -148,7 +151,14 @@ export const NotificationRow = ({
         <View style={s.foot}>
           <View style={s.metaLine}>
             <Text style={s.meta} numberOfLines={1}>
-              {[kind, time].filter(Boolean).join(' · ')}
+              {kindColor && kind ? (
+                <>
+                  <Text style={{ color: kindColor }}>{kind}</Text>
+                  {time ? ` · ${time}` : ''}
+                </>
+              ) : (
+                [kind, time].filter(Boolean).join(' · ')
+              )}
             </Text>
             {attachment && <VectorIcon iconSet="Ionicons" iconName="attach" size={15} color={SITE.teal700} />}
           </View>
