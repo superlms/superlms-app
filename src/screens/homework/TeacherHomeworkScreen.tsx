@@ -13,7 +13,7 @@ import {
   type HomeworkItem,
 } from '../../api/homeworkApi';
 import { getTeacherClassesSubjects } from '../../api/marksApi';
-import { DayCard, HomeworkActions, HomeworkCard, HomeworkDays, HomeworkNote } from './homeworkLook';
+import { DayCard, HomeworkCard, HomeworkDays, HomeworkNote } from './homeworkLook';
 import {
   HOMEWORK_DAYS,
   SkeletonList,
@@ -111,7 +111,8 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
     return [hw.standard, letter && `(${letter})`].filter(Boolean).join(' ');
   };
 
-  const canAdd = !noSubjectsShown && !error;
+  // Homework is only ever set for today, so Add is there only on today's page.
+  const canAdd = !noSubjectsShown && !error && selected === todayKey();
 
   const add = () => navigation.navigate('AddHomework');
 
@@ -120,6 +121,19 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
     canChangeHomework(hw)
       ? navigation.navigate('AddHomework', { homework: hw })
       : AppAlert.alert('Editing has closed', 'Homework can only be edited on the day it was set.');
+
+  // A card held for two seconds.
+  const askChange = (hw: HomeworkItem) =>
+    AppAlert.alert(
+      hw.title,
+      'Would you like to edit or delete this homework?',
+      [
+        { text: 'Edit', onPress: () => edit(hw) },
+        { text: 'Delete', style: 'destructive', onPress: () => confirmDelete(hw) },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+      { cancelable: true },
+    );
 
   const noSubjectsNote = (skeleton: boolean) => (
     <HomeworkNote
@@ -153,12 +167,8 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
             period={shortPeriod(hw)}
             onPreviewImage={setPreview}
             skeleton={skeleton}
-            actions={
-              // Once its day is over, a homework can only be read.
-              canChangeHomework(hw) ? (
-                <HomeworkActions skeleton={skeleton} onEdit={() => edit(hw)} onDelete={() => confirmDelete(hw)} />
-              ) : undefined
-            }
+            // Once its day is over, a homework can only be read.
+            onHold={canChangeHomework(hw) ? () => askChange(hw) : undefined}
           />
         ))}
       </>

@@ -118,12 +118,14 @@ const FormSkeleton = ({ editing }: { editing?: HomeworkItem }) => (
           numberOfLines={1}
         />
       </FieldSkeleton>
-      <FieldSkeleton style={formStyles.field} radius={27}>
-        <Text style={s.fieldText}>{editing?.title?.replace(/\n/g, ' ') || 'e.g. Chapter 3 Exercise'}</Text>
+      <FieldSkeleton style={[formStyles.field, s.titleField]} radius={24}>
+        <Text style={[s.fieldText, s.tallText]}>{editing?.title?.replace(/\n/g, ' ') || 'e.g. Chapter 3 Exercise'}</Text>
       </FieldSkeleton>
-      <FieldSkeleton style={[formStyles.field, formStyles.tall]} radius={24}>
-        <Text style={[s.fieldText, s.tallText]}>{editing?.description || 'What should the class do?'}</Text>
-      </FieldSkeleton>
+      {!!editing?.description?.trim() && (
+        <FieldSkeleton style={[formStyles.field, formStyles.tall]} radius={24}>
+          <Text style={[s.fieldText, s.tallText]}>{editing.description}</Text>
+        </FieldSkeleton>
+      )}
       <Skeleton width="100%" height={70} radius={20} />
     </View>
     <Skeleton width="100%" height={52} radius={26} />
@@ -145,6 +147,8 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [title, setTitle] = useState(editing?.title ?? '');
   const [desc, setDesc] = useState(editing?.description ?? '');
+  // New homework is its title alone; one already set with a description keeps it.
+  const hasDesc = !!editing?.description?.trim();
   const descRef = useRef<TextInput>(null);
   const [file, setFile] = useState<PickedFile | null>(null);
   // The attachment the homework already has, until it is removed or replaced.
@@ -314,23 +318,27 @@ const AddHomeworkScreen = ({ navigation, route }: any) => {
             <FormField
               label="Title"
               value={title}
+              style={s.titleField}
+              maxLength={255}
               // Still one line of text, however it is pasted.
               onChangeText={t => setTitle(t.replace(/\n/g, ' '))}
               placeholder="e.g. Chapter 3 Exercise"
-              submitBehavior="submit"
-              returnKeyType="next"
+              submitBehavior={hasDesc ? 'submit' : 'blurAndSubmit'}
+              returnKeyType={hasDesc ? 'next' : 'done'}
               onSubmitEditing={() => descRef.current?.focus()}
             />
 
-            {/* Description — grows with the text too */}
-            <FormField
-              ref={descRef}
-              label="Description"
-              tall
-              value={desc}
-              onChangeText={setDesc}
-              placeholder="What should the class do?"
-            />
+            {/* Description — only on homework that was set with one */}
+            {hasDesc && (
+              <FormField
+                ref={descRef}
+                label="Description"
+                tall
+                value={desc}
+                onChangeText={setDesc}
+                placeholder="What should the class do?"
+              />
+            )}
 
             {/* Attachment — a new file stands in for the one the homework already has. */}
             <TouchableOpacity
@@ -422,6 +430,9 @@ const s = StyleSheet.create({
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },
   lone: { paddingHorizontal: 16, paddingTop: 14 },
+
+  // Title: room for a few lines
+  titleField: { minHeight: 96, borderRadius: 24, lineHeight: 22 },
 
   // Class picker
   picker: { flexDirection: 'row', alignItems: 'center', gap: 10 },

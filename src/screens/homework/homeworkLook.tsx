@@ -1,5 +1,5 @@
 import React, { forwardRef, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputProps } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputProps } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import { FONT_HEADING } from '../../utils/appFont';
@@ -20,7 +20,8 @@ import { Glyph, Words, dayKey, dayTitle, openFile, recentDays, todayKey } from '
  */
 
 const ROW_LINE = '#edf2f0';
-const ROSE = '#d02c4c';
+// How long a teacher holds a card for its edit and delete.
+const HOLD_MS = 2000;
 
 // ── Days ─────────────────────────────────────────────────────────────────────
 // The chosen day is filled teal; today, when it is not the chosen one, is ringed.
@@ -117,13 +118,16 @@ export const HomeworkSection = ({ title, skeleton }: { title: string; skeleton?:
 //  Chapter 3 exercise
 //  Solve questions 1 to 10, showing every step.
 //  ─────────────────────────────────────────────────────────────
-//  [ View image ]                                 [ ✓ Mark complete ]
+//                                                 [ ✓ Mark complete ]
+// Its file is a small icon under the time. A teacher's has nothing at its foot:
+// holding the card for two seconds asks whether to edit or delete it.
 export const HomeworkCard = ({
   hw,
   who,
   period,
   done,
   actions,
+  onHold,
   onPreviewImage,
   skeleton,
 }: {
@@ -135,6 +139,8 @@ export const HomeworkCard = ({
   done?: boolean;
   /** At the foot, on the right. */
   actions?: React.ReactNode;
+  /** The card held for two seconds. */
+  onHold?: () => void;
   onPreviewImage: (url: string) => void;
   skeleton?: boolean;
 }) => {
@@ -144,7 +150,14 @@ export const HomeworkCard = ({
   const hasFile = !!hw.file_url;
 
   return (
-    <View style={[s.card, s.task]}>
+    <Pressable
+      style={({ pressed }) => [s.card, s.task, pressed && !!onHold && s.taskHeld]}
+      onLongPress={onHold}
+      delayLongPress={HOLD_MS}
+      disabled={!onHold || skeleton}
+      accessible={!!onHold}
+      accessibilityHint={onHold ? 'Hold to edit or delete' : undefined}
+    >
       <View style={s.taskHead}>
         {skeleton ? (
           <Skeleton width={42} height={42} radius={hw.subject_image ? 8 : 14} />
@@ -159,15 +172,34 @@ export const HomeworkCard = ({
           <View style={s.subjectLine}>
             <View style={s.fill}>
               <Words skeleton={skeleton} style={s.subject}>{subject}</Words>
+              {!!who && <Words skeleton={skeleton} style={s.who}>{who}</Words>}
             </View>
-            {!!period && (
-              <View style={s.time}>
-                <Glyph skeleton={skeleton} iconName="time-outline" size={13} color={SITE.teal700} />
-                <Words skeleton={skeleton} style={s.timeText}>{period}</Words>
-              </View>
-            )}
+            <View style={s.side}>
+              {!!period && (
+                <View style={s.time}>
+                  <Glyph skeleton={skeleton} iconName="time-outline" size={13} color={SITE.teal700} />
+                  <Words skeleton={skeleton} style={s.timeText}>{period}</Words>
+                </View>
+              )}
+              {hasFile && (
+                <TouchableOpacity
+                  hitSlop={12}
+                  activeOpacity={0.6}
+                  disabled={skeleton}
+                  onPress={() => (isImage ? onPreviewImage(hw.file_url!) : openFile(hw.file_url))}
+                  accessibilityRole="button"
+                  accessibilityLabel={isImage ? 'View image' : 'Open file'}
+                >
+                  <Glyph
+                    skeleton={skeleton}
+                    iconName={isImage ? 'image-outline' : 'document-attach-outline'}
+                    size={18}
+                    color={SITE.teal700}
+                  />
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
-          {!!who && <Words skeleton={skeleton} style={s.who}>{who}</Words>}
         </View>
       </View>
 
@@ -176,32 +208,13 @@ export const HomeworkCard = ({
         {!!desc && <Words skeleton={skeleton} style={[s.desc, done && s.descDone]}>{desc}</Words>}
       </View>
 
-      {(hasFile || !!actions) && (
+      {!!actions && (
         <View style={s.foot}>
-          {hasFile &&
-            (skeleton ? (
-              <Skeleton width={112} height={36} radius={18} />
-            ) : (
-              <TouchableOpacity
-                style={s.file}
-                activeOpacity={0.7}
-                onPress={() => (isImage ? onPreviewImage(hw.file_url!) : openFile(hw.file_url))}
-                accessibilityRole="button"
-              >
-                <VectorIcon
-                  iconSet="Ionicons"
-                  iconName={isImage ? 'image-outline' : 'document-attach-outline'}
-                  size={15}
-                  color={SITE.teal700}
-                />
-                <Text style={s.fileText}>{isImage ? 'View image' : 'Open file'}</Text>
-              </TouchableOpacity>
-            ))}
           <View style={s.fill} />
           {actions}
         </View>
       )}
-    </View>
+    </Pressable>
   );
 };
 
@@ -223,32 +236,6 @@ export const CompleteButton = ({ done, onPress, skeleton }: { done: boolean; onP
     </TouchableOpacity>
   );
 };
-
-/** A teacher's edit and delete. */
-export const HomeworkActions = ({
-  onEdit,
-  onDelete,
-  skeleton,
-}: {
-  onEdit: () => void;
-  onDelete: () => void;
-  skeleton?: boolean;
-}) =>
-  skeleton ? (
-    <View style={s.rounds}>
-      <Skeleton width={36} height={36} radius={18} />
-      <Skeleton width={36} height={36} radius={18} />
-    </View>
-  ) : (
-    <View style={s.rounds}>
-      <TouchableOpacity style={s.round} activeOpacity={0.7} hitSlop={4} onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit homework">
-        <VectorIcon iconSet="Ionicons" iconName="create-outline" size={17} color={SITE.teal700} />
-      </TouchableOpacity>
-      <TouchableOpacity style={[s.round, s.roundRose]} activeOpacity={0.7} hitSlop={4} onPress={onDelete} accessibilityRole="button" accessibilityLabel="Delete homework">
-        <VectorIcon iconSet="Ionicons" iconName="trash-outline" size={16} color={ROSE} />
-      </TouchableOpacity>
-    </View>
-  );
 
 // ── Nothing to show, or a load that failed ───────────────────────────────────
 export const HomeworkNote = ({
@@ -408,13 +395,15 @@ const s = StyleSheet.create({
 
   // One homework
   task: { padding: 16, gap: 12 },
+  taskHeld: { borderColor: SITE.teal, backgroundColor: SITE.teal50 },
   taskHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   tile: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: SITE.teal100 },
   tileText: { fontFamily: FONT_HEADING, fontSize: 18, fontWeight: '800', color: SITE.teal700 },
   subject: { fontSize: 14, lineHeight: 19, fontWeight: '600', color: SITE.ink },
   who: { marginTop: 1, fontSize: 12.5, lineHeight: 17, color: SITE.muted },
-  // The time keeps its width; a long subject wraps beside it.
+  // The time, and the file's icon under it, keep their width; a long subject wraps beside it.
   subjectLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  side: { alignItems: 'flex-end', gap: 3 },
   time: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   timeText: { fontSize: 12, lineHeight: 19, fontWeight: '500', color: SITE.teal700 },
   words: { gap: 5 },
@@ -431,16 +420,6 @@ const s = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: ROW_LINE,
   },
-  file: {
-    height: 36,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 13,
-    borderRadius: 18,
-    backgroundColor: SITE.teal50,
-  },
-  fileText: { fontSize: 13, fontWeight: '600', color: SITE.teal700 },
   complete: {
     height: 36,
     flexDirection: 'row',
@@ -454,9 +433,6 @@ const s = StyleSheet.create({
   completeText: { fontSize: 13, fontWeight: '600', color: SITE.white },
   doneRow: { height: 36, flexDirection: 'row', alignItems: 'center', gap: 5 },
   doneText: { fontSize: 13, fontWeight: '600', color: SITE.teal700 },
-  rounds: { flexDirection: 'row', gap: 8 },
-  round: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: SITE.teal50 },
-  roundRose: { backgroundColor: '#fdeef1' },
 
   // A note
   note: { alignItems: 'center', gap: 14, paddingHorizontal: 24, paddingVertical: 32 },
