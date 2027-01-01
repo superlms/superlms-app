@@ -225,7 +225,7 @@ test('attendance is marked and edited up to 15 days back, older days only looked
 
   await goTo(16);
   expect(app.texts()).toContain('Attendance already marked');
-  expect(app.texts()).toContain('Attendance can be edited only up to 15 days back.');
+  expect(app.texts()).toContain('Attendance for this day is saved. It can be edited only up to 15 days back.');
   expect(app.texts()).not.toContain('Edit attendance');
   await app.press('Absent: 1'); // its students can still be seen
   expect(app.texts()).toContain('Student 2 (A)');

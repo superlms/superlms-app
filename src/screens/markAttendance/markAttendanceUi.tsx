@@ -267,8 +267,8 @@ export const MarkedContent = ({
         <Text style={s.markedTitle}>Attendance already marked</Text>
         <Text style={s.markedText}>
           {onEdit
-            ? "To change a student's attendance for this day, edit it."
-            : `Attendance can be edited only up to ${EDIT_WINDOW_DAYS} days back.`}
+            ? 'Attendance for this day is saved. Tap Edit attendance to change any student.'
+            : `Attendance for this day is saved. It can be edited only up to ${EDIT_WINDOW_DAYS} days back.`}
         </Text>
         {onEdit && (
           <TouchableOpacity style={s.editBtn} activeOpacity={0.85} onPress={onEdit} accessibilityRole="button">
@@ -420,7 +420,7 @@ const s = StyleSheet.create({
   meta: { fontSize: 12, color: SITE.muted },
 
   // Already marked
-  marked: { alignItems: 'center', paddingTop: 22, paddingBottom: 28, paddingHorizontal: 20 },
+  marked: { alignItems: 'center', paddingTop: 22, paddingBottom: 28, paddingHorizontal: 16 },
   markedTitle: { fontFamily: FONT_HEADING, fontSize: 17, fontWeight: '700', letterSpacing: -0.2, color: SITE.ink, textAlign: 'center' },
   markedText: { marginTop: 6, fontSize: 13.5, lineHeight: 21, color: SITE.muted, textAlign: 'center' },
   editBtn: {
