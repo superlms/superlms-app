@@ -318,25 +318,46 @@ export const OutlinedPicker = ({
   half?: boolean;
   disabled?: boolean;
   onPress: () => void;
-}) => (
-  <View style={[s.field, half && s.half, disabled && s.off]}>
-    <TouchableOpacity
-      style={[s.box, s.boxRow, !!error && s.boxError]}
-      activeOpacity={0.7}
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <Text style={[s.pickText, !value && s.pickPlaceholder]} numberOfLines={1}>
-        {value || placeholder}
-      </Text>
-      <VectorIcon iconSet="Ionicons" iconName={icon} size={16} color={theme.colors.textMuted} />
-    </TouchableOpacity>
-    <BorderLabel text={label} required={required} error={!!error} />
-    {error ? <Text style={s.error}>{error}</Text> : !!hint && <Text style={s.hint}>{hint}</Text>}
-  </View>
-);
+}) => {
+  const web = useSiteLook();
+  return (
+    <View style={[s.field, half && s.half, disabled && s.off]}>
+      <TouchableOpacity
+        style={[
+          s.box,
+          s.boxRow,
+          web && w.box,
+          web && !!value && w.boxOn,
+          !!error && (web ? w.boxError : s.boxError),
+        ]}
+        activeOpacity={0.7}
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        <Text
+          style={[s.pickText, !value && s.pickPlaceholder, web && w.pickText, web && !value && w.pickPlaceholder]}
+          numberOfLines={1}
+        >
+          {value || placeholder}
+        </Text>
+        <VectorIcon
+          iconSet="Ionicons"
+          iconName={icon}
+          size={16}
+          color={web ? (value ? SITE.teal700 : SITE.hint) : theme.colors.textMuted}
+        />
+      </TouchableOpacity>
+      <BorderLabel text={label} required={required} filled={!!value} error={!!error} />
+      {error ? (
+        <Text style={[s.error, web && w.error]}>{error}</Text>
+      ) : (
+        !!hint && <Text style={[s.hint, web && w.hint]}>{hint}</Text>
+      )}
+    </View>
+  );
+};
 
 // ── A box with its name in the border, holding anything ─────────────────────
 // For what is not a single line typed in — the student picked for a
@@ -518,6 +539,8 @@ const w = StyleSheet.create({
   boxError: { borderColor: SITE.red },
   input: { minHeight: 47, fontSize: 14.5, color: SITE.ink },
   inputTall: { minHeight: 84, paddingTop: 15, lineHeight: 21 },
+  pickText: { paddingVertical: 13.5, fontSize: 14.5, color: SITE.ink },
+  pickPlaceholder: { color: SITE.hint },
   labelWrap: { left: 12, right: 12 },
   label: { backgroundColor: SITE.white, fontWeight: '600', color: SITE.label },
   labelOn: { color: SITE.teal700 },

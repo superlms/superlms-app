@@ -578,7 +578,6 @@ const AdminTeacherFormScreen = ({ navigation, route }: any) => {
                 placeholder="name@example.com"
                 keyboardType="email-address"
                 autoCapitalize="none"
-                hint={editId ? 'A new email gets the login sent to it.' : 'The login is emailed here when the teacher is added.'}
                 error={errorOf('email')}
               />
             </View>

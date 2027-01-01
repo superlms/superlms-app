@@ -57,6 +57,8 @@ export interface StudentDetail extends StudentRow {
   aadhar_no?: string | null;
   appar_id?: string | null;
   registration_number?: string | null;
+  /** The one address, as addressOf reads it; older records have two. */
+  address?: string | null;
   local_address?: string | null;
   permanent_address?: string | null;
   state?: string | null;
@@ -118,8 +120,8 @@ export interface StudentPayload {
   aadhar_no?: string;
   pincode?: string;
   religion?: string;
-  local_address?: string;
-  permanent_address?: string;
+  /** The student's one address. */
+  address?: string;
   state?: string;
   city?: string;
   appar_id?: string;
@@ -150,6 +152,10 @@ export const appendCrop = (form: FormData, crop: CropRect) => {
   form.append('crop_h', crop.h.toFixed(6));
 };
 
+/** A student's one address: the local one, else the permanent one saved before the two were merged. */
+export const addressOf = (d: { local_address?: string | null; permanent_address?: string | null }): string =>
+  (d.local_address ?? '').trim() || (d.permanent_address ?? '').trim();
+
 /** A fresh mark for one Add Student form. */
 export const newClientRef = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -174,8 +180,8 @@ export const studentForm = (p: StudentPayload) => {
   append('aadhar_no', p.aadhar_no);
   append('pincode', p.pincode);
   append('religion', p.religion);
-  append('local_address', p.local_address);
-  append('permanent_address', p.permanent_address);
+  // Sent when empty too, so that an address can be cleared.
+  form.append('address', (p.address ?? '').trim());
   append('state', p.state);
   append('city', p.city);
   append('appar_id', p.appar_id);

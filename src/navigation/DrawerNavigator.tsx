@@ -231,6 +231,14 @@ const DrawerNavigator = ({ route }: any) => {
 
     const activeRoute = state.routeNames[state.index];
 
+    // A page of the root stack (Students) opens over the sidebar, which has to
+    // be closed for it: left open, its colour stays on the status bar over that
+    // page, and it is there again on the way back.
+    const open = (item: MenuItem) => {
+      if (!state.routeNames.includes(item.name)) navigation.closeDrawer();
+      navigation.navigate(item.name, item.params);
+    };
+
     return (
       <>
         {/* Carries the open sidebar's shade over the status and navigation bars */}
@@ -247,7 +255,7 @@ const DrawerNavigator = ({ route }: any) => {
                 <View key={item.name}>
                   <TouchableOpacity
                     activeOpacity={0.6}
-                    onPress={() => navigation.navigate(item.name, item.params)}
+                    onPress={() => open(item)}
                     style={[navRow.item, isActive && navRow.itemActive]}
                   >
                     <VectorIcon

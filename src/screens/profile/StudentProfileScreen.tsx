@@ -77,8 +77,8 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
   {
     title: 'Address',
     rows: [
-      ['Local address', d => d.address_info.local_address],
-      ['Permanent address', d => d.address_info.permanent_address],
+      // The one address: the permanent one only where no other was saved.
+      ['Address', d => (hasVal(d.address_info.local_address) ? d.address_info.local_address : d.address_info.permanent_address)],
       ['City', d => d.address_info.city],
       ['State', d => d.address_info.state],
       ['Pincode', d => d.address_info.pincode],

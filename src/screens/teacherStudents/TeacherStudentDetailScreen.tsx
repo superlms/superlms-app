@@ -71,11 +71,6 @@ const sectionsOf = (d: StudentDetail): { title: string; fields: Field[] }[] =>
         { label: 'Gender', icon: 'male-female-outline', value: capitalize(d.gender), half: true },
         { label: 'Religion', icon: 'flower-outline', value: val(d.religion) },
         { label: 'Aadhaar No', icon: 'id-card-outline', value: val(d.aadhar_no) },
-      ],
-    },
-    {
-      title: 'Family',
-      fields: [
         { label: 'Father’s Name', icon: 'person-outline', value: val(d.father_name) },
         { label: 'Mother’s Name', icon: 'person-outline', value: val(d.mother_name) },
       ],
@@ -83,12 +78,7 @@ const sectionsOf = (d: StudentDetail): { title: string; fields: Field[] }[] =>
     {
       title: 'Address',
       fields: [
-        { label: 'Address', icon: 'home-outline', value: val(d.local_address) },
-        {
-          label: 'Permanent Address',
-          icon: 'home-outline',
-          value: val(d.permanent_address) === val(d.local_address) ? '' : val(d.permanent_address),
-        },
+        { label: 'Address', icon: 'home-outline', value: val(d.local_address) || val(d.permanent_address) },
         { label: 'City', icon: 'location-outline', value: val(d.city), half: true },
         { label: 'State', icon: 'map-outline', value: val(d.state), half: true },
         { label: 'Pincode', icon: 'navigate-outline', value: val(d.pincode) },

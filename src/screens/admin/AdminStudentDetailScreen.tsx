@@ -19,6 +19,7 @@ import { apiErr, pickImage, takePhoto } from '../../utils/filePickers';
 import { DocHeader } from '../more/docUi';
 import {
   StudentDetail,
+  addressOf,
   deleteStudent,
   getStudent,
   removeStudentPhoto,
@@ -117,8 +118,7 @@ const Blocks = ({ d, skeleton }: { d: StudentDetail; skeleton?: boolean }) => (
       skeleton={skeleton}
       title="Address"
       lines={[
-        { label: 'Local Address', value: d.local_address },
-        { label: 'Permanent Address', value: d.permanent_address },
+        { label: 'Address', value: addressOf(d) },
         { label: 'City', value: d.city },
         { label: 'State', value: d.state },
         { label: 'Pincode', value: d.pincode },

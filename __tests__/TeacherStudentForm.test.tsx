@@ -8,7 +8,8 @@ import CroppedPhoto from '../src/components/CroppedPhoto';
 import * as pickers from '../src/utils/filePickers';
 import * as api from '../src/api/teacherStudentApi';
 import TeacherStudentFormScreen from '../src/screens/teacherStudents/TeacherStudentFormScreen';
-import { OutlinedField, SaveButton } from '../src/screens/teacherStudents/outlinedFormUi';
+import { OptionSheet } from '../src/screens/admin/adminFormUi';
+import { OutlinedField, OutlinedPicker, SaveButton } from '../src/screens/teacherStudents/outlinedFormUi';
 
 jest.mock('../src/utils/theme', () => ({
   theme: new Proxy({}, { get: () => new Proxy({}, { get: () => '#000' }) }),
@@ -23,6 +24,8 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 jest.mock('../src/components/statusStrip', () => ({ useStatusStrip: () => {} }));
 jest.mock('react-native-linear-gradient', () => () => null);
 jest.mock('../src/screens/homework/homeworkUi', () => ({}));
+// The routes' sheet is stood in for: its props are what the form gives it.
+jest.mock('../src/screens/admin/adminFormUi', () => ({ OptionSheet: () => null }));
 jest.mock('../src/hooks/useLastLoaded', () => ({ useLastLoaded: () => [null, () => {}] }));
 jest.mock('../src/components/AppDialog', () => ({
   AppAlert: { alert: jest.fn() },
@@ -36,6 +39,7 @@ jest.mock('../src/utils/filePickers', () => ({
   takePhoto: jest.fn(),
 }));
 jest.mock('../src/api/teacherStudentApi', () => ({
+  addressOf: (d: any) => d.local_address || d.permanent_address || '',
   newClientRef: jest.fn(() => `ref-${Math.random()}`),
   createStudent: jest.fn(),
   updateStudent: jest.fn(),
@@ -67,8 +71,8 @@ afterEach(() => {
   opened.splice(0).forEach(r => act(() => r.unmount()));
 });
 
-const open = async (params: any, sections: (typeof A)[]) => {
-  mocked.getStudentLookups.mockResolvedValue({ classes: [], sections: sections.map(sectionRow), routes: [] } as any);
+const open = async (params: any, sections: (typeof A)[], routes: any[] = []) => {
+  mocked.getStudentLookups.mockResolvedValue({ classes: [], sections: sections.map(sectionRow), routes } as any);
   let r!: Renderer;
   await act(async () => {
     r = ReactTestRenderer.create(<TeacherStudentFormScreen navigation={navigation} route={{ params }} />);
@@ -273,8 +277,56 @@ describe('TeacherStudentFormScreen — what is wrong, one field at a time', () =
     type(r, 'Full Name', 'Aarav Sharma');
     expect(marked(r)).toEqual([]);
     await press(r, 'Add student');
-    expect(alert).toHaveBeenLastCalledWith('Email', expect.any(String));
-    expect(marked(r)).toEqual(['Email']);
+    expect(alert).toHaveBeenLastCalledWith('Mobile', expect.any(String));
+    expect(marked(r)).toEqual(['Mobile']);
+  });
+
+  it('asks for name, mobile, date of birth, gender and father’s name, and nothing else', async () => {
+    const r = await open({ classes: [A] }, [A]);
+    fill(r);
+    type(r, 'Email', '');
+
+    expect(r.root.findAllByType(OutlinedField).filter(x => x.props.required).map(x => x.props.label)).toEqual([
+      'Full Name', 'Mobile', 'Date of Birth', 'Father’s Name',
+    ]);
+    expect(select(r, 'Gender')!.props.required).toBe(true);
+
+    await press(r, 'Add student');
+    expect(mocked.createStudent).toHaveBeenCalledTimes(1);
+    await afterDone();
+    // No email, so no word of a login emailed.
+    expect(alert).toHaveBeenCalledWith('Student added', expect.not.stringContaining('emailed'));
+  });
+
+  it('has one address, the permanent one when no other was saved', async () => {
+    mocked.updateStudent.mockResolvedValue({} as any);
+    mocked.getStudent.mockResolvedValue({
+      full_name: 'Aarav Sharma', phone: '9876543210', dob: '2015-04-12', gender: 'male', standard_id: 5, section_id: 11,
+      father_name: 'Rakesh Sharma', permanent_address: '7 Abu Lane', is_active: true, transportation_required: false,
+    } as any);
+    const r = await open({ id: 7, classes: [A] }, [A]);
+
+    expect(r.root.findAllByType(OutlinedField).filter(x => /address/i.test(x.props.label))).toHaveLength(1);
+    await press(r, 'Save changes');
+    expect(mocked.updateStudent).toHaveBeenCalledWith(7, expect.objectContaining({ address: '7 Abu Lane' }));
+  });
+
+  it('picks the route from a sheet', async () => {
+    const r = await open({ classes: [A] }, [A], [{ id: 3, route_name: 'Civil Lines' }]);
+    fill(r);
+    const bus = r.root.findAll(x => x.props.label === 'Takes the bus' && !!x.props.onValueChange)[0];
+    act(() => bus.props.onValueChange(true));
+    await press(r, 'Add student');
+    expect(alert).toHaveBeenCalledWith('Route', expect.any(String));
+
+    act(() => r.root.findByType(OutlinedPicker).props.onPress());
+    const sheet = r.root.findByType(OptionSheet).props;
+    expect(sheet.visible).toBe(true);
+    expect(sheet.options).toEqual([{ key: '3', label: 'Civil Lines' }]);
+    act(() => sheet.onPick('3'));
+    expect(r.root.findByType(OutlinedPicker).props.value).toBe('Civil Lines');
+    await press(r, 'Add student');
+    expect(mocked.createStudent).toHaveBeenCalledWith(expect.objectContaining({ route_id: 3 }));
   });
 
   it('says what is wrong with a field written wrongly', async () => {

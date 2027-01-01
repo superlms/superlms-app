@@ -9,6 +9,7 @@ import {
   StudentPayload,
   StudentRow,
   StudentStats,
+  addressOf,
   newClientRef,
   studentForm,
 } from './adminStudentApi';
@@ -23,7 +24,7 @@ import {
 const unwrap = (data: any) => data?.data ?? data;
 const MULTIPART = { headers: { 'Content-Type': 'multipart/form-data' } };
 
-export { newClientRef };
+export { addressOf, newClientRef };
 
 export type {
   Pagination,

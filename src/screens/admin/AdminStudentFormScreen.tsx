@@ -30,6 +30,7 @@ import {
   StudentDetail,
   StudentLookups,
   StudentPayload,
+  addressOf,
   createStudent,
   getStudent,
   getStudentLookups,
@@ -84,7 +85,7 @@ const emptyForm: StudentPayload = {
   name: '', email: '', mobile: '', dob: '', gender: '',
   standard_id: 0, section_id: 0, father_name: '', mother_name: '',
   date_of_admission: '', aadhar_no: '', pincode: '', religion: '',
-  local_address: '', permanent_address: '', state: '', city: '',
+  address: '', state: '', city: '',
   appar_id: '', registration_number: '',
   is_active: true, transportation_required: false, route_id: null, image: null,
 };
@@ -93,7 +94,7 @@ const emptyForm: StudentPayload = {
 type FieldKey =
   | 'name' | 'email' | 'mobile' | 'dob' | 'gender' | 'class' | 'section' | 'father_name' | 'mother_name'
   | 'date_of_admission' | 'religion' | 'aadhar_no' | 'appar_id' | 'registration_number'
-  | 'city' | 'state' | 'pincode' | 'local_address' | 'permanent_address' | 'route_id';
+  | 'city' | 'state' | 'pincode' | 'address' | 'route_id';
 
 interface Wrong {
   /** The field to mark; null when the trouble is not one field's. */
@@ -122,8 +123,7 @@ const LABEL: Record<FieldKey, string> = {
   city: 'City',
   state: 'State',
   pincode: 'Pincode',
-  local_address: 'Local Address',
-  permanent_address: 'Permanent Address',
+  address: 'Address',
   route_id: 'Route',
 };
 
@@ -146,8 +146,7 @@ const SERVER_FIELDS: [string, FieldKey | null][] = [
   ['city', 'city'],
   ['state', 'state'],
   ['pincode', 'pincode'],
-  ['local_address', 'local_address'],
-  ['permanent_address', 'permanent_address'],
+  ['address', 'address'],
   ['route_id', 'route_id'],
   ['image', null],
 ];
@@ -197,7 +196,7 @@ const FormSkeleton = ({ d }: { d: Partial<StudentDetail> }) => {
 
       <FormHeading title="Student" first skeleton />
       <SkeletonField label="Full Name *" value={v(d.full_name)} />
-      <SkeletonField label="Email *" value={v(d.email)} />
+      <SkeletonField label="Email" value={v(d.email)} />
       <FieldPair>
         <SkeletonField half label="Mobile *" value={v(d.phone)} />
         <SkeletonField half label="Date of Birth *" value={fromApiDate(d.dob)} />
@@ -231,8 +230,7 @@ const FormSkeleton = ({ d }: { d: Partial<StudentDetail> }) => {
         <SkeletonField half label="State" value={v(d.state)} />
       </FieldPair>
       <SkeletonField label="Pincode" value={v(d.pincode)} />
-      <SkeletonField label="Local Address" value={v(d.local_address)} multiline />
-      <SkeletonField label="Permanent Address" value={v(d.permanent_address)} multiline />
+      <SkeletonField label="Address" value={addressOf(d)} multiline />
 
       <FormHeading title="Transport & Access" skeleton />
       <SkeletonCheck label="Takes the bus" note={d.transportation_required ? 'Billed on the route below' : 'No transport fee'} />
@@ -325,7 +323,7 @@ const AdminStudentFormScreen = ({ navigation, route }: any) => {
           father_name: d.father_name ?? '', mother_name: d.mother_name ?? '',
           date_of_admission: fromApiDate(d.date_of_admission), aadhar_no: d.aadhar_no ?? '',
           pincode: d.pincode ?? '', religion: d.religion ?? '',
-          local_address: d.local_address ?? '', permanent_address: d.permanent_address ?? '',
+          address: addressOf(d),
           state: d.state ?? '', city: d.city ?? '',
           appar_id: d.appar_id ?? '', registration_number: d.registration_number ?? '',
           is_active: d.is_active, transportation_required: d.transportation_required,
@@ -389,8 +387,7 @@ const AdminStudentFormScreen = ({ navigation, route }: any) => {
     if (!form.name.trim()) return need('name', 'Write the student’s full name.');
 
     const email = form.email.trim();
-    if (!email) return need('email', 'Write an email address — their login is sent there.');
-    if (!EMAIL.test(email)) return need('email', `“${email}” is not an email address. Write it like name@example.com.`);
+    if (email && !EMAIL.test(email)) return need('email', `“${email}” is not an email address. Write it like name@example.com, or leave it empty.`);
 
     const mobile = form.mobile.trim();
     if (!mobile) return need('mobile', 'Write a 10-digit mobile number.');
@@ -480,7 +477,7 @@ const AdminStudentFormScreen = ({ navigation, route }: any) => {
         navigation.goBack();
         AppAlert.alert(
           editId ? 'Saved' : 'Student added',
-          editId ? 'The student has been updated.' : 'Their login has been emailed to them.',
+          editId ? 'The student has been updated.' : payload.email ? 'Their login has been emailed to them.' : 'The student has been added to the class.',
         );
       }, DONE_HOLD);
     } catch (e) {
@@ -557,14 +554,12 @@ const AdminStudentFormScreen = ({ navigation, route }: any) => {
             <View ref={spot('email')} collapsable={false}>
               <OutlinedField
                 ref={input('email')}
-                required
                 label="Email"
                 value={form.email}
                 onChangeText={(v: string) => set('email', v)}
                 placeholder="name@example.com"
                 keyboardType="email-address"
                 autoCapitalize="none"
-                hint="Their login is emailed here."
                 error={errorOf('email')}
               />
             </View>
@@ -756,24 +751,14 @@ const AdminStudentFormScreen = ({ navigation, route }: any) => {
                 error={errorOf('pincode')}
               />
             </View>
-            <View ref={spot('local_address')} collapsable={false}>
+            <View ref={spot('address')} collapsable={false}>
               <OutlinedField
-                ref={input('local_address')}
-                label="Local Address"
-                value={form.local_address}
-                onChangeText={(v: string) => set('local_address', v)}
+                ref={input('address')}
+                label="Address"
+                value={form.address}
+                onChangeText={(v: string) => set('address', v)}
                 multiline
-                error={errorOf('local_address')}
-              />
-            </View>
-            <View ref={spot('permanent_address')} collapsable={false}>
-              <OutlinedField
-                ref={input('permanent_address')}
-                label="Permanent Address"
-                value={form.permanent_address}
-                onChangeText={(v: string) => set('permanent_address', v)}
-                multiline
-                error={errorOf('permanent_address')}
+                error={errorOf('address')}
               />
             </View>
 

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -22,12 +23,14 @@ import { fromApiDate, toApiDate, typeDate } from '../../utils/dayMonthYear';
 import { quietCaps } from '../../utils/quietCaps';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
 import { PickedFile } from '../../api/adminProfileApi';
+import { OptionSheet } from '../admin/adminFormUi';
 import { AttendanceHeader } from '../attendance/attendanceLook';
 import { SITE, SitePage } from '../more/siteLook';
 import {
   CheckCard,
   FieldPair,
   OutlinedField,
+  OutlinedPicker,
   SaveButton,
   SaveState,
   SkeletonCheck,
@@ -38,6 +41,7 @@ import {
   StudentDetail,
   StudentLookups,
   StudentPayload,
+  addressOf,
   TeacherClass,
   createStudent,
   deleteStudent,
@@ -51,8 +55,8 @@ import {
 /**
  * Adding or editing one student of the class a teacher is class teacher of —
  * the admin panel's Students form, field for field, in the website's look, a
- * card per block: the photo, the student, their family, the school's numbers,
- * where they live and the bus.
+ * card per block: the photo, the student and their parents, the school's
+ * numbers, where they live and the bus.
  *
  * The class is not asked for. A class teacher has one, and the student goes
  * into it; the line under the photo says which. A class teacher of two or
@@ -85,7 +89,7 @@ const emptyForm: StudentPayload = {
   name: '', email: '', mobile: '', dob: '', gender: '',
   standard_id: 0, section_id: 0, father_name: '', mother_name: '',
   date_of_admission: '', aadhar_no: '', pincode: '', religion: '',
-  local_address: '', permanent_address: '', state: '', city: '',
+  address: '', state: '', city: '',
   appar_id: '', registration_number: '',
   is_active: true, transportation_required: false, route_id: null, image: null,
 };
@@ -108,7 +112,7 @@ const sectionKey = (standardId: number, sectionId?: number | null) => `${standar
 type FieldKey =
   | 'name' | 'email' | 'mobile' | 'dob' | 'gender' | 'section' | 'father_name' | 'mother_name'
   | 'date_of_admission' | 'religion' | 'aadhar_no' | 'appar_id' | 'registration_number'
-  | 'city' | 'state' | 'pincode' | 'local_address' | 'permanent_address' | 'route_id';
+  | 'city' | 'state' | 'pincode' | 'address' | 'route_id';
 
 interface Wrong {
   /** The field to mark; null when the trouble is not one field's (the class unread, the photo). */
@@ -137,8 +141,7 @@ const LABEL: Record<FieldKey, string> = {
   city: 'City',
   state: 'State',
   pincode: 'Pincode',
-  local_address: 'Local Address',
-  permanent_address: 'Permanent Address',
+  address: 'Address',
   route_id: 'Route',
 };
 
@@ -150,10 +153,10 @@ const SERVER_FIELDS: [string, FieldKey | null][] = [
   ['mobile', 'mobile'],
   ['dob', 'dob'],
   ['gender', 'gender'],
-  ['standard_id', 'section'],
-  ['section_id', 'section'],
   ['father_name', 'father_name'],
   ['mother_name', 'mother_name'],
+  ['standard_id', 'section'],
+  ['section_id', 'section'],
   ['date_of_admission', 'date_of_admission'],
   ['religion', 'religion'],
   ['aadhar_no', 'aadhar_no'],
@@ -162,8 +165,7 @@ const SERVER_FIELDS: [string, FieldKey | null][] = [
   ['city', 'city'],
   ['state', 'state'],
   ['pincode', 'pincode'],
-  ['local_address', 'local_address'],
-  ['permanent_address', 'permanent_address'],
+  ['address', 'address'],
   ['route_id', 'route_id'],
   ['image', null],
 ];
@@ -226,15 +228,12 @@ const FormSkeleton = ({ d }: { d: Partial<StudentDetail> }) => {
 
       <FormCard title="Student">
         <SkeletonField label="Full Name *" value={v(d.full_name)} />
-        <SkeletonField label="Email *" value={v(d.email)} />
+        <SkeletonField label="Email" value={v(d.email)} />
         <FieldPair>
           <SkeletonField half label="Mobile *" value={v(d.phone)} />
           <SkeletonField half label="Date of Birth *" value={fromApiDate(d.dob)} />
         </FieldPair>
         <SkeletonField label="Gender *" value={gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : ''} />
-      </FormCard>
-
-      <FormCard title="Family">
         <SkeletonField label="Father’s Name *" value={v(d.father_name)} />
         <SkeletonField label="Mother’s Name" value={v(d.mother_name)} />
       </FormCard>
@@ -257,8 +256,7 @@ const FormSkeleton = ({ d }: { d: Partial<StudentDetail> }) => {
           <SkeletonField half label="State" value={v(d.state)} />
         </FieldPair>
         <SkeletonField label="Pincode" value={v(d.pincode)} />
-        <SkeletonField label="Local Address" value={v(d.local_address)} multiline />
-        <SkeletonField label="Permanent Address" value={v(d.permanent_address)} multiline />
+        <SkeletonField label="Address" value={addressOf(d)} multiline />
       </FormCard>
 
       <FormCard title="Transport & Access">
@@ -289,6 +287,7 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
   // The part kept of the photo shown (and its circle, for the preview) — sent with the save.
   const [crop, setCrop] = useState<PhotoEdit | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [routeOpen, setRouteOpen] = useState(false);
   const [loading, setLoading] = useState(!!editId);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [removing, setRemoving] = useState(false);
@@ -404,7 +403,7 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
           father_name: d.father_name ?? '', mother_name: d.mother_name ?? '',
           date_of_admission: fromApiDate(d.date_of_admission), aadhar_no: d.aadhar_no ?? '',
           pincode: d.pincode ?? '', religion: d.religion ?? '',
-          local_address: d.local_address ?? '', permanent_address: d.permanent_address ?? '',
+          address: addressOf(d),
           state: d.state ?? '', city: d.city ?? '',
           appar_id: d.appar_id ?? '', registration_number: d.registration_number ?? '',
           is_active: d.is_active, transportation_required: d.transportation_required,
@@ -446,8 +445,7 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
     if (!form.name.trim()) return need('name', 'Write the student’s full name.');
 
     const email = form.email.trim();
-    if (!email) return need('email', 'Write an email address — their login is sent there.');
-    if (!EMAIL.test(email)) return need('email', `“${email}” is not an email address. Write it like name@example.com.`);
+    if (email && !EMAIL.test(email)) return need('email', `“${email}” is not an email address. Write it like name@example.com, or leave it empty.`);
     if (email.length > 50) return need('email', 'An email can be at most 50 characters long.');
 
     const mobile = form.mobile.trim();
@@ -464,9 +462,9 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
 
     if (!form.gender) return need('gender', 'Select the student’s gender.');
 
-    if (asksSection && !chosen) return need('section', 'Select the section this student goes into.');
-
     if (!form.father_name.trim()) return need('father_name', 'Write the father’s name.');
+
+    if (asksSection && !chosen) return need('section', 'Select the section this student goes into.');
 
     const admitted = toApiDate(form.date_of_admission);
     if (admitted === null) return need('date_of_admission', 'Write it as DD/MM/YYYY — a real date — or leave it empty.');
@@ -547,7 +545,7 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
         navigation.goBack();
         AppAlert.alert(
           editId ? 'Saved' : 'Student added',
-          editId ? 'The student has been updated.' : 'Their login has been emailed to them.',
+          editId ? 'The student has been updated.' : payload.email ? 'Their login has been emailed to them.' : 'The student has been added to the class.',
         );
       }, DONE_HOLD);
     } catch (e) {
@@ -584,6 +582,8 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
   }
 
   const shown = photo?.uri ?? savedPhoto;
+  const routes = lookups?.routes ?? [];
+  const routeName = routes.find(rt => rt.id === form.route_id)?.route_name;
   // Fit the photo shown again: a new one from the file picked, the saved one as it is.
   const cropShown = () => shown && setCropping({ uri: shown, file: photo });
   // The line under the photo: the student's own section when editing, the one
@@ -666,14 +666,12 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
               <View ref={spot('email')} collapsable={false}>
                 <OutlinedField
                   ref={input('email')}
-                  required
                   label="Email"
                   value={form.email}
                   onChangeText={(v: string) => set('email', v)}
                   placeholder="name@example.com"
                   keyboardType="email-address"
                   autoCapitalize="none"
-                  hint="Their login is emailed here."
                   error={errorOf('email')}
                 />
               </View>
@@ -720,6 +718,25 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
                   error={errorOf('gender')}
                 />
               </View>
+              <View ref={spot('father_name')} collapsable={false}>
+                <OutlinedField
+                  ref={input('father_name')}
+                  required
+                  label="Father’s Name"
+                  value={form.father_name}
+                  onChangeText={(v: string) => set('father_name', v)}
+                  error={errorOf('father_name')}
+                />
+              </View>
+              <View ref={spot('mother_name')} collapsable={false}>
+                <OutlinedField
+                  ref={input('mother_name')}
+                  label="Mother’s Name"
+                  value={form.mother_name}
+                  onChangeText={(v: string) => set('mother_name', v)}
+                  error={errorOf('mother_name')}
+                />
+              </View>
             </FormCard>
 
             {/* Class teacher of two or more sections: which one the student goes into */}
@@ -742,28 +759,6 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
                 </View>
               </FormCard>
             )}
-
-            <FormCard title="Family">
-              <View ref={spot('father_name')} collapsable={false}>
-                <OutlinedField
-                  ref={input('father_name')}
-                  required
-                  label="Father’s Name"
-                  value={form.father_name}
-                  onChangeText={(v: string) => set('father_name', v)}
-                  error={errorOf('father_name')}
-                />
-              </View>
-              <View ref={spot('mother_name')} collapsable={false}>
-                <OutlinedField
-                  ref={input('mother_name')}
-                  label="Mother’s Name"
-                  value={form.mother_name}
-                  onChangeText={(v: string) => set('mother_name', v)}
-                  error={errorOf('mother_name')}
-                />
-              </View>
-            </FormCard>
 
             <FormCard title="School">
               <View ref={spot('date_of_admission')} collapsable={false}>
@@ -862,24 +857,14 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
                   error={errorOf('pincode')}
                 />
               </View>
-              <View ref={spot('local_address')} collapsable={false}>
+              <View ref={spot('address')} collapsable={false}>
                 <OutlinedField
-                  ref={input('local_address')}
-                  label="Local Address"
-                  value={form.local_address}
-                  onChangeText={(v: string) => set('local_address', v)}
+                  ref={input('address')}
+                  label="Address"
+                  value={form.address}
+                  onChangeText={(v: string) => set('address', v)}
                   multiline
-                  error={errorOf('local_address')}
-                />
-              </View>
-              <View ref={spot('permanent_address')} collapsable={false}>
-                <OutlinedField
-                  ref={input('permanent_address')}
-                  label="Permanent Address"
-                  value={form.permanent_address}
-                  onChangeText={(v: string) => set('permanent_address', v)}
-                  multiline
-                  error={errorOf('permanent_address')}
+                  error={errorOf('address')}
                 />
               </View>
             </FormCard>
@@ -897,14 +882,15 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
               />
               {form.transportation_required && (
                 <View ref={spot('route_id')} collapsable={false}>
-                  <Select
-                    notched
+                  <OutlinedPicker
                     required
                     label="Route"
                     placeholder="Select route"
-                    value={form.route_id ?? null}
-                    options={(lookups?.routes ?? []).map(rt => ({ label: rt.route_name, value: rt.id }))}
-                    onChange={v => set('route_id', Number(v))}
+                    value={routeName}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setRouteOpen(true);
+                    }}
                     error={errorOf('route_id')}
                   />
                 </View>
@@ -944,6 +930,17 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
         ]}
         onRequestClose={() => setAsking(false)}
         onBackdropPress={() => setAsking(false)}
+      />
+
+      {/* The routes, from the bottom of the page as Add Homework's classes are */}
+      <OptionSheet
+        visible={routeOpen}
+        title="Route"
+        options={routes.map(rt => ({ key: String(rt.id), label: rt.route_name }))}
+        selected={form.route_id ? [String(form.route_id)] : []}
+        onPick={key => set('route_id', Number(key))}
+        onClose={() => setRouteOpen(false)}
+        emptyText="The school has no bus routes yet."
       />
 
       <PassportPhoto uri={cropping?.uri ?? null} doneLabel="Use photo" onCancel={() => setCropping(null)} onDone={cropped} />
