@@ -1,13 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { getStoredRole } from '../../api/authApi';
 import { MoreGroup, MorePage, MoreRow, moreStyles } from './moreLook';
 
 /**
  * "More" hub, listed as Notifications are: rows straight on the page with a
- * line between them, under small headings — a teacher's Upload Copy first, then
- * the school's own pages, then the app's.
+ * line between them, under small headings: the school's own pages,
+ * then the app's.
  */
 
 interface MoreItem {
@@ -16,15 +15,6 @@ interface MoreItem {
   icon: string;
   route: string;
 }
-
-const TEACHER: MoreItem[] = [
-  {
-    title: 'Upload Copy',
-    description: "Students' answer sheets, exam by exam",
-    icon: 'document-attach-outline',
-    route: 'UploadCopyScreen',
-  },
-];
 
 const SCHOOL: MoreItem[] = [
   {
@@ -68,30 +58,18 @@ const APP: MoreItem[] = [
   },
 ];
 
+const GROUPS = [
+  { title: 'School', items: SCHOOL },
+  { title: 'App', items: APP },
+];
+
 const MoreScreen = () => {
   const navigation = useNavigation<any>();
-  const [isTeacher, setIsTeacher] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    getStoredRole().then(r => {
-      if (live) setIsTeacher(r === 'teacher');
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  const groups = [
-    ...(isTeacher ? [{ title: 'For teachers', items: TEACHER }] : []),
-    { title: 'School', items: SCHOOL },
-    { title: 'App', items: APP },
-  ];
 
   return (
     <MorePage title="More" onBack={() => navigation.goBack()}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={moreStyles.list}>
-        {groups.map(group => (
+        {GROUPS.map(group => (
           <MoreGroup key={group.title} title={group.title}>
             {group.items.map((item, i) => (
               <MoreRow

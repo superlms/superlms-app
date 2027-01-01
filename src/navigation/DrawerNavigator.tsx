@@ -132,7 +132,7 @@ const STUDENT_MENU: MenuItem[] = [
 ];
 
 // The teacher's order (user's ask of 2026-11-28). Upload Copy is not
-// here: it lives at the top of More. A teacher has no ID Card.
+// here, nor in More (taken out 2027-01-01). A teacher has no ID Card.
 const TEACHER_MENU: MenuItem[] = [
   ITEM.dashboard,
   ITEM.analytics,
