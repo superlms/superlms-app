@@ -15,7 +15,6 @@ import {
   examWhen,
   humanize,
   shortRange,
-  sortExams,
   yearKey,
 } from '../exam/examUi';
 import { QUIET_FILL, ROSE, ROSE_FILL } from '../fees/feesLook';
@@ -108,8 +107,16 @@ const ExamCard = ({
 // ── The exams ────────────────────────────────────────────────────────────────
 type Tab = ExamStatus | 'All';
 
+// The earliest first, whatever its status; an exam without a date goes last.
+const byStartDate = (list: Exam[]): Exam[] =>
+  [...list].sort((a, b) => {
+    const ka = a.startIso?.slice(0, 10) || '9999';
+    const kb = b.startIso?.slice(0, 10) || '9999';
+    return ka === kb ? 0 : ka < kb ? -1 : 1;
+  });
+
 /**
- * The exams as cards, for what useExamList gives: under way first, a row of
+ * The exams as cards, for what useExamList gives: by start date, the earliest first, a row of
  * statuses when there is more than one, and a search once the list is long.
  */
 export const MarksExamList = ({
@@ -134,7 +141,7 @@ export const MarksExamList = ({
   const [query, setQuery] = useState('');
   const list = loading ? drawn : exams;
 
-  const sorted = useMemo(() => sortExams(list), [list]);
+  const sorted = useMemo(() => byStartDate(list), [list]);
   const countOf = (status: ExamStatus) => list.filter(e => e.status === status).length;
   const present = STATUS_ORDER.filter(status => countOf(status) > 0);
   const tabs: Tab[] = present.length > 1 ? ['All', ...present] : [];

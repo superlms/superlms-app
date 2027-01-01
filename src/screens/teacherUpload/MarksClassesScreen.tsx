@@ -6,10 +6,11 @@ import AppRefreshControl from '../../components/AppRefreshControl';
 import { useFocusLoad } from '../../hooks/useRefresh';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
 import { AttendanceHeader } from '../attendance/attendanceLook';
+import { ROW_LINE } from '../fees/feesLook';
 import { DocNoData } from '../more/docUi';
 import { SITE, SitePage } from '../more/siteLook';
 import { SubjectIcon } from '../subjects/subjectIcon';
-import { SubjectsError, subjectStyles as look, useCardWidth } from '../subjects/SubjectsScreen';
+import { SubjectsError, subjectStyles as look } from '../subjects/SubjectsScreen';
 import { plural } from '../subjects/subjectsUi';
 import { getMarksClasses, marksErrorMessage, type MarksClass } from '../../api/marksApi';
 import type { Exam } from '../exam/examData';
@@ -19,8 +20,8 @@ import { MarksBar } from './marksLook';
 /**
  * Marks, step two: the classes and sections the teacher teaches, in the
  * website's look as Subjects is — how many of them have the exam's marks in one
- * card, then a card per class and subject with how far its own marks have come.
- * A card opens the class's students (MarksSheet).
+ * card, then a row per class and subject in another, with a line between them,
+ * each saying how far its own marks have come. A row opens the class's students (MarksSheet).
  *
  * A load — the first, a pull to refresh, Try again — draws the page as a
  * skeleton from the classes it shows, or those it held last time.
@@ -54,16 +55,18 @@ const SAMPLE_CLASSES: MarksClass[] = [
 
 const isDone = (c: MarksClass) => c.saved > 0 && c.saved >= c.students;
 
-// Icon, and a tick once every student has marks; the subject and the class; then
-// how many students have marks.
-const ClassCard = ({
+//  (icon)  Mathematics                                   ✓
+//          Class 6 - A · 32 students
+//          Marks added · 2 absent
+// A tick once every student has marks, an arrow till then.
+const ClassRow = ({
   item,
-  width,
+  isLast,
   onPress,
   skeleton,
 }: {
   item: MarksClass;
-  width: number;
+  isLast: boolean;
   onPress: () => void;
   skeleton?: boolean;
 }) => {
@@ -76,51 +79,39 @@ const ClassCard = ({
 
   return (
     <TouchableOpacity
-      style={[look.card, look.subject, { width }]}
+      style={[s.row, !isLast && s.rowLine]}
       activeOpacity={0.75}
       onPress={onPress}
       disabled={skeleton}
       accessibilityRole="button"
       accessibilityLabel={`${item.subject_name}, ${marksClassLabel(item)}, ${status}`}
     >
-      <View style={look.top}>
-        {skeleton ? <Skeleton width={42} height={42} radius={9} /> : <SubjectIcon image={item.subject_image} size={42} />}
-        {!skeleton && (
-          <VectorIcon
-            iconSet="Ionicons"
-            iconName={isDone(item) ? 'checkmark-circle' : 'chevron-forward'}
-            size={isDone(item) ? 22 : 16}
-            color={isDone(item) ? SITE.teal : SITE.hint}
-          />
-        )}
-      </View>
-      <View style={look.words}>
+      {skeleton ? <Skeleton width={42} height={42} radius={9} /> : <SubjectIcon image={item.subject_image} size={42} />}
+      <View style={s.rowBody}>
         <Words skeleton={skeleton} style={look.name} numberOfLines={2}>
           {item.subject_name}
         </Words>
         <Words skeleton={skeleton} style={s.cls} numberOfLines={1}>
-          {marksClassLabel(item)}
+          {marksClassLabel(item)} · {plural(item.students, 'student')}
         </Words>
-        <Words skeleton={skeleton} style={look.meta} numberOfLines={1}>
-          {plural(item.students, 'student')}
+        <Words skeleton={skeleton} style={[s.status, added && s.statusAdded]} numberOfLines={1}>
+          {status}
         </Words>
       </View>
-      {/* At the bottom, so those of a row line up. */}
-      <View style={look.barBox}>
-        <View style={s.foot}>
-          {skeleton ? <Skeleton width="100%" height={6} radius={4} /> : <MarksBar part={item.saved} of={item.students} />}
-          <Words skeleton={skeleton} style={[s.status, added && s.statusAdded]} numberOfLines={1}>
-            {status}
-          </Words>
-        </View>
-      </View>
+      {!skeleton && (
+        <VectorIcon
+          iconSet="Ionicons"
+          iconName={isDone(item) ? 'checkmark-circle' : 'chevron-forward'}
+          size={isDone(item) ? 22 : 16}
+          color={isDone(item) ? SITE.teal : SITE.hint}
+        />
+      )}
     </TouchableOpacity>
   );
 };
 
 const MarksClassesScreen = ({ navigation, route }: any) => {
   const exam: Exam = route.params.exam;
-  const cardWidth = useCardWidth();
   const [classes, setClasses] = useState<MarksClass[]>([]);
   // The skeleton shows on the first load, on a pull to refresh and on "Try
   // again"; coming back from a saved class updates the list in place.
@@ -194,12 +185,12 @@ const MarksClassesScreen = ({ navigation, route }: any) => {
             <MarksBar part={done} of={shown.length} thick />
           )}
         </View>
-        <View style={look.grid}>
-          {shown.map(item => (
-            <ClassCard
+        <View style={[look.card, s.listCard]}>
+          {shown.map((item, i) => (
+            <ClassRow
               key={classKey(item)}
               item={item}
-              width={cardWidth}
+              isLast={i === shown.length - 1}
               skeleton={skeleton}
               onPress={() => navigation.navigate('MarksSheet', { exam, cls: item })}
             />
@@ -229,8 +220,11 @@ const MarksClassesScreen = ({ navigation, route }: any) => {
 export default MarksClassesScreen;
 
 const s = StyleSheet.create({
+  listCard: { paddingHorizontal: 16, paddingVertical: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: ROW_LINE },
+  rowBody: { flex: 1, gap: 2 },
   cls: { fontSize: 13.5, lineHeight: 18, fontWeight: '500', color: SITE.text },
-  foot: { gap: 7 },
   status: { fontSize: 12, lineHeight: 16, color: SITE.muted },
   statusAdded: { fontWeight: '600', color: SITE.teal700 },
 });

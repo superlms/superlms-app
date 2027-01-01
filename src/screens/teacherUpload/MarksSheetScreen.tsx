@@ -131,25 +131,32 @@ const sampleSheet = (exam: Exam, cls: MarksClass): MarksSheet => {
 };
 
 // ── A saved student ──────────────────────────────────────────────────────────
-//   001  Aarav Sharma                               45 / 50
+//   (1)  Aarav Sharma                               45 / 50
 //        26TST510001                               Grade O
 const SavedRow = ({
   st,
+  serial,
   total,
   isLast,
   skeleton,
 }: {
   st: SheetStudent;
+  /** Its place in the list, from 1. */
+  serial: number;
   total: number;
   isLast: boolean;
   skeleton: boolean;
 }) => (
   <View style={[s.row, !isLast && s.rowDivider]}>
-    <View style={s.roll}>
-      <Words skeleton={skeleton} style={s.rollText} numberOfLines={1}>
-        {st.roll_no || '—'}
-      </Words>
-    </View>
+    {skeleton ? (
+      <Skeleton width={32} height={32} radius={16} />
+    ) : (
+      <View style={s.serial}>
+        <Text style={s.serialText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {serial}
+        </Text>
+      </View>
+    )}
     <View style={s.body}>
       <Words skeleton={skeleton} style={s.name} numberOfLines={2}>
         {st.name}
@@ -176,9 +183,11 @@ const SavedRow = ({
             <Text style={s.outOf}> / {fmt(st.max_marks ?? total)}</Text>
           </Words>
           {!!st.grade && (
-            <Words skeleton={skeleton} style={s.grade}>
-              Grade {st.grade}
-            </Words>
+            <View style={!skeleton && s.gradePill}>
+              <Words skeleton={skeleton} style={s.grade}>
+                Grade {st.grade}
+              </Words>
+            </View>
           )}
         </>
       )}
@@ -378,7 +387,7 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
     <View style={s.columns}>
       <View style={s.roll}>
         <Words skeleton={skeleton} style={s.column}>
-          Roll
+          {editing ? 'Roll' : 'S.No.'}
         </Words>
       </View>
       <View style={s.body}>
@@ -474,6 +483,7 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
               <SavedRow
                 key={st.student_detail_id}
                 st={st}
+                serial={i + 1}
                 total={total}
                 isLast={i === students.length - 1}
                 skeleton={skeleton}
@@ -538,7 +548,7 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
     <SitePage>
       <KeyboardAvoidingView style={look.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <AttendanceHeader
-          title={edit ? 'Edit marks' : 'Marks'}
+          title={edit ? 'Edit marks' : view && !editing ? 'View marks' : 'Marks'}
           onBack={() => navigation.goBack()}
           right={
             canEdit
@@ -615,10 +625,20 @@ const s = StyleSheet.create({
   outOfInput: { fontSize: 13, color: SITE.muted },
 
   // Saved
-  result: { width: 96, alignItems: 'flex-end', gap: 2 },
+  serial: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: SITE.teal50,
+  },
+  serialText: { fontSize: 13, lineHeight: 17, fontWeight: '700', color: SITE.teal700 },
+  result: { width: 96, alignItems: 'flex-end', gap: 4 },
   score: { fontFamily: FONT_HEADING, fontSize: 15.5, lineHeight: 20, fontWeight: '800', color: SITE.ink },
   outOf: { fontSize: 12.5, fontWeight: '600', color: SITE.muted },
-  grade: { fontSize: 12, lineHeight: 16, color: SITE.muted },
+  gradePill: { paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999, backgroundColor: SITE.teal50 },
+  grade: { fontSize: 11.5, lineHeight: 16, fontWeight: '600', color: SITE.teal700 },
   absentPill: { paddingHorizontal: 11, paddingVertical: 4, borderRadius: 999, backgroundColor: ROSE_FILL },
   absent: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: ROSE },
   notAdded: { fontSize: 12.5, color: SITE.muted },
