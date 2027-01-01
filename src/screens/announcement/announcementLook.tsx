@@ -171,7 +171,8 @@ export const announcementStyles = StyleSheet.create({
 
 const s = StyleSheet.create({
   fill: { flex: 1 },
-  line: { borderTopWidth: 1, borderTopColor: SITE.line },
+  // Lighter than the list's lines.
+  line: { borderTopWidth: 1, borderTopColor: SITE.edge },
   disc: {
     width: 42,
     height: 42,
