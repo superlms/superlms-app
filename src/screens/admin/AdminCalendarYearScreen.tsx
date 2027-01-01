@@ -1,36 +1,28 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import moment from 'moment';
-import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
+import { BarSpace } from '../../components/FloatingBar';
 import { useRefresh } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
+import { FONT_HEADING } from '../../utils/appFont';
 import { apiErr } from '../../utils/filePickers';
 import { YearMonth, getAdminCalendarYear } from '../../api/adminContentApi';
-import { FullDivider, MonthBar } from '../calendar/calendarUi';
-import { WEEK_LABELS, chunkWeeks } from '../calendar/calendarTypes';
-import { BODY, INK, QUIET } from '../notification/inboxUi';
-import { DocHeader } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { PeriodHead, calendarStyles as look, isSunday, monthWeeks } from '../calendar/calendarLook';
+import { WEEK_LABELS } from '../calendar/calendarTypes';
+import { SITE, SitePage } from '../more/siteLook';
+import { SubjectsError } from '../subjects/SubjectsScreen';
 
 /**
- * The year at a glance, as the admin panel's Yearly view has it: every month
- * with how many events it holds, and its days with a dot under each one that
- * has any. A month opens the calendar on it. The month grids are the Calendar's
- * own — weeks from Monday, today in the accent colour — only smaller.
+ * The year at a glance, as the admin panel's Yearly view has it: a small white
+ * card for every month with how many events it holds, and its days with a dot
+ * under each one that has any. A month opens the calendar on it.
  */
 
 const TITLE = 'Calendar';
-const GAP = 16;
+const GAP = 12;
 
-// One month, small: its name and total, the weekday letters and its days.
 const MiniMonth = ({
   year,
   data,
@@ -42,67 +34,63 @@ const MiniMonth = ({
   width: number;
   onPress: () => void;
 }) => {
-  const cell = Math.floor(width / 7);
   const today = moment().format('YYYY-MM-DD');
-
-  const weeks = useMemo(() => {
-    const start = moment({ year, month: data.month - 1, date: 1 });
-    const offset = (start.day() + 6) % 7;
-    const days: (string | null)[] = Array(offset).fill(null);
-    for (let d = start.clone(); d.month() === data.month - 1; d.add(1, 'day')) {
-      days.push(d.format('YYYY-MM-DD'));
-    }
-    while (days.length % 7 !== 0) days.push(null);
-    return chunkWeeks(days);
-  }, [year, data.month]);
+  const weeks = useMemo(() => monthWeeks(`${year}-${String(data.month).padStart(2, '0')}`), [year, data.month]);
 
   return (
-    <TouchableOpacity style={[s.month, { width }]} activeOpacity={0.6} onPress={onPress}>
+    <TouchableOpacity
+      style={[look.card, s.month, { width }]}
+      activeOpacity={0.75}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${data.name} ${year}, ${data.total} ${data.total === 1 ? 'event' : 'events'}`}
+    >
       <View style={s.monthHead}>
-        <Text style={s.monthName}>{data.name}</Text>
-        <Text style={[s.monthCount, data.total > 0 && s.monthCountOn]}>
-          {data.total} {data.total === 1 ? 'event' : 'events'}
+        <Text style={s.monthName} numberOfLines={1}>
+          {data.name}
         </Text>
-      </View>
-      <View style={s.weekRow}>
-        {WEEK_LABELS.map((l, i) => (
-          <View key={i} style={[s.cell, { width: cell }]}>
-            <Text style={s.weekLabel}>{l}</Text>
+        {data.total > 0 && (
+          <View style={s.count}>
+            <Text style={s.countText}>{data.total}</Text>
           </View>
+        )}
+      </View>
+      <View style={s.week}>
+        {WEEK_LABELS.map((l, i) => (
+          <Text key={i} style={[s.cell, s.weekLabel]}>
+            {l}
+          </Text>
         ))}
       </View>
-      {weeks.map((week, wi) => (
-        <View key={wi} style={s.weekRow}>
-          {week.map((day, di) => {
-            if (!day) return <View key={`e${di}`} style={[s.cell, { width: cell }]} />;
-            const has = (data.days?.[day] ?? 0) > 0;
-            const isToday = day === today;
-            const isSunday = moment(day).day() === 0;
-            return (
-              <View key={day} style={[s.cell, { width: cell }]}>
-                <Text style={[s.dayNum, isSunday && s.dayNumSunday, isToday && s.dayNumToday]}>
-                  {moment(day).date()}
+      {weeks.map((week, w) => (
+        <View key={w} style={s.week}>
+          {week.map((day, d) =>
+            day ? (
+              <View key={day} style={s.cell}>
+                <Text style={[s.day, isSunday(day) && s.daySunday, day === today && s.dayToday]}>
+                  {Number(day.slice(8))}
                 </Text>
-                <View style={[s.dot, has && s.dotOn]} />
+                <View style={[s.dot, (data.days?.[day] ?? 0) > 0 && s.dotOn]} />
               </View>
-            );
-          })}
+            ) : (
+              <View key={`e${d}`} style={s.cell} />
+            ),
+          )}
         </View>
       ))}
     </TouchableOpacity>
   );
 };
 
-// The twelve months' outlines while the year loads.
+// The twelve months' cards while the year loads.
 const YearSkeleton = ({ width }: { width: number }) => (
-  <View style={s.gridWrap}>
+  <View style={s.months}>
     {Array.from({ length: 12 }, (_, i) => (
-      <View key={i} style={[s.month, { width }]}>
+      <View key={i} style={[look.card, s.month, { width }]}>
         <View style={s.monthHead}>
-          <Skeleton width={70} height={13} />
-          <Skeleton width={46} height={10} />
+          <Skeleton width={64} height={13} />
         </View>
-        <Skeleton width={width} height={118} radius={8} />
+        <Skeleton width="100%" height={128} radius={10} />
       </View>
     ))}
   </View>
@@ -110,22 +98,26 @@ const YearSkeleton = ({ width }: { width: number }) => (
 
 const AdminCalendarYearScreen = ({ navigation, route }: any) => {
   const { width } = useWindowDimensions();
-  const colW = Math.floor((width - 40 - GAP) / 2);
+  const colW = Math.floor((width - 32 - GAP) / 2);
 
   const [year, setYear] = useState<number>(route?.params?.year ?? moment().year());
   const [months, setMonths] = useState<YearMonth[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Only the latest request lands, so paging quickly never shows another year's answer.
+  const requestRef = useRef(0);
   const load = useCallback(async () => {
+    const request = ++requestRef.current;
     setLoading(true);
     setError(null);
     try {
-      setMonths(await getAdminCalendarYear(year));
+      const next = await getAdminCalendarYear(year);
+      if (request === requestRef.current) setMonths(next);
     } catch (e) {
-      setError(apiErr(e, 'Could not load the year.'));
+      if (request === requestRef.current) setError(apiErr(e, 'Could not load the year.'));
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
   }, [year]);
 
@@ -142,88 +134,86 @@ const AdminCalendarYearScreen = ({ navigation, route }: any) => {
     navigation.popTo('AdminCalendarHome', { month: `${year}-${String(m).padStart(2, '0')}` });
 
   return (
-    <View style={s.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
+    <SitePage>
+      <AttendanceHeader title={TITLE} onBack={() => navigation.goBack()} />
 
-      <MonthBar label={String(year)} onPrev={() => setYear(y => y - 1)} onNext={() => setYear(y => y + 1)} />
-      {loading ? (
-        <View style={s.skStats}>
-          <Skeleton width={120} height={10} />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={look.scroll}
+        refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        <View style={look.card}>
+          <PeriodHead label={String(year)} unit="year" onShift={delta => setYear(y => y + delta)} />
+          <View style={s.total}>
+            {loading ? (
+              <Skeleton width={120} height={11} />
+            ) : (
+              <Text style={s.totalText}>
+                {error ? ' ' : `${total} ${total === 1 ? 'event' : 'events'} in ${year}`}
+              </Text>
+            )}
+          </View>
         </View>
-      ) : (
-        !error && (
-          <Text style={s.stats}>
-            {total} {total === 1 ? 'event' : 'events'} in {year}
-          </Text>
-        )
-      )}
-      <FullDivider />
 
-      {loading ? (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
+        {loading ? (
           <YearSkeleton width={colW} />
-        </ScrollView>
-      ) : error ? (
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={load} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={s.scroll}
-          refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        >
-          <View style={s.gridWrap}>
+        ) : error ? (
+          <SubjectsError message={error} onRetry={load} />
+        ) : (
+          <View style={s.months}>
             {months.map(m => (
               <MiniMonth key={m.month} year={year} data={m} width={colW} onPress={() => openMonth(m.month)} />
             ))}
           </View>
-        </ScrollView>
-      )}
-    </View>
+        )}
+        <BarSpace />
+      </ScrollView>
+    </SitePage>
   );
 };
 
 export default AdminCalendarYearScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
-  stats: { paddingHorizontal: 20, paddingBottom: 12, fontSize: 12, color: QUIET },
-  skStats: { height: 16, paddingHorizontal: 20, marginBottom: 12, justifyContent: 'center' },
+const s = StyleSheet.create({
+  total: { height: 20, marginTop: -6, marginBottom: 2, paddingLeft: 6, justifyContent: 'center' },
+  totalText: { fontSize: 13, lineHeight: 18, color: SITE.muted },
 
-  gridWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 22 },
+  months: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP, marginTop: GAP, paddingHorizontal: 16 },
 
   // One month
-  month: {},
+  month: { marginHorizontal: 0, paddingHorizontal: 8 },
   monthHead: {
+    height: 24,
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    gap: 6,
+    marginBottom: 4,
+    paddingHorizontal: 4,
   },
-  monthName: { fontSize: 14, fontWeight: '600', color: INK },
-  monthCount: { fontSize: 11, color: QUIET },
-  monthCountOn: { color: theme.colors.primary, fontWeight: '600' },
-  weekRow: { flexDirection: 'row' },
-  cell: { alignItems: 'center', paddingVertical: 2 },
-  weekLabel: { fontSize: 9, fontWeight: '500', color: theme.colors.textMuted, paddingVertical: 3 },
-  dayNum: { fontSize: 11, color: theme.colors.textPrimary },
-  dayNumSunday: { color: theme.colors.textMuted },
-  dayNumToday: { color: theme.colors.primary, fontWeight: '700' },
-  dot: { width: 3, height: 3, borderRadius: 1.5, marginTop: 1, backgroundColor: 'transparent' },
-  dotOn: { backgroundColor: theme.colors.primary },
-
-  // Error
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: BODY, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+  monthName: {
+    flexShrink: 1,
+    fontFamily: FONT_HEADING,
+    fontSize: 14.5,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    color: SITE.ink,
+  },
+  count: {
+    minWidth: 22,
+    alignItems: 'center',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: SITE.teal100,
+  },
+  countText: { fontSize: 11, lineHeight: 15, fontWeight: '700', color: SITE.teal700 },
+  week: { flexDirection: 'row' },
+  cell: { flex: 1, alignItems: 'center', paddingVertical: 1.5 },
+  weekLabel: { textAlign: 'center', fontSize: 9, lineHeight: 15, fontWeight: '600', color: SITE.muted },
+  day: { fontSize: 10.5, lineHeight: 14, color: SITE.ink },
+  daySunday: { color: SITE.hint },
+  dayToday: { fontWeight: '800', color: SITE.teal },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
+  dotOn: { backgroundColor: SITE.teal },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

@@ -11,19 +11,31 @@ import { SITE } from '../more/siteLook';
  * An announcement's own page, drawn as the Notifications list is: straight on
  * the page with no card, a line between its parts — the title and when it was
  * posted, the description, its files and who posted it. The student's, the
- * teacher's and the admin's pages share these; their lists are made of
- * Notifications' own rows (notificationLook).
+ * teacher's and the admin's pages share these, and a calendar event's does too;
+ * their lists are made of Notifications' own rows (notificationLook).
  */
 
 /** Its title, and when it was posted. */
-export const AnnouncementHead = ({ title, date }: { title: string; date?: string }) => (
+export const AnnouncementHead = ({
+  title,
+  date,
+  icon = 'megaphone',
+  children,
+}: {
+  title: string;
+  date?: string;
+  icon?: string;
+  /** More lines under the date. */
+  children?: React.ReactNode;
+}) => (
   <View style={s.head}>
     <View style={s.disc}>
-      <VectorIcon iconSet="Ionicons" iconName="megaphone" size={19} color={SITE.teal700} />
+      <VectorIcon iconSet="Ionicons" iconName={icon} size={19} color={SITE.teal700} />
     </View>
     <View style={s.fill}>
       <Text style={s.headTitle}>{title}</Text>
       {!!date && <Text style={s.when}>{date}</Text>}
+      {children}
     </View>
   </View>
 );

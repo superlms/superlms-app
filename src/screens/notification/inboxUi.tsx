@@ -2,15 +2,13 @@ import React from 'react';
 import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import moment from 'moment';
 import VectorIcon from '../../components/VectorIcon';
-import { Skeleton } from '../../components/Skeleton';
 import { theme, onThemeChange } from '../../utils/theme';
 import { AppAlert } from '../../components/AppDialog';
 import { useDocumentDownload } from '../more/docUi';
 import { TransferIcon } from '../../components/TransferToast';
 
 // What the inbox-style lists share: the day grouping and times of Notifications
-// and Announcements, the calendar's rows led by a round icon, filter pills, and
-// the attachment chips on detail pages.
+// and Announcements, filter pills, and the attachment chips on detail pages.
 
 // A step darker than the theme's text colours, so these lists read crisply.
 export const INK = '#0F172A';   // titles
@@ -100,103 +98,6 @@ export function FilterPills<K extends string>({
     </View>
   );
 }
-
-// ── One item ─────────────────────────────────────────────────────────────────
-// A round icon centred on the row, the title, one line of description running
-// to the right edge, and the kind and/or time on the last line. While picking
-// rows the icon's slot holds a small tick instead, so the text never shifts.
-//   (📣)  Exam Schedule Released
-//         The mid-term timetable has been published for all …
-//         Exam · 2 hrs ago
-export const InboxRow = ({
-  icon,
-  title,
-  body,
-  kind,
-  time,
-  highlight,
-  tinted,
-  dot,
-  attachment,
-  isLast,
-  selectionMode = false,
-  selected = false,
-  onPress,
-  onLongPress,
-}: {
-  icon: string;
-  title: string;
-  body?: string;
-  kind?: string;
-  time?: string;
-  /** Unread: tinted icon, bold title, time in the accent colour. */
-  highlight?: boolean;
-  /** Tint the icon circle whatever the state, so every row looks alike. */
-  tinted?: boolean;
-  /** A green dot on the icon — unread, where the row is otherwise alike. */
-  dot?: boolean;
-  attachment?: boolean;
-  isLast: boolean;
-  selectionMode?: boolean;
-  selected?: boolean;
-  onPress: () => void;
-  onLongPress?: () => void;
-}) => {
-  const tint = highlight || tinted;
-
-  return (
-    <TouchableOpacity
-      style={[s.row, !isLast && s.rowDivider, selected && s.rowSelected]}
-      activeOpacity={0.6}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      delayLongPress={300}
-    >
-      <View style={s.leadSlot}>
-        {selectionMode ? (
-          <View style={[s.check, selected ? s.checkOn : s.checkOff]}>
-            {selected && (
-              <VectorIcon iconSet="Ionicons" iconName="checkmark" size={13} color={theme.colors.white} />
-            )}
-          </View>
-        ) : (
-          <View style={[s.lead, tint ? s.leadOn : s.leadOff]}>
-            <VectorIcon
-              iconSet="Ionicons"
-              iconName={icon}
-              size={17}
-              color={tint ? theme.colors.primary : BODY}
-            />
-            {dot && <View style={s.dot} />}
-          </View>
-        )}
-      </View>
-
-      <View style={s.body}>
-        <Text style={[s.title, highlight && s.titleOn]} numberOfLines={1}>
-          {title}
-        </Text>
-
-        {!!body && (
-          <Text style={s.preview} numberOfLines={1}>
-            {body}
-          </Text>
-        )}
-
-        {(!!kind || !!time || attachment) && (
-          <View style={s.metaLine}>
-            <Text style={s.meta} numberOfLines={1}>
-              {kind}
-              {!!kind && !!time && ' · '}
-              {!!time && <Text style={highlight ? s.timeOn : undefined}>{time}</Text>}
-            </Text>
-            {attachment && <VectorIcon iconSet="Feather" iconName="paperclip" size={11} color={QUIET} />}
-          </View>
-        )}
-      </View>
-    </TouchableOpacity>
-  );
-};
 
 // ── Attachments on a detail page ─────────────────────────────────────────────
 // A chip per file — its kind's icon and label — that opens the file straight
@@ -291,48 +192,6 @@ export const AttachmentChips = ({
   );
 };
 
-// ── Loading ──────────────────────────────────────────────────────────────────
-// Each box at the height of the text it stands in for, so nothing moves when
-// the list arrives.
-const TITLE_W = ['62%', '48%', '70%', '55%', '66%', '44%'];
-const BODY_W = ['88%', '76%', '92%', '70%', '84%', '80%'];
-
-/** One row's skeleton: the round icon, the title, the description, the last line. */
-export const InboxRowSkeleton = ({
-  index,
-  isLast,
-  metaWidth = 96,
-  titleWidth,
-  bodyWidth,
-}: {
-  index: number;
-  isLast: boolean;
-  metaWidth?: number;
-  /** The title's width, when the row it stands in for is known. */
-  titleWidth?: number | string;
-  /** The description's width, when known; null for a row without one. */
-  bodyWidth?: number | string | null;
-}) => (
-  <View style={[s.row, !isLast && s.rowDivider]}>
-    <View style={s.leadSlot}>
-      <Skeleton width={36} height={36} radius={18} />
-    </View>
-    <View style={s.body}>
-      <View style={s.skTitle}>
-        <Skeleton width={titleWidth ?? TITLE_W[index % TITLE_W.length]} height={13} />
-      </View>
-      {bodyWidth !== null && (
-        <View style={s.skPreview}>
-          <Skeleton width={bodyWidth ?? BODY_W[index % BODY_W.length]} height={11} />
-        </View>
-      )}
-      <View style={s.skMeta}>
-        <Skeleton width={metaWidth} height={9} />
-      </View>
-    </View>
-  </View>
-);
-
 const __mk_s = () => StyleSheet.create({
   // Pills
   pills: { flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, gap: 6 },
@@ -348,44 +207,6 @@ const __mk_s = () => StyleSheet.create({
   pillText: { fontSize: 12, fontWeight: '500', color: BODY },
   pillCount: { fontWeight: '700', color: INK },
   pillTextActive: { color: theme.colors.primary },
-
-  // Row
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  // Full-bleed highlight: the row's own padding stops at the page margin.
-  rowSelected: {
-    backgroundColor: theme.colors.background,
-    marginHorizontal: -20,
-    paddingHorizontal: 20,
-  },
-  leadSlot: { width: 36, alignItems: 'center', justifyContent: 'center' },
-  lead: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  leadOff: { backgroundColor: theme.colors.background },
-  leadOn: { backgroundColor: theme.colors.primaryLight },
-  // Unread dot on the icon's upper right, ringed in the page colour.
-  dot: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: theme.colors.success,
-    borderWidth: 2,
-    borderColor: theme.colors.card,
-  },
-  check: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  checkOff: { borderWidth: 1.5, borderColor: theme.colors.border },
-  checkOn: { backgroundColor: theme.colors.primary },
-
-  body: { flex: 1, gap: 2 },
-  title: { fontSize: 15, fontWeight: '500', color: INK },
-  titleOn: { fontWeight: '700' },
-  preview: { fontSize: 13, lineHeight: 18, color: BODY },
-  // Kind and time share the last line, in small type.
-  metaLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 1 },
-  meta: { flexShrink: 1, fontSize: 11, color: QUIET },
-  timeOn: { color: theme.colors.primary, fontWeight: '500' },
 
   // Attachment chips
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
@@ -403,11 +224,6 @@ const __mk_s = () => StyleSheet.create({
   },
   chipText: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: theme.colors.textPrimary },
   // Scaled to the 12px icon it stands in for, so the chip keeps its size.
-
-  // Skeleton boxes, at the heights of the real lines
-  skTitle: { height: 20, justifyContent: 'center' },
-  skPreview: { height: 18, justifyContent: 'center' },
-  skMeta: { height: 15, marginTop: 1, justifyContent: 'center' },
 });
 
 // Themed stylesheets — rebuilt on light/dark toggle.

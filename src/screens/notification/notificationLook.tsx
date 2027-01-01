@@ -7,8 +7,8 @@ import { SITE } from '../more/siteLook';
 
 /**
  * Notifications in the website's look: under each day its notifications, straight
- * on the page with no card, a line between them. Announcements are drawn with
- * the same pieces.
+ * on the page with no card, a line between them. Announcements and the
+ * calendar's events are drawn with the same pieces.
  */
 
 export const NotificationDay = ({ title }: { title: string }) => <Text style={s.day}>{title}</Text>;
@@ -80,6 +80,7 @@ export const NotificationRow = ({
   kind,
   time,
   unread,
+  tinted,
   opens,
   attachment,
   first,
@@ -94,6 +95,8 @@ export const NotificationRow = ({
   kind?: string;
   time?: string;
   unread: boolean;
+  /** The icon in teal though there is nothing to read: the calendar's events. */
+  tinted?: boolean;
   /** A tap goes on to a page: an arrow at the end. */
   opens: boolean;
   /** Has a file: a clip after the time. */
@@ -123,12 +126,12 @@ export const NotificationRow = ({
           </View>
         </View>
       ) : (
-        <View style={[s.slot, s.disc, !unread && s.discRead]}>
+        <View style={[s.slot, s.disc, !unread && !tinted && s.discRead]}>
           <VectorIcon
             iconSet="Ionicons"
             iconName={icon}
             size={19}
-            color={unread ? SITE.teal700 : SITE.muted}
+            color={unread || tinted ? SITE.teal700 : SITE.muted}
           />
           {unread && <View style={s.dot} />}
         </View>

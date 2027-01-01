@@ -1,22 +1,32 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import moment from 'moment';
-import { HeaderIconButton } from '../../components/Header';
+import VectorIcon from '../../components/VectorIcon';
+import { BarSpace } from '../../components/FloatingBar';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { AppAlert } from '../../components/AppDialog';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr } from '../../utils/filePickers';
 import { AdminEvent, deleteEvent, getAdminCalendarMonth } from '../../api/adminContentApi';
-import { DetailRow } from '../calendar/calendarUi';
-import { DocHeader, DocSection, DocBody, docStyles } from '../more/docUi';
-import { AttachmentChips, INK, QUIET } from '../notification/inboxUi';
-import { Hint, QuietAction, confirmDestructive } from './adminFormUi';
-import { eventTiming, isPastDay, typeLabel } from './adminCalendarUi';
+import {
+  AnnouncementFact,
+  AnnouncementFiles,
+  AnnouncementHead,
+  AnnouncementPoster,
+  AnnouncementSection,
+  AnnouncementText,
+  announcementStyles as look,
+} from '../announcement/announcementLook';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { EventState, EventTime } from '../calendar/calendarLook';
+import { DocNoData } from '../more/docUi';
+import { SITE, SitePage } from '../more/siteLook';
+import { confirmDestructive, isPdfUrl } from './adminFormUi';
+import { eventTiming, isPastDay, typeIcon, typeLabel } from './adminCalendarUi';
 
 /**
- * One event, as a student's Event page draws it — its kind, day and time, the
- * title, the description with its file, the details and who posted it — with
+ * One event, as a student's Event page draws it — its title, kind, day and
+ * time, the description with its file, the details and who posted it — with
  * the admin panel's actions: the pencil opens it to edit, and Delete removes it
  * from the calendar. An event whose day has passed is completed; it can still
  * be deleted but no longer edited, as on the panel.
@@ -54,12 +64,10 @@ const AdminCalendarDetailScreen = ({ navigation, route }: any) => {
 
   if (!item) {
     return (
-      <View style={docStyles.root}>
-        <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
-        <View style={s.centeredBox}>
-          <Text style={s.mutedText}>Event not found</Text>
-        </View>
-      </View>
+      <SitePage>
+        <AttendanceHeader title={TITLE} onBack={() => navigation.goBack()} />
+        <DocNoData icon="calendar-outline" title="Event not found" />
+      </SitePage>
     );
   }
 
@@ -83,12 +91,6 @@ const AdminCalendarDetailScreen = ({ navigation, route }: any) => {
       },
     );
 
-  // "Exam · 18 Sep 2026 · Friday"
-  const headLine = [
-    typeLabel(item.event_type),
-    moment(item.date).format('D MMM YYYY'),
-    moment(item.date).format('dddd'),
-  ].join(' · ');
   const timing = eventTiming(item);
 
   const classLabel = [item.standard, item.section].filter(Boolean).join(' - ');
@@ -100,94 +102,98 @@ const AdminCalendarDetailScreen = ({ navigation, route }: any) => {
     ['Teacher', item.teacher],
   ].filter(([, v]) => !!v) as [string, string][];
 
-  const poster = item.creator_name || 'Admin';
+  const isPdf = !!item.attachment && isPdfUrl(item.attachment);
 
   return (
-    <View style={docStyles.root}>
-      <DocHeader
+    <SitePage>
+      <AttendanceHeader
         title={TITLE}
-        onBackPress={() => navigation.goBack()}
-        rightSlot={
-          completed ? undefined : (
-            <HeaderIconButton
-              icon="create-outline"
-              onPress={() => navigation.navigate('AdminCalendarForm', { item })}
-            />
-          )
+        onBack={() => navigation.goBack()}
+        right={
+          completed
+            ? undefined
+            : {
+                icon: 'create-outline',
+                size: 19,
+                label: 'Edit event',
+                onPress: () => navigation.navigate('AdminCalendarForm', { item }),
+              }
         }
       />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={docStyles.scroll}
+        contentContainerStyle={look.page}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {/* Kind, date and day; the timing; then the title */}
-        <View>
-          <Text style={s.metaText}>{headLine}</Text>
-          {!!timing && <Text style={[s.metaText, s.timing]}>{timing}</Text>}
-          <Text style={s.title}>{item.title}</Text>
-          {completed && <Text style={s.completed}>Completed</Text>}
-        </View>
+        <AnnouncementHead
+          icon={typeIcon(item.event_type)}
+          title={item.title}
+          date={`${typeLabel(item.event_type)} · ${moment(item.date).format('dddd, D MMM YYYY')}`}
+        >
+          {!!timing && <EventTime>{timing}</EventTime>}
+          {completed && <EventState>Completed</EventState>}
+        </AnnouncementHead>
 
-        {/* Description, with the attachment right under it */}
-        <DocSection title="Description">
-          <DocBody>{item.description || 'No description available'}</DocBody>
-          <AttachmentChips downloadAs={item.title} items={[{ url: item.attachment }]} />
-        </DocSection>
+        <AnnouncementSection title="Description">
+          <AnnouncementText>{item.description || 'No description available'}</AnnouncementText>
+        </AnnouncementSection>
+        <AnnouncementFiles
+          title={item.title}
+          imageUrl={isPdf ? null : item.attachment}
+          pdfUrl={isPdf ? item.attachment : null}
+        />
 
         {rows.length > 0 && (
-          <DocSection title="Details">
-            {rows.map(([label, value], i) => (
-              <DetailRow key={label} label={label} value={value} last={i === rows.length - 1} />
+          <AnnouncementSection title="Details">
+            {rows.map(([label, value]) => (
+              <AnnouncementFact key={label} label={label} value={value} />
             ))}
-          </DocSection>
+          </AnnouncementSection>
         )}
 
-        {/* Posted by */}
-        <View style={s.divider} />
-        <DocSection title="Posted By">
-          <View style={s.creatorRow}>
-            <View style={[s.creatorAvatar, s.creatorAvatarFallback]}>
-              <Text style={s.creatorInitial}>{poster.charAt(0).toUpperCase()}</Text>
-            </View>
-            <View style={s.creatorInfo}>
-              <Text style={s.creatorName}>{poster}</Text>
-            </View>
-          </View>
-        </DocSection>
+        <AnnouncementSection title="Posted by">
+          <AnnouncementPoster name={item.creator_name || 'Admin'} />
+        </AnnouncementSection>
 
-        <View style={s.divider} />
-        {completed && <Hint>This event is already completed, so it can no longer be edited.</Hint>}
-        <QuietAction icon="trash-2" label="Delete event" danger busy={deleting} onPress={remove} />
+        {completed && (
+          <Text style={s.hint}>This event is already completed, so it can no longer be edited.</Text>
+        )}
+        <TouchableOpacity
+          style={s.remove}
+          activeOpacity={0.75}
+          disabled={deleting}
+          onPress={remove}
+          accessibilityRole="button"
+        >
+          {deleting ? (
+            <ActivityIndicator size="small" color={SITE.red} />
+          ) : (
+            <VectorIcon iconSet="Ionicons" iconName="trash-outline" size={17} color={SITE.red} />
+          )}
+          <Text style={s.removeText}>Delete event</Text>
+        </TouchableOpacity>
+        <BarSpace />
       </ScrollView>
-    </View>
+    </SitePage>
   );
 };
 
 export default AdminCalendarDetailScreen;
 
-const __mk_s = () => StyleSheet.create({
-  centeredBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  mutedText: { fontSize: 14, color: theme.colors.textMuted },
-
-  // Head: kind · date · day, the timing, the title
-  metaText: { fontSize: 12, color: QUIET },
-  timing: { marginTop: 2 },
-  title: { fontSize: 20, fontWeight: '700', color: INK, lineHeight: 27, marginTop: 6 },
-  completed: { fontSize: 13, fontWeight: '600', color: theme.colors.textMuted, marginTop: 6 },
-
-  divider: { height: 1, backgroundColor: theme.colors.border },
-
-  // Creator
-  creatorRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  creatorAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.background },
-  creatorAvatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  creatorInitial: { fontSize: 15, fontWeight: '600', color: theme.colors.textSecondary },
-  creatorInfo: { flex: 1 },
-  creatorName: { fontSize: 15, fontWeight: '500', color: INK },
+const s = StyleSheet.create({
+  hint: { marginBottom: 12, fontSize: 12.5, lineHeight: 18, color: SITE.muted },
+  remove: {
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 4,
+    borderRadius: 25,
+    borderWidth: 1.5,
+    borderColor: '#f3c9cc',
+    backgroundColor: SITE.white,
+  },
+  removeText: { fontSize: 15, fontWeight: '600', color: SITE.red },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

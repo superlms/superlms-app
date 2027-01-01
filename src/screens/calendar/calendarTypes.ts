@@ -20,6 +20,14 @@ export const FILTERS: FilterType[] = [
   'Assignment',
 ];
 
+// Each kind of event has its own filled icon.
+export const TYPE_ICON: Record<CalEvent['type'], string> = {
+  Holiday: 'sunny',
+  Exam: 'school',
+  Event: 'calendar',
+  Assignment: 'document-text',
+};
+
 export const WEEK_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 export const MONTHS = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',

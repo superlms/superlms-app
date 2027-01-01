@@ -6,8 +6,8 @@ import { theme, onThemeChange } from '../../utils/theme';
 import { WEEK_LABELS, chunkWeeks } from './calendarTypes';
 
 /**
- * Shared building blocks for the calendar screens (student calendar, admin
- * calendar list, month view and day view).
+ * A month grid and plain rows for the pages and date sheets in the app's older
+ * look. The calendar screens themselves are drawn with calendarLook.
  *
  * Same plain document look as the More / profile screens: a white page, a
  * borderless month bar, a grid of bare day numbers where only the selected day
@@ -17,10 +17,9 @@ import { WEEK_LABELS, chunkWeeks } from './calendarTypes';
  */
 
 const { width } = Dimensions.get('window');
-// Seven cells across the page, inside its 20px padding. Exported so any other
-// month grid (attendance) lines up with this one exactly.
-export const CELL = Math.floor((width - 40) / 7);
-export const DAY = Math.min(CELL - 10, 40);
+// Seven cells across the page, inside its 20px padding.
+const CELL = Math.floor((width - 40) / 7);
+const DAY = Math.min(CELL - 10, 40);
 
 // "exam" → "Exam"
 export const capitalize = (s?: string | null) =>
@@ -39,9 +38,6 @@ export const timingLabel = (
   if (!start) return '';
   return end ? `${hhmm(start)} – ${hhmm(end)}` : hhmm(start);
 };
-
-// ── Full-width line, edge to edge ────────────────────────────────────────────
-export const FullDivider = () => <View style={s.fullDivider} />;
 
 // ── Month bar: ‹  September 2026  › ──────────────────────────────────────────
 // The label opens a picker when `onPressLabel` is given.
@@ -241,8 +237,6 @@ export const DetailRow = ({
 };
 
 const __mk_s = () => StyleSheet.create({
-  fullDivider: { height: 1, backgroundColor: theme.colors.border },
-
   // Month bar
   monthBar: {
     flexDirection: 'row',

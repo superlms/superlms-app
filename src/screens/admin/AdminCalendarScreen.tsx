@@ -1,26 +1,33 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import moment from 'moment';
-import VectorIcon from '../../components/VectorIcon';
-import { Skeleton } from '../../components/Skeleton';
-import { HeaderIconButton } from '../../components/Header';
 import AppRefreshControl from '../../components/AppRefreshControl';
+import { BarSpace } from '../../components/FloatingBar';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr } from '../../utils/filePickers';
 import { AdminEvent, CalendarStats, getAdminCalendarMonth } from '../../api/adminContentApi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import {
+  EventsHead,
+  EventsSkeleton,
+  MonthDays,
+  MonthFigures,
+  NoEvents,
+  PeriodHead,
+  calendarStyles as look,
+} from '../calendar/calendarLook';
 import MonthYearPicker from '../calendar/MonthYearPicker';
-import { CELL, DAY, FullDivider, MonthBar, MonthGrid } from '../calendar/calendarUi';
-import { BODY, INK, QUIET, InboxRow, InboxRowSkeleton } from '../notification/inboxUi';
-import { DocHeader } from '../more/docUi';
+import { SITE, SitePage } from '../more/siteLook';
+import { NotificationRow, NotificationTabs } from '../notification/notificationLook';
+import { SubjectsError } from '../subjects/SubjectsScreen';
 import { EVENT_TYPES, rowTiming, typeIcon, typeLabel } from './adminCalendarUi';
 
 /**
- * The school's calendar, drawn as a student's Calendar is — the month bar, the
- * month's grid with a dot under each day that has events, the chosen day with
- * its events as rows and tabs for their kind — with what the admin panel's
- * School Calendar adds: its counts (today, this week, the month in view, this
- * year) under the month, the month's upcoming and completed events under the
+ * The school's calendar, drawn as a student's Calendar is — the month in one
+ * white card with a dot under each day that has events, the chosen day's events
+ * as rows under tabs for their kind — with what the admin panel's School
+ * Calendar adds: its counts (today, this week, the month in view, this year) at
+ * the foot of the card, the month's upcoming and completed events under the
  * day, the year at a glance from the header, and + to add an event on the
  * chosen day. A row opens the event, to edit or delete.
  */
@@ -33,84 +40,6 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'all', label: 'All' },
   ...EVENT_TYPES.map(t => ({ key: t.key as TabKey, label: t.label })),
 ];
-
-// ── Loading ──────────────────────────────────────────────────────────────────
-// The month as it will be drawn — the weekday letters, a number in every day
-// that exists, the chosen day's circle — then the day heading and a few rows.
-const CalendarSkeleton = ({ month, selected }: { month: moment.Moment; selected: string }) => {
-  const first = month.clone().startOf('month');
-  const offset = (first.day() + 6) % 7; // weeks start Monday
-  const days = month.daysInMonth();
-  const cells = Math.ceil((offset + days) / 7) * 7;
-
-  return (
-    <View>
-      <View style={s.grid}>
-        <View style={s.skWeekRow}>
-          {Array.from({ length: 7 }, (_, i) => (
-            <View key={i} style={s.skCell}>
-              <View style={s.skWeekLabel}>
-                <Skeleton width={9} height={9} />
-              </View>
-            </View>
-          ))}
-        </View>
-        {Array.from({ length: cells / 7 }, (_, w) => (
-          <View key={w} style={s.skWeekRow}>
-            {Array.from({ length: 7 }, (__, d) => {
-              const n = w * 7 + d - offset + 1;
-              const exists = n >= 1 && n <= days;
-              const date = exists ? first.clone().add(n - 1, 'day').format('YYYY-MM-DD') : '';
-              return (
-                <View key={d} style={s.skCell}>
-                  <View style={s.skDayCircle}>
-                    {exists &&
-                      (date === selected ? (
-                        <Skeleton width={DAY} height={DAY} radius={DAY / 2} />
-                      ) : (
-                        <Skeleton width={n < 10 ? 9 : 17} height={12} />
-                      ))}
-                  </View>
-                  <View style={s.skDot} />
-                </View>
-              );
-            })}
-          </View>
-        ))}
-      </View>
-
-      <FullDivider />
-
-      <View style={s.skDayHead}>
-        <Skeleton width={150} height={14} />
-        <Skeleton width={46} height={10} />
-      </View>
-      <View style={s.skTabs}>
-        {[18, 34, 34, 52, 38, 48].map((w, i) => (
-          <View key={i} style={s.skTab}>
-            <Skeleton width={w} height={11} />
-          </View>
-        ))}
-      </View>
-      <FullDivider />
-      <View style={s.list}>
-        {[0, 1, 2].map(i => (
-          <InboxRowSkeleton key={i} index={i} isLast={i === 2} metaWidth={90} />
-        ))}
-      </View>
-    </View>
-  );
-};
-
-/** A heading over a run of the month's events: "Upcoming in September · 3". */
-const ListHead = ({ title, count }: { title: string; count: number }) => (
-  <View style={s.dayHead}>
-    <Text style={s.dayTitle}>{title}</Text>
-    <Text style={s.dayCount}>
-      {count} {count === 1 ? 'event' : 'events'}
-    </Text>
-  </View>
-);
 
 const AdminCalendarScreen = ({ navigation, route }: any) => {
   const today = moment().format('YYYY-MM-DD');
@@ -126,19 +55,30 @@ const AdminCalendarScreen = ({ navigation, route }: any) => {
 
   const monthKey = month.format('YYYY-MM');
 
-  // A month at a time, with the panel's counts.
+  // A month at a time, with the panel's counts. Only the latest request lands,
+  // so paging quickly never shows an older month's answer; a quiet refresh that
+  // fails leaves what is already on the page.
+  const requestRef = useRef(0);
+  const loadedMonth = useRef('');
   const load = useCallback(
     async (showSkeleton = true) => {
-      if (showSkeleton) setLoading(true);
-      setError(null);
+      const request = ++requestRef.current;
+      if (showSkeleton) {
+        setLoading(true);
+        setError(null);
+      }
       try {
         const res = await getAdminCalendarMonth(monthKey);
+        if (request !== requestRef.current) return;
+        loadedMonth.current = monthKey;
         setEvents(res.events);
         setStats(res.stats ?? null);
+        setError(null);
       } catch (e) {
-        setError(apiErr(e, 'Could not load the calendar.'));
+        if (request !== requestRef.current) return;
+        if (showSkeleton || loadedMonth.current !== monthKey) setError(apiErr(e, 'Could not load the calendar.'));
       } finally {
-        setLoading(false);
+        if (request === requestRef.current) setLoading(false);
       }
     },
     [monthKey],
@@ -221,254 +161,124 @@ const AdminCalendarScreen = ({ navigation, route }: any) => {
   const open = (e: AdminEvent) => navigation.navigate('AdminCalendarDetail', { item: e });
   const addOn = (date: string) => navigation.navigate('AdminCalendarForm', { date });
 
-  const statsLine = stats
-    ? `Today ${stats.today} · This week ${stats.this_week} · This month ${stats.current_month} · This year ${stats.this_year}`
-    : '';
-
   const monthName = month.format('MMMM');
 
-  // A run of the month's events, the day and time on each row.
-  const monthRows = (list: AdminEvent[]) =>
+  // The day is on each row of the month's lists, but not under the day's own heading.
+  const rows = (list: AdminEvent[], withDay: boolean) =>
     list.map((e, i) => (
-      <InboxRow
+      <NotificationRow
         key={e.id}
         icon={typeIcon(e.event_type)}
+        tinted
         title={e.title}
         body={e.description ?? undefined}
-        kind={`${typeLabel(e.event_type)} · ${moment(e.date).format('ddd, D MMM')}`}
+        kind={[typeLabel(e.event_type), withDay && moment(e.date).format('ddd, D MMM')].filter(Boolean).join(' · ')}
         time={rowTiming(e)}
         attachment={!!e.attachment}
-        tinted
-        isLast={i === list.length - 1}
+        unread={false}
+        opens
+        first={i === 0}
         onPress={() => open(e)}
       />
     ));
 
   return (
-    <View style={s.root}>
-      <DocHeader
+    <SitePage>
+      <AttendanceHeader
         title={TITLE}
-        onBackPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PanelHome'))}
-        rightSlot={
-          <View style={s.headActions}>
-            <HeaderIconButton
-              icon="grid-outline"
-              onPress={() => navigation.navigate('AdminCalendarYear', { year: month.year() })}
+        onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PanelHome'))}
+        right={{
+          icon: 'grid-outline',
+          size: 17,
+          label: 'The whole year',
+          onPress: () => navigation.navigate('AdminCalendarYear', { year: month.year() }),
+        }}
+        also={{ icon: 'add', size: 22, label: 'Add an event', onPress: () => addOn(selectedDate) }}
+      />
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={look.scroll}
+        refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        <View style={look.card}>
+          <PeriodHead
+            label={month.format('MMMM YYYY')}
+            unit="month"
+            onPick={() => setPickerVisible(true)}
+            onShift={delta => goToMonth(month.clone().add(delta, 'month'))}
+          />
+          <MonthDays month={monthKey} selected={selectedDate} marked={marked} onSelect={selectDate} />
+          {/* The panel's counts */}
+          {(loading || !!stats) && (
+            <MonthFigures
+              items={[
+                { label: 'Today', value: stats?.today },
+                { label: 'This week', value: stats?.this_week },
+                { label: 'This month', value: stats?.current_month },
+                { label: 'This year', value: stats?.this_year },
+              ]}
             />
-            <HeaderIconButton icon="add" size={22} onPress={() => addOn(selectedDate)} />
-          </View>
-        }
-      />
-
-      <MonthBar
-        label={month.format('MMMM YYYY')}
-        onPrev={() => goToMonth(month.clone().subtract(1, 'month'))}
-        onNext={() => goToMonth(month.clone().add(1, 'month'))}
-        onPressLabel={() => setPickerVisible(true)}
-      />
-      {/* The panel's counts */}
-      {loading && !stats ? (
-        <View style={s.skStats}>
-          <Skeleton width={260} height={10} />
+          )}
         </View>
-      ) : (
-        !!statsLine && <Text style={s.stats}>{statsLine}</Text>
-      )}
-      <FullDivider />
 
-      {loading ? (
-        <CalendarSkeleton month={month} selected={selectedDate} />
-      ) : error ? (
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => load(true)} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={s.scroll}
-          refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        >
-          {/* Month grid */}
-          <View style={s.grid}>
-            <MonthGrid month={month} selected={selectedDate} marked={marked} onSelectDate={selectDate} />
-          </View>
-
-          <FullDivider />
-
-          {/* The chosen day */}
-          <View style={s.dayHead}>
-            <Text style={s.dayTitle}>{moment(selectedDate).format('dddd, D MMMM')}</Text>
-            {dayEvents.length > 0 && (
-              <Text style={s.dayCount}>
-                {shown.length} {shown.length === 1 ? 'event' : 'events'}
-              </Text>
-            )}
-          </View>
-
-          {dayEvents.length === 0 ? (
-            <View style={s.noEventRow}>
-              <Text style={s.noEvent}>No event</Text>
-              <TouchableOpacity onPress={() => addOn(selectedDate)} hitSlop={8}>
-                <Text style={s.linkText}>Add event</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <>
-              {/* Kind of event */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={s.tabsBar}
-                contentContainerStyle={s.tabs}
-              >
-                {TABS.map(t => {
-                  const active = tab === t.key;
-                  return (
-                    <TouchableOpacity
-                      key={t.key}
-                      activeOpacity={0.6}
-                      onPress={() => setTab(t.key)}
-                      style={[s.tab, active && s.tabActive]}
-                    >
-                      <Text style={[s.tabText, active && s.tabTextActive]}>{t.label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
-              <FullDivider />
-
-              <View style={s.list}>
+        {!loading && error ? (
+          <SubjectsError message={error} onRetry={() => load(true)} />
+        ) : (
+          <>
+            {/* The chosen day */}
+            <EventsHead
+              title={moment(selectedDate).format('dddd, D MMMM')}
+              count={loading ? undefined : shown.length}
+            />
+            {loading ? (
+              <EventsSkeleton />
+            ) : dayEvents.length === 0 ? (
+              <NoEvents text="No event" action="Add event" onAction={() => addOn(selectedDate)} />
+            ) : (
+              <>
+                <NotificationTabs tabs={TABS} active={tab} onChange={setTab} />
                 {shown.length === 0 ? (
-                  <Text style={s.noneOfType}>
-                    No {typeLabel(tab).toLowerCase()} on this date
-                  </Text>
+                  <View style={look.noneOfKind}>
+                    <NoEvents text={`No ${typeLabel(tab).toLowerCase()} on this date`} />
+                  </View>
                 ) : (
-                  shown.map((e, i) => (
-                    <InboxRow
-                      key={e.id}
-                      icon={typeIcon(e.event_type)}
-                      title={e.title}
-                      body={e.description ?? undefined}
-                      kind={typeLabel(e.event_type)}
-                      time={rowTiming(e)}
-                      attachment={!!e.attachment}
-                      tinted
-                      isLast={i === shown.length - 1}
-                      onPress={() => open(e)}
-                    />
-                  ))
+                  rows(shown, false)
                 )}
-              </View>
-            </>
-          )}
+              </>
+            )}
 
-          {/* The month's upcoming events, then those already done */}
-          <View style={s.monthBlock}>
-            <FullDivider />
-            <ListHead title={`Upcoming in ${monthName}`} count={upcoming.length} />
-            <View style={s.list}>
-              {upcoming.length === 0 ? (
-                <Text style={s.noneOfType}>No upcoming events scheduled this month</Text>
-              ) : (
-                monthRows(upcoming)
-              )}
-            </View>
-          </View>
-
-          {completed.length > 0 && (
-            <View style={s.monthBlock}>
-              <FullDivider />
-              <ListHead title={`Completed in ${monthName}`} count={completed.length} />
-              <View style={s.list}>{monthRows(completed)}</View>
-            </View>
-          )}
-        </ScrollView>
-      )}
+            {/* The month's upcoming events, then those already done */}
+            {!loading && (
+              <>
+                <EventsHead title={`Upcoming in ${monthName}`} count={upcoming.length} />
+                {upcoming.length === 0 ? (
+                  <NoEvents text="No upcoming events scheduled this month" />
+                ) : (
+                  rows(upcoming, true)
+                )}
+                {completed.length > 0 && (
+                  <>
+                    <EventsHead title={`Completed in ${monthName}`} count={completed.length} />
+                    {rows(completed, true)}
+                  </>
+                )}
+              </>
+            )}
+          </>
+        )}
+        <BarSpace />
+      </ScrollView>
 
       <MonthYearPicker
         visible={pickerVisible}
         current={month}
+        accent={SITE.teal}
         onClose={() => setPickerVisible(false)}
         onSelect={goToMonth}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default AdminCalendarScreen;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  headActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  scroll: { paddingBottom: 40 },
-
-  // Counts under the month
-  stats: { paddingHorizontal: 20, paddingBottom: 12, fontSize: 12, color: QUIET },
-
-  grid: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 14 },
-
-  // Day heading, and the month's lists under it
-  dayHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingTop: 18,
-  },
-  dayTitle: { flex: 1, fontSize: 16, fontWeight: '600', color: INK },
-  dayCount: { fontSize: 12, color: QUIET },
-  noEventRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 6,
-    paddingBottom: 18,
-  },
-  noEvent: { fontSize: 14, color: QUIET },
-  monthBlock: { marginTop: 8 },
-
-  // Kind tabs
-  tabsBar: { flexGrow: 0 },
-  tabs: { paddingHorizontal: 20, paddingTop: 14, gap: 18 },
-  tab: { paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabActive: { borderBottomColor: theme.colors.primary },
-  tabText: { fontSize: 13, fontWeight: '500', color: BODY },
-  tabTextActive: { color: theme.colors.primary, fontWeight: '600' },
-
-  list: { paddingHorizontal: 20, paddingTop: 2 },
-  noneOfType: { paddingVertical: 18, fontSize: 14, color: QUIET },
-
-  // Skeleton, at the sizes of what it stands in for
-  skStats: { height: 16, paddingHorizontal: 20, marginBottom: 12, justifyContent: 'center' },
-  skWeekRow: { flexDirection: 'row' },
-  skCell: { width: CELL, alignItems: 'center', paddingVertical: 3 },
-  skWeekLabel: { height: 27, justifyContent: 'center' },
-  skDayCircle: { width: DAY, height: DAY, alignItems: 'center', justifyContent: 'center' },
-  skDot: { height: 7 },
-  skDayHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    height: 39,
-    paddingTop: 18,
-    paddingHorizontal: 20,
-  },
-  skTabs: { flexDirection: 'row', gap: 18, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 12 },
-  skTab: { height: 18, justifyContent: 'center' },
-
-  // Error
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: BODY, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

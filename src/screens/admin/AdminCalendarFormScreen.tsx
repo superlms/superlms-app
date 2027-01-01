@@ -1,58 +1,116 @@
 import React, { useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import moment from 'moment';
 import VectorIcon from '../../components/VectorIcon';
 import { AppDialog } from '../../components/AppDialog';
-import { theme, onThemeChange } from '../../utils/theme';
+import SavingButton, { saveStateOf } from '../../components/SavingButton';
+import { FONT_HEADING } from '../../utils/appFont';
 import { apiErr, pickImage, pickPdf } from '../../utils/filePickers';
 import { PickedFile } from '../../api/adminProfileApi';
 import { AdminEvent, EventType, createEvent, updateEvent } from '../../api/adminContentApi';
-import { DocHeader } from '../more/docUi';
-import {
-  DateSheet,
-  FieldLabel,
-  FileChip,
-  FormCard,
-  FormError,
-  Hint,
-  PickerCard,
-  Segment,
-  SubmitButton,
-  SwitchRow,
-  TimeSheet,
-  clock12,
-  isPdfFile,
-  isPdfUrl,
-  withinOneMb,
-} from './adminFormUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { FieldName, FormField, formStyles } from '../homework/homeworkLook';
+import { CARD_EDGE, SITE, SitePage } from '../more/siteLook';
+import { DateSheet, OptionSheet, TimeSheet, clock12, isPdfFile, isPdfUrl, withinOneMb } from './adminFormUi';
 import { DEFAULT_EVENT_COLOR, EVENT_COLORS, EVENT_TYPES } from './adminCalendarUi';
 
 /**
- * A new event, or one being edited, as the admin panel's event form has it:
- * the title, its kind, one of the panel's twelve colours, a description of up
- * to 3000 characters, an image or PDF of up to 1 MB from the clip in the
- * header, the day, and a start and an end time unless it runs all day. A new
- * event starts on the day chosen in the calendar, as a class, in blue.
+ * A new event, or one being edited, as the admin panel's event form has it, in
+ * the website's look: the title, a description of up to 3000 characters, its
+ * kind, one of the panel's twelve colours, the day, a start and an end time
+ * unless it runs all day, and an image or PDF of up to 1 MB. A new event starts
+ * on the day chosen in the calendar, as a class, in blue.
  */
 
 const TYPES = EVENT_TYPES.map(t => ({ key: t.key, label: t.label }));
 
+/** A field that opens a sheet, its name across the top edge as on the typed ones. */
+const PickField = ({
+  label,
+  value,
+  icon,
+  onPress,
+}: {
+  label: string;
+  value: string;
+  icon: string;
+  onPress: () => void;
+}) => (
+  <View style={formStyles.wrap}>
+    <TouchableOpacity
+      style={[formStyles.field, !!value && formStyles.fieldOn, s.picker]}
+      activeOpacity={0.7}
+      onPress={() => {
+        Keyboard.dismiss();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value || 'not chosen'}`}
+    >
+      <Text style={[s.pickerText, !value && s.pickerEmpty]} numberOfLines={1}>
+        {value || 'Select'}
+      </Text>
+      <VectorIcon iconSet="Ionicons" iconName={icon} size={17} color={SITE.teal700} />
+    </TouchableOpacity>
+    <FieldName label={label} on={!!value} />
+  </View>
+);
+
+/** The event's file: a tap opens the one already on it, the cross takes off a new one. */
+const FileRow = ({
+  pdf,
+  line,
+  onPress,
+  onRemove,
+}: {
+  pdf: boolean;
+  line: string;
+  onPress?: () => void;
+  onRemove?: () => void;
+}) => (
+  <TouchableOpacity style={[s.attach, s.attachOn]} activeOpacity={0.7} disabled={!onPress} onPress={onPress}>
+    <View style={s.attachIcon}>
+      <VectorIcon
+        iconSet="Ionicons"
+        iconName={pdf ? 'document-text-outline' : 'image-outline'}
+        size={19}
+        color={SITE.teal700}
+      />
+    </View>
+    <View style={s.flex}>
+      <Text style={s.attachTitle}>{pdf ? 'PDF' : 'Image'}</Text>
+      <Text style={s.attachSub}>{line}</Text>
+    </View>
+    {!!onRemove && (
+      <TouchableOpacity
+        style={s.attachRemove}
+        hitSlop={8}
+        activeOpacity={0.6}
+        onPress={onRemove}
+        accessibilityRole="button"
+        accessibilityLabel={`Remove ${pdf ? 'PDF' : 'image'}`}
+      >
+        <VectorIcon iconSet="Ionicons" iconName="close" size={17} color={SITE.muted} />
+      </TouchableOpacity>
+    )}
+  </TouchableOpacity>
+);
+
 const AdminCalendarFormScreen = ({ navigation, route }: any) => {
   const item: AdminEvent | undefined = route?.params?.item;
   const isEdit = !!item;
-  const insets = useSafeAreaInsets();
 
   const [title, setTitle] = useState(item?.title ?? '');
   const [desc, setDesc] = useState(item?.description ?? '');
@@ -138,141 +196,182 @@ const AdminCalendarFormScreen = ({ navigation, route }: any) => {
     else navigation.goBack();
   };
 
-  const newIsPdf = file ? isPdfFile(file) : false;
-  const hasAttachment = !!file || !!item?.attachment;
-
   return (
-    <View style={s.root}>
-      {/* The clip in the header attaches an image or a PDF */}
-      <DocHeader
-        title={isEdit ? 'Edit Event' : 'New Event'}
-        onBackPress={() => navigation.goBack()}
-        rightIcon="attach"
-        onRightPress={() => setPickerOpen(true)}
-      />
-
+    <SitePage>
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <AttendanceHeader title={isEdit ? 'Edit Event' : 'New Event'} onBack={() => navigation.goBack()} />
+
         <ScrollView
+          style={s.flex}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={s.scroll}
           keyboardShouldPersistTaps="handled"
         >
-          <FormCard
-            label="Title"
-            value={title}
-            onChangeText={t => {
-              setTitle(t);
-              setError('');
-            }}
-            placeholder="e.g. Annual Sports Day"
-            multiline
-            maxLength={255}
-            returnKeyType="next"
-            onSubmitEditing={() => descRef.current?.focus()}
-          />
-
-          <View>
-            <FieldLabel>Event type</FieldLabel>
-            <Segment options={TYPES} value={type} onChange={k => setType(k as EventType)} />
+          <View style={s.card}>
+            <FormField
+              label="Title"
+              value={title}
+              style={s.titleField}
+              onChangeText={t => {
+                setTitle(t);
+                setError('');
+              }}
+              placeholder="e.g. Annual Sports Day"
+              maxLength={255}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => descRef.current?.focus()}
+            />
+            <FormField
+              ref={descRef}
+              label="Description"
+              tall
+              value={desc}
+              onChangeText={setDesc}
+              placeholder="Optional notes..."
+              maxLength={3000}
+            />
           </View>
 
-          {/* The panel's twelve colours */}
-          <View>
-            <FieldLabel>Colour</FieldLabel>
-            <View style={s.swatches}>
-              {EVENT_COLORS.map(c => {
-                const on = c.toLowerCase() === color.toLowerCase();
+          <View style={s.card}>
+            <Text style={s.cardTitle}>Event type</Text>
+            <View style={s.choices}>
+              {TYPES.map(t => {
+                const on = t.key === type;
                 return (
                   <TouchableOpacity
-                    key={c}
-                    activeOpacity={0.7}
-                    onPress={() => setColor(c)}
-                    style={[s.swatchRing, on && { borderColor: c }]}
+                    key={t.key}
+                    style={[s.choice, on && s.choiceOn]}
+                    activeOpacity={0.75}
+                    onPress={() => setType(t.key)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
                   >
-                    <View style={[s.swatch, { backgroundColor: c }]}>
-                      {on && <VectorIcon iconSet="Ionicons" iconName="checkmark" size={15} color="#FFFFFF" />}
-                    </View>
+                    <Text style={[s.choiceText, on && s.choiceTextOn]}>{t.label}</Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
           </View>
 
-          <FormCard
-            label="Description"
-            inputRef={descRef}
-            value={desc}
-            onChangeText={setDesc}
-            placeholder="Optional notes..."
-            multiline
-            minHeight={100}
-            maxLength={3000}
-          />
-
-          <PickerCard
-            label="Date"
-            value={moment(date).format('ddd, D MMM YYYY')}
-            icon="calendar-outline"
-            onPress={() => setDateOpen(true)}
-          />
-
-          <SwitchRow
-            label="All day event"
-            value={allDay}
-            onValueChange={v => {
-              setAllDay(v);
-              setError('');
-            }}
-          />
-
-          {/* Times, only when it doesn't run all day */}
-          {!allDay && (
-            <View style={s.timeRow}>
-              <PickerCard
-                label="Start time"
-                value={start ? clock12(start) : null}
-                placeholder="Select"
-                icon="time-outline"
-                onPress={() => setTimeOpen('start')}
-                style={s.flex}
-              />
-              <PickerCard
-                label="End time"
-                value={end ? clock12(end) : null}
-                placeholder="Select"
-                icon="time-outline"
-                onPress={() => setTimeOpen('end')}
-                style={s.flex}
+          <View style={s.card}>
+            <Text style={s.cardTitle}>Date and time</Text>
+            <PickField
+              label="Date"
+              value={moment(date).format('ddd, D MMM YYYY')}
+              icon="calendar-outline"
+              onPress={() => setDateOpen(true)}
+            />
+            <View style={s.allDay}>
+              <Text style={s.allDayText}>All day event</Text>
+              <Switch
+                value={allDay}
+                onValueChange={v => {
+                  setAllDay(v);
+                  setError('');
+                }}
+                trackColor={{ true: SITE.teal, false: SITE.line }}
+                thumbColor={SITE.white}
+                accessibilityLabel="All day event"
               />
             </View>
-          )}
+            {/* Times, only when it doesn't run all day */}
+            {!allDay && (
+              <View style={s.times}>
+                <View style={s.flex}>
+                  <PickField
+                    label="Start time"
+                    value={start ? clock12(start) : ''}
+                    icon="time-outline"
+                    onPress={() => setTimeOpen('start')}
+                  />
+                </View>
+                <View style={s.flex}>
+                  <PickField
+                    label="End time"
+                    value={end ? clock12(end) : ''}
+                    icon="time-outline"
+                    onPress={() => setTimeOpen('end')}
+                  />
+                </View>
+              </View>
+            )}
+          </View>
+
+          {/* The panel's twelve colours */}
+          <View style={s.card}>
+            <Text style={s.cardTitle}>Colour</Text>
+            <View style={s.swatches}>
+              {EVENT_COLORS.map((c, i) => {
+                const on = c.toLowerCase() === color.toLowerCase();
+                return (
+                  <View key={c} style={s.swatchCell}>
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => setColor(c)}
+                      style={[s.swatchRing, on && { borderColor: c }]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      accessibilityLabel={`Colour ${i + 1}`}
+                    >
+                      <View style={[s.swatch, { backgroundColor: c }]}>
+                        {on && <VectorIcon iconSet="Ionicons" iconName="checkmark" size={15} color={SITE.white} />}
+                      </View>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
 
           {/* The file: the new one, or what is on the event already */}
-          {hasAttachment ? (
-            <View style={s.group}>
-              <View style={s.chips}>
-                {file ? (
-                  <FileChip kind={newIsPdf ? 'pdf' : 'image'} onRemove={() => setFile(null)} />
-                ) : (
-                  <FileChip
-                    kind={isPdfUrl(item!.attachment!) ? 'pdf' : 'image'}
-                    onPress={() => Linking.openURL(item!.attachment!)}
-                  />
-                )}
+          <View style={s.card}>
+            <Text style={s.cardTitle}>Attachment</Text>
+            {file ? (
+              <FileRow
+                pdf={isPdfFile(file)}
+                line={item?.attachment ? 'Replaces the file on the event' : 'New file'}
+                onRemove={() => setFile(null)}
+              />
+            ) : (
+              !!item?.attachment && (
+                <FileRow
+                  pdf={isPdfUrl(item.attachment)}
+                  line="Tap to view"
+                  onPress={() => Linking.openURL(item.attachment!)}
+                />
+              )
+            )}
+            <TouchableOpacity
+              style={s.attach}
+              activeOpacity={0.7}
+              onPress={() => {
+                Keyboard.dismiss();
+                setPickerOpen(true);
+              }}
+              accessibilityRole="button"
+            >
+              <View style={s.attachIcon}>
+                <VectorIcon iconSet="Ionicons" iconName="attach-outline" size={20} color={SITE.teal700} />
               </View>
-              <Hint>
-                {file && item?.attachment
-                  ? 'This replaces the file on the event when it is saved.'
-                  : 'Image or PDF · max 1 MB. The clip at the top adds or replaces it.'}
-              </Hint>
-            </View>
-          ) : (
-            <Hint>Optional: attach an image or a PDF (max 1 MB) with the clip icon at the top.</Hint>
-          )}
+              <View style={s.flex}>
+                <Text style={s.attachTitle}>
+                  {file || item?.attachment ? 'Replace the file' : 'Add an attachment'}
+                </Text>
+                <Text style={s.attachSub}>An image or a PDF, up to 1 MB</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
 
-          <FormError>{error}</FormError>
+          {!!error && <Text style={s.error}>{error}</Text>}
 
-          <SubmitButton label={isEdit ? 'Update Event' : 'Create Event'} busy={saving} onPress={save} />
+          <SavingButton
+            state={saveStateOf(saving, false)}
+            label={isEdit ? 'Update Event' : 'Create Event'}
+            onPress={save}
+            style={s.post}
+            textStyle={s.postText}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -296,24 +395,17 @@ const AdminCalendarFormScreen = ({ navigation, route }: any) => {
         onClose={() => setTimeOpen(null)}
       />
 
-      {/* Attachment kind */}
-      <Modal transparent visible={pickerOpen} animationType="fade" onRequestClose={() => setPickerOpen(false)}>
-        <View style={s.sheetWrap}>
-          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setPickerOpen(false)} />
-          <View style={[s.sheet, { paddingBottom: insets.bottom + 12 }]}>
-            <View style={s.sheetHandle} />
-            <Text style={s.sheetTitle}>Attach a file</Text>
-            <TouchableOpacity style={[s.sheetRow, s.sheetRowDivider]} activeOpacity={0.6} onPress={() => attach('image')}>
-              <VectorIcon iconSet="Feather" iconName="image" size={18} color={theme.colors.textSecondary} />
-              <Text style={s.sheetRowText}>Image</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.sheetRow} activeOpacity={0.6} onPress={() => attach('pdf')}>
-              <VectorIcon iconSet="Feather" iconName="file-text" size={18} color={theme.colors.textSecondary} />
-              <Text style={s.sheetRowText}>PDF</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <OptionSheet
+        visible={pickerOpen}
+        title="Attach a file"
+        options={[
+          { key: 'image', label: 'Image' },
+          { key: 'pdf', label: 'PDF' },
+        ]}
+        selected={[]}
+        onPick={k => attach(k as 'image' | 'pdf')}
+        onClose={() => setPickerOpen(false)}
+      />
 
       {/* Saved */}
       <AppDialog
@@ -323,64 +415,114 @@ const AdminCalendarFormScreen = ({ navigation, route }: any) => {
         actions={[{ text: 'Done', onPress: closeSuccess }]}
         onRequestClose={closeSuccess}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default AdminCalendarFormScreen;
 
-const SWATCH = 30;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
+const s = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40, gap: 14 },
-  group: { gap: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  timeRow: { flexDirection: 'row', gap: 12 },
+  scroll: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32, gap: 14 },
+  card: {
+    padding: 14,
+    gap: 13,
+    borderRadius: 24,
+    ...CARD_EDGE,
+    backgroundColor: SITE.white,
+    boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
+  },
+  cardTitle: {
+    marginLeft: 4,
+    fontFamily: FONT_HEADING,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    color: SITE.ink,
+  },
+  // Long titles wrap onto more lines.
+  titleField: { borderRadius: 24, lineHeight: 22 },
 
-  // Colour swatches, the chosen one ringed and ticked
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // Kind
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choice: {
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
+  },
+  choiceOn: { borderColor: SITE.teal, backgroundColor: SITE.teal },
+  choiceText: { fontSize: 13.5, fontWeight: '600', color: SITE.muted },
+  choiceTextOn: { color: SITE.white },
+
+  // Colours, the chosen one ringed and ticked: six to a row
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
+  swatchCell: { width: '16.66%', alignItems: 'center' },
   swatchRing: {
-    width: SWATCH + 8,
-    height: SWATCH + 8,
-    borderRadius: (SWATCH + 8) / 2,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 2,
     borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  swatch: {
-    width: SWATCH,
-    height: SWATCH,
-    borderRadius: SWATCH / 2,
+  swatch: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+
+  // Day and times
+  picker: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pickerText: { flex: 1, fontSize: 15, color: SITE.ink },
+  pickerEmpty: { color: SITE.hint },
+  times: { flexDirection: 'row', gap: 10 },
+  allDay: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 6 },
+  allDayText: { fontSize: 15, fontWeight: '500', color: SITE.ink },
+
+  // Attachment
+  attach: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
+  },
+  attachOn: { borderStyle: 'solid', borderColor: SITE.teal },
+  attachIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: SITE.teal50,
+  },
+  attachTitle: { fontSize: 14, fontWeight: '600', color: SITE.ink },
+  attachSub: { marginTop: 1, fontSize: 12.5, color: SITE.muted },
+  attachRemove: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#f4f7f6',
   },
 
-  // Attachment sheet
-  sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: {
-    backgroundColor: theme.colors.card,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingHorizontal: 20,
-    paddingTop: 10,
+  error: { marginLeft: 6, fontSize: 13, lineHeight: 18, color: SITE.red },
+
+  // Post — the sign-in button
+  post: {
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: SITE.teal,
   },
-  sheetHandle: {
-    alignSelf: 'center',
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: theme.colors.border,
-    marginBottom: 14,
-  },
-  sheetTitle: { fontSize: 16, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 4 },
-  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
-  sheetRowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  sheetRowText: { flex: 1, fontSize: 15, color: theme.colors.textPrimary },
+  postText: { fontSize: 16, fontWeight: '600', color: SITE.white },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
