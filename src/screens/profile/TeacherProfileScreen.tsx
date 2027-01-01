@@ -87,14 +87,21 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
       { label: 'Email', icon: 'mail-outline', get: d => d.personal_info.email },
       { label: 'Date of birth', icon: 'calendar-outline', get: d => dayMonthYear(d.personal_info.dob), half: true },
       { label: 'Gender', icon: 'male-female-outline', get: d => capitalize(d.personal_info.gender), half: true },
-      { label: 'Qualification', icon: 'school-outline', get: d => d.professional_info.qualification },
+      { label: 'Qualification', icon: 'school-outline', get: d => d.professional_info.qualification, half: true },
       {
         label: 'Date of joining',
         icon: 'briefcase-outline',
         get: d => dayMonthYear(d.professional_info.date_of_joining),
+        half: true,
       },
       { label: 'Class teacher of', icon: 'people-outline', get: d => classTeacherOf(d.assignments?.classes).join(', ') },
-      { label: 'Employee ID', icon: 'card-outline', get: d => d.professional_info.employee_id },
+      { label: 'Employee ID', icon: 'card-outline', get: d => d.professional_info.employee_id, half: true },
+      {
+        label: 'Emergency mobile',
+        icon: 'alert-circle-outline',
+        get: d => d.personal_info.emergency_contact,
+        half: true,
+      },
     ],
   },
   {
@@ -104,13 +111,6 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
       { label: 'City', icon: 'location-outline', get: d => d.address_info.city, half: true },
       { label: 'State', icon: 'map-outline', get: d => d.address_info.state, half: true },
       { label: 'Pincode', icon: 'navigate-outline', get: d => d.address_info.pincode },
-    ],
-  },
-  {
-    title: 'Other details',
-    rows: [
-      { label: 'School', icon: 'business-outline', get: d => d.organization_info?.name },
-      { label: 'Emergency contact', icon: 'alert-circle-outline', get: d => d.personal_info.emergency_contact },
     ],
   },
 ];
