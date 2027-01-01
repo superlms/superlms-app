@@ -16,7 +16,7 @@ import { Words, dayOf, examWhen, examsToDraw, humanize, longDate, shortRange } f
 /**
  * Exam Detail, for students and teachers, in the website's look: what the exam
  * is, when, and its marks in one card, then a card each for its dates, what it
- * is about, what it covers and — for a student — the instructions.
+ * covers and — for a student — the instructions.
  *
  * Route params:
  *   exam    – the exam from the list, drawn at once
@@ -25,7 +25,7 @@ import { Words, dayOf, examWhen, examsToDraw, humanize, longDate, shortRange } f
  *
  * A load — the first, a pull to refresh, Try again — draws the page as a
  * skeleton from its own data: the exam on screen or from the list, with the
- * syllabus and description this exam had last time (else another exam's
+ * syllabus this exam had last time (else another exam's
  * syllabus, else an ordinary one).
  */
 
@@ -118,7 +118,6 @@ const ExamDetailScreen = ({ navigation, route }: any) => {
     const base = summary ?? here ?? examsToDraw(false, [], null)[0];
     return {
       ...base,
-      description: here ? here.description : base.description,
       syllabus: here
         ? here.syllabus
         : isExam(lastAny) && lastAny.syllabus.length > 0
@@ -198,16 +197,6 @@ const ExamDetailScreen = ({ navigation, route }: any) => {
           </ExamPart>
         )}
 
-        {!!exam.description && (
-          <ExamPart title="About" skeleton={skeleton}>
-            <View style={s.about}>
-              <Words skeleton={skeleton} style={examStyles.text}>
-                {exam.description}
-              </Words>
-            </View>
-          </ExamPart>
-        )}
-
         {exam.syllabus.length > 0 && (
           <ExamPart title="Syllabus" note={plural(exam.syllabus.length, 'subject')} skeleton={skeleton}>
             {exam.syllabus.map((item, i) => (
@@ -276,8 +265,6 @@ const s = StyleSheet.create({
   factLabel: { fontSize: 13.5, lineHeight: 20, color: SITE.muted },
   factValueBox: { flexShrink: 1 },
   factValue: { fontSize: 14, lineHeight: 20, fontWeight: '600', textAlign: 'right', color: SITE.ink },
-
-  about: { paddingBottom: 12 },
 
   // Syllabus
   subject: { gap: 3, paddingVertical: 11 },
