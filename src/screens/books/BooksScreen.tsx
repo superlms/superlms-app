@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Skeleton } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { BarSpace } from '../../components/FloatingBar';
@@ -7,9 +7,9 @@ import { AnalyticsTabs } from '../analytics/analyticsLook';
 import { AttendanceHeader } from '../attendance/attendanceLook';
 import { DocNoData } from '../more/docUi';
 import { SitePage } from '../more/siteLook';
-import { SubjectsError, subjectStyles as look, useCardsInRow, useCardWidth } from '../subjects/SubjectsScreen';
+import { SubjectsError, subjectStyles as look } from '../subjects/SubjectsScreen';
 import { plural } from '../subjects/subjectsUi';
-import BookCard, { BookCardSkeleton } from './BookCard';
+import { BookList, BookListSkeleton } from './BookList';
 import { resolveFileUrl } from './bookData';
 import { getAllBooks, type ApiBook } from '../../api/booksApi';
 import { getStoredRole } from '../../api/authApi';
@@ -17,8 +17,9 @@ import { AppAlert } from '../../components/AppDialog';
 
 /**
  * A student's and a teacher's books, in the website's look as Subjects is: how
- * many there are in one card, then a card per book, two in a row, and for a teacher of more than one subject a row of subjects
- * over them.
+ * many there are in one card, then the books as rows of another, as the classes
+ * of the teacher's Marks are. A teacher of more than one subject has a row of
+ * subjects over them.
  */
 
 const TITLE = 'Books';
@@ -53,7 +54,7 @@ const CountCard = ({ books, showClass }: { books: ApiBook[]; showClass: boolean 
 };
 
 const CountCardSkeleton = () => (
-  <View style={[look.card, look.summary, s.skCount]}>
+  <View style={[look.card, look.summary]}>
     <Skeleton width={96} height={11} />
     <View style={[look.pctRow, s.totalRow]}>
       <Skeleton width={48} height={40} />
@@ -156,8 +157,6 @@ const BooksScreen = ({ navigation, route }: any) => {
   );
 
   const isTeacher = role === 'teacher';
-  const inRow = useCardsInRow();
-  const cardWidth = useCardWidth();
 
   const content = () => {
     if (loading) {
@@ -170,11 +169,9 @@ const BooksScreen = ({ navigation, route }: any) => {
               ))}
             </View>
           )}
-          <View style={[s.list, look.grid]}>
+          <View style={look.scroll}>
             <CountCardSkeleton />
-            {[0, 1, 2, 3, 4, 5].map(i => (
-              <BookCardSkeleton key={i} width={cardWidth} showClass={isTeacher} />
-            ))}
+            <BookListSkeleton rows={6} showClass={isTeacher} />
           </View>
         </>
       );
@@ -197,23 +194,20 @@ const BooksScreen = ({ navigation, route }: any) => {
           />
         )}
 
-        <FlatList
-          // The number in a row cannot change on a list already drawn.
-          key={inRow}
-          numColumns={inRow}
-          columnWrapperStyle={s.row}
-          data={filtered}
-          keyExtractor={item => String(item.id)}
+        <ScrollView
+          // A subject's books open at their top.
+          key={current}
+          style={look.fill}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[s.list, filtered.length === 0 && look.scrollEmpty]}
+          contentContainerStyle={[look.scroll, filtered.length === 0 && look.scrollEmpty]}
           refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          renderItem={({ item }) => (
-            <BookCard item={item} width={cardWidth} showClass={isTeacher} onViewPress={openBook} />
-          )}
-          ListHeaderComponent={
-            filtered.length > 0 ? <CountCard books={filtered} showClass={isTeacher} /> : null
-          }
-          ListEmptyComponent={
+        >
+          {filtered.length > 0 ? (
+            <>
+              <CountCard books={filtered} showClass={isTeacher} />
+              <BookList books={filtered} showClass={isTeacher} onViewPress={openBook} />
+            </>
+          ) : (
             <DocNoData
               icon="book-outline"
               title="No books found"
@@ -223,9 +217,9 @@ const BooksScreen = ({ navigation, route }: any) => {
                   : 'No books have been added for your class yet.'
               }
             />
-          }
-          ListFooterComponent={<BarSpace />}
-        />
+          )}
+          <BarSpace />
+        </ScrollView>
       </>
     );
   };
@@ -241,10 +235,7 @@ const BooksScreen = ({ navigation, route }: any) => {
 export default BooksScreen;
 
 const s = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32, gap: 12 },
-  row: { gap: 12 },
   // Nothing under the count, as the student's bar is on Subjects.
   totalRow: { marginBottom: 0 },
-  skCount: { width: '100%' },
   skTabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 },
 });

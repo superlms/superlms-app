@@ -23,11 +23,9 @@ const SIDE = 16;
 const GAP = 12;
 
 // Two cards in a row on a phone, more on a tablet.
-export const useCardsInRow = () => Math.max(2, Math.floor(useWindowDimensions().width / 210));
-
 export const useCardWidth = () => {
   const { width } = useWindowDimensions();
-  const inRow = useCardsInRow();
+  const inRow = Math.max(2, Math.floor(width / 210));
   return Math.floor((width - SIDE * 2 - GAP * (inRow - 1)) / inRow);
 };
 

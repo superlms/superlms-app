@@ -11,13 +11,15 @@ import {
 } from 'react-native';
 import Pdf from 'react-native-pdf';
 import VectorIcon from '../../components/VectorIcon';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SITE, SitePage } from '../more/siteLook';
 
 const { width, height } = Dimensions.get('window');
+// Behind the PDF's white pages.
+const PAGE_GREY = '#f4f7f6';
 
 /**
- * In-app PDF reader — books, and the admit card and report card previews.
+ * In-app PDF reader — books, and PDFs sent in Chats — in the website's look.
  *
  * Route params:
  *   url     – the (already resolved) absolute PDF url
@@ -67,19 +69,19 @@ const BookReaderScreen = ({ navigation, route }: any) => {
 
   if (!url) {
     return (
-      <View style={s.root}>
-        <DocHeader title={title} onBackPress={() => navigation.goBack()} />
+      <SitePage>
+        <AttendanceHeader title={title} onBack={() => navigation.goBack()} />
         <View style={s.center}>
-          <VectorIcon iconSet="Ionicons" iconName="document-outline" size={32} color={theme.colors.textMuted} />
+          <VectorIcon iconSet="Ionicons" iconName="document-outline" size={32} color={SITE.hint} />
           <Text style={s.stateText}>There is no PDF to open.</Text>
         </View>
-      </View>
+      </SitePage>
     );
   }
 
   return (
-    <View style={s.root}>
-      <DocHeader title={title} onBackPress={() => navigation.goBack()} />
+    <SitePage>
+      <AttendanceHeader title={title} onBack={() => navigation.goBack()} />
 
       {/* Where the reader is, and a page to jump to */}
       {!error && (
@@ -101,7 +103,7 @@ const BookReaderScreen = ({ navigation, route }: any) => {
               onChangeText={t => setPageInput(t.replace(/[^0-9]/g, ''))}
               keyboardType="number-pad"
               placeholder="Go to page"
-              placeholderTextColor={theme.colors.textMuted}
+              placeholderTextColor={SITE.hint}
               style={s.gotoInput}
               returnKeyType="go"
               onSubmitEditing={goToPage}
@@ -118,7 +120,7 @@ const BookReaderScreen = ({ navigation, route }: any) => {
       <View style={s.pdfWrap}>
         {error ? (
           <View style={s.center}>
-            <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
+            <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={SITE.hint} />
             <Text style={s.stateText}>{error}</Text>
             <TouchableOpacity onPress={retry} hitSlop={10}>
               <Text style={s.linkText}>Try again</Text>
@@ -152,24 +154,22 @@ const BookReaderScreen = ({ navigation, route }: any) => {
             />
             {loading && (
               <View style={s.loaderOverlay}>
-                <ActivityIndicator size="small" color={theme.colors.primary} />
+                <ActivityIndicator size="small" color={SITE.teal} />
               </View>
             )}
           </>
         )}
       </View>
-    </View>
+    </SitePage>
   );
 };
 
 export default BookReaderScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-
+const s = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 },
-  stateText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+  stateText: { fontSize: 14, color: SITE.muted, textAlign: 'center', lineHeight: 20 },
+  linkText: { fontSize: 14, fontWeight: '600', color: SITE.teal },
 
   // Page line
   bar: {
@@ -180,28 +180,30 @@ const __mk_s = () => StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    borderBottomColor: SITE.edge,
   },
-  pageText: { fontSize: 13, color: theme.colors.textSecondary },
-  pageStrong: { fontWeight: '600', color: theme.colors.textPrimary },
+  pageText: { fontSize: 13, color: SITE.muted },
+  pageStrong: { fontWeight: '600', color: SITE.ink },
   goto: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   gotoInput: {
     width: 104,
-    height: 34,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.background,
+    height: 36,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
     paddingHorizontal: 10,
     paddingVertical: 0,
     fontSize: 14,
-    color: theme.colors.textPrimary,
+    color: SITE.ink,
     textAlign: 'center',
   },
-  gotoBtn: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
-  gotoBtnIdle: { color: theme.colors.textMuted },
+  gotoBtn: { fontSize: 14, fontWeight: '600', color: SITE.teal },
+  gotoBtnIdle: { color: SITE.hint },
 
   // PDF — pages sit on the grey so their edges show
-  pdfWrap: { flex: 1, backgroundColor: theme.colors.background },
-  pdf: { flex: 1, width, height, backgroundColor: theme.colors.background },
+  pdfWrap: { flex: 1, backgroundColor: PAGE_GREY },
+  pdf: { flex: 1, width, height, backgroundColor: PAGE_GREY },
   loaderOverlay: {
     position: 'absolute',
     top: 0,
@@ -210,10 +212,6 @@ const __mk_s = () => StyleSheet.create({
     bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: theme.colors.background,
+    backgroundColor: PAGE_GREY,
   },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
