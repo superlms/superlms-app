@@ -186,14 +186,27 @@ export const OutlinedPasswordField = forwardRef<TextInput, {
 }>(({ label, required, hint, error, ...props }, ref) => {
   const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
+  const web = useSiteLook();
+  const filled = !!props.value;
 
   return (
     <View style={s.field}>
-      <View style={[s.box, s.boxRow, focused && s.boxFocused, !!error && s.boxError]}>
+      <View
+        style={[
+          s.box,
+          s.boxRow,
+          web && w.box,
+          web && filled && w.boxOn,
+          focused && (web ? w.boxOn : s.boxFocused),
+          !!error && (web ? w.boxError : s.boxError),
+        ]}
+      >
         <TextInput
           ref={ref}
-          style={[s.input, s.inputFill]}
-          placeholderTextColor={theme.colors.textMuted + 'B3'}
+          style={[s.input, s.inputFill, web && w.input]}
+          placeholderTextColor={web ? SITE.hint : theme.colors.textMuted + 'B3'}
+          selectionColor={web ? SITE.teal : undefined}
+          cursorColor={web ? SITE.teal : undefined}
           secureTextEntry={!shown}
           autoCapitalize="none"
           autoCorrect={false}
@@ -217,12 +230,20 @@ export const OutlinedPasswordField = forwardRef<TextInput, {
             iconSet="Ionicons"
             iconName={shown ? 'eye-off-outline' : 'eye-outline'}
             size={18}
-            color={focused ? theme.colors.primary : theme.colors.textMuted}
+            color={
+              web
+                ? focused || filled ? SITE.teal700 : SITE.hint
+                : focused ? theme.colors.primary : theme.colors.textMuted
+            }
           />
         </TouchableOpacity>
       </View>
-      <BorderLabel text={label} required={required} focused={focused} error={!!error} />
-      {error ? <Text style={s.error}>{error}</Text> : !!hint && <Text style={s.hint}>{hint}</Text>}
+      <BorderLabel text={label} required={required} focused={focused} filled={filled} error={!!error} />
+      {error ? (
+        <Text style={[s.error, web && w.error]}>{error}</Text>
+      ) : (
+        !!hint && <Text style={[s.hint, web && w.hint]}>{hint}</Text>
+      )}
     </View>
   );
 });

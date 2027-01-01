@@ -1,30 +1,29 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Switch,
-  View,
-} from 'react-native';
+import { ScrollView, Switch } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
 import { Biometrics } from '../../utils/biometrics';
-import { DocHeader } from '../more/docUi';
-import { MenuRow, MenuRowSkeleton, menuStyles } from '../more/menuUi';
 import { AppAlert } from '../../components/AppDialog';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SITE, SitePage } from '../more/siteLook';
+import { SettingGroup, SettingRow, SettingsSkeleton, settingStyles } from './settingLook';
 // The same key the notification display checks before showing a banner.
 import { NOTIFICATIONS_ENABLED_KEY as NOTIFICATIONS_KEY } from '../../notifications/service';
 
-// The rows in page order, for the skeleton: two switches, then a sub-screen.
-const SKELETON_ROWS: ('switch' | 'chevron')[] = ['switch', 'switch', 'chevron'];
-
 /**
- * Settings — a plain list like Exams and the More hub: each entry an icon, its
- * name and a few words on what it does (kept to one line), with a Switch
- * (toggles) or a chevron (sub-screens) on the right.
+ * Settings (student, teacher and admin), listed as Notifications are: rows
+ * straight on the page under small headings, a line between them, each with a
+ * Switch (toggles) or an arrow (sub-screens) at its end.
  */
+
+// One teal for every switch.
+const SWITCH_COLORS = {
+  trackColor: { false: SITE.line, true: SITE.teal },
+  thumbColor: SITE.white,
+  ios_backgroundColor: SITE.line,
+};
 
 const SettingsScreen = () => {
   const navigation = useNavigation<any>();
@@ -108,76 +107,62 @@ const SettingsScreen = () => {
     await AsyncStorage.setItem(NOTIFICATIONS_KEY, next ? '1' : '0');
   };
 
-  // One brand tint for every switch.
-  const switchColors = {
-    trackColor: { false: theme.colors.border, true: theme.colors.primary },
-    thumbColor: theme.colors.white,
-    ios_backgroundColor: theme.colors.border,
-  };
-
   return (
-    <View style={s.root}>
-      <DocHeader title="Settings" onBackPress={() => navigation.goBack()} />
+    <SitePage>
+      <AttendanceHeader title="Settings" onBack={() => navigation.goBack()} />
 
       {loading ? (
-        <View style={menuStyles.list}>
-          {SKELETON_ROWS.map((trailing, i) => (
-            <MenuRowSkeleton
-              key={i}
-              index={i}
-              trailing={trailing}
-              isLast={i === SKELETON_ROWS.length - 1}
-            />
-          ))}
-        </View>
+        <SettingsSkeleton />
       ) : (
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={menuStyles.list}
+          contentContainerStyle={settingStyles.list}
           refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
-          <MenuRow
-            icon="notifications-outline"
-            title="Notifications"
-            description="Homework & exam alerts"
-            trailing={
-              <Switch value={notifEnabled} onValueChange={onNotifToggle} {...switchColors} />
-            }
-          />
+          <SettingGroup title="Alerts">
+            <SettingRow
+              icon="notifications-outline"
+              title="Notifications"
+              description="Homework & exam alerts"
+              first
+              trailing={
+                <Switch
+                  value={notifEnabled}
+                  onValueChange={onNotifToggle}
+                  accessibilityLabel="Notifications"
+                  {...SWITCH_COLORS}
+                />
+              }
+            />
+          </SettingGroup>
 
-          <MenuRow
-            icon="finger-print-outline"
-            title="Biometric Unlock"
-            description={bioAvailable ? 'Fingerprint or face' : 'Not set up on this phone'}
-            trailing={
-              <Switch
-                value={bioPending ?? bioEnabled}
-                onValueChange={onBioToggle}
-                disabled={!bioAvailable && !bioEnabled}
-                {...switchColors}
-              />
-            }
-          />
-
-          <MenuRow
-            icon="lock-closed-outline"
-            title="Change Password"
-            description="Update your password"
-            onPress={() => navigation.navigate('ChangePassword')}
-            isLast
-          />
+          <SettingGroup title="Security">
+            <SettingRow
+              icon="finger-print-outline"
+              title="Biometric Unlock"
+              description={bioAvailable ? 'Fingerprint or face' : 'Not set up on this phone'}
+              first
+              trailing={
+                <Switch
+                  value={bioPending ?? bioEnabled}
+                  onValueChange={onBioToggle}
+                  disabled={!bioAvailable && !bioEnabled}
+                  accessibilityLabel="Biometric Unlock"
+                  {...SWITCH_COLORS}
+                />
+              }
+            />
+            <SettingRow
+              icon="lock-closed-outline"
+              title="Change Password"
+              description="Update your password"
+              onPress={() => navigation.navigate('ChangePassword')}
+            />
+          </SettingGroup>
         </ScrollView>
       )}
-    </View>
+    </SitePage>
   );
 };
 
 export default SettingsScreen;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

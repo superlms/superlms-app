@@ -4,13 +4,13 @@ import Animated from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import VectorIcon from '../../components/VectorIcon';
 import { useKeyboardLiftStyle } from '../../hooks/useKeyboardLift';
-import { theme, onThemeChange } from '../../utils/theme';
 import { updatePassword } from '../../api/authApi';
-import { DocHeader } from '../more/docUi';
+import { FONT_HEADING } from '../../utils/appFont';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SITE, SitePage } from '../more/siteLook';
 import { AppDialog } from '../../components/AppDialog';
 import { useRevealFocused } from '../admin/adminProfileUi';
 import {
-  FormHeading,
   OutlinedPasswordField,
   PasswordBox,
   PasswordWrong,
@@ -20,16 +20,12 @@ import {
 } from '../teacherStudents/outlinedFormUi';
 
 /**
- * Change Password, drawn as Add Student is: each box an outline with its name
- * in the top border (and an eye to show what was typed), a quiet heading over
- * each block, and Change Password at the foot, above the keyboard. A box the
- * save stops at turns red with what is wrong under it, one at a time, until
- * it is typed in again.
+ * Change Password in the website's look: each box a pill with its name in the
+ * border (and an eye to show what was typed), teal once filled, a heading over
+ * each part and a line between them, and Change Password at the foot, above the
+ * keyboard. A box the save stops at turns red with what is wrong under it, one
+ * at a time, until it is typed in again.
  */
-
-// A met rule's tick and text: a deeper green than the theme's success colour,
-// which is too light to read as text on white.
-const MET = '#15803D';
 
 // Mirrors the backend update-password validation rules so the checklist
 // and the API accept exactly the same passwords.
@@ -103,11 +99,11 @@ const ChangePasswordScreen = () => {
   const matches = newPass === confirm;
 
   return (
-    <View style={s.root}>
-      <DocHeader title="Change Password" />
+    <SitePage>
+      <AttendanceHeader title="Change Password" onBack={() => navigation.goBack()} />
       <Animated.View style={[s.flex, lift]}>
         <ScrollView ref={scrollRef} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false} {...scrollProps}>
-          <FormHeading title="Current" first />
+          <Text style={s.heading}>Current</Text>
           <OutlinedPasswordField
             ref={currentRef}
             required
@@ -120,7 +116,8 @@ const ChangePasswordScreen = () => {
             onSubmitEditing={() => nextRef.current?.focus()}
           />
 
-          <FormHeading title="New" />
+          <View style={s.rule} />
+          <Text style={s.heading}>New</Text>
           <OutlinedPasswordField
             ref={nextRef}
             required
@@ -152,9 +149,9 @@ const ChangePasswordScreen = () => {
                 <View key={rule.label} style={s.ruleRow}>
                   <VectorIcon
                     iconSet="Ionicons"
-                    iconName={met ? 'checkmark' : 'ellipse-outline'}
-                    size={14}
-                    color={met ? MET : theme.colors.textSecondary}
+                    iconName={met ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={16}
+                    color={met ? SITE.teal : SITE.hint}
                   />
                   <Text style={[s.ruleText, met && s.ruleTextMet]}>{rule.label}</Text>
                 </View>
@@ -164,9 +161,9 @@ const ChangePasswordScreen = () => {
               <View style={s.ruleRow}>
                 <VectorIcon
                   iconSet="Ionicons"
-                  iconName={matches ? 'checkmark' : 'close'}
-                  size={14}
-                  color={matches ? MET : theme.colors.danger}
+                  iconName={matches ? 'checkmark-circle' : 'close-circle'}
+                  size={16}
+                  color={matches ? SITE.teal : SITE.red}
                 />
                 <Text style={[s.ruleText, matches ? s.ruleTextMet : s.ruleTextFail]}>Passwords match</Text>
               </View>
@@ -208,40 +205,44 @@ const ChangePasswordScreen = () => {
         ]}
         onRequestClose={() => navigation.goBack()}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default ChangePasswordScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
+const s = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { paddingHorizontal: 20, paddingTop: 8 },
+  scroll: { paddingHorizontal: 20, paddingTop: 16 },
   tail: { height: 24 },
 
+  heading: {
+    fontFamily: FONT_HEADING,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    color: SITE.ink,
+  },
+  rule: { height: 1, marginTop: 20, marginBottom: 16, backgroundColor: SITE.edge },
+
   // Rules
-  rules: { gap: 6, marginTop: 18 },
+  rules: { gap: 7, marginTop: 18, marginLeft: 4 },
   ruleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  // Unmet rules in the secondary text colour (not the faint muted one)
-  ruleText: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 18 },
-  ruleTextMet: { color: MET },
-  ruleTextFail: { color: theme.colors.danger },
+  ruleText: { fontSize: 13, lineHeight: 18, color: SITE.muted },
+  ruleTextMet: { color: SITE.teal700 },
+  ruleTextFail: { color: SITE.red },
 
   // Error
-  errorText: { fontSize: 13, color: theme.colors.danger, lineHeight: 18, marginTop: 16 },
+  errorText: { marginTop: 16, fontSize: 13, lineHeight: 18, color: SITE.red },
 
   // Save, at the foot (the app's root keeps clear of the phone's own bar below)
   footer: {
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
+    borderTopWidth: 1,
+    borderTopColor: SITE.edge,
+    backgroundColor: SITE.white,
   },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
