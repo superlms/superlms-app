@@ -7,17 +7,20 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { AppAlert } from '../../components/AppDialog';
 import { useFocusLoad } from '../../hooks/useRefresh';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader, DocNoData } from '../more/docUi';
+import { FONT_HEADING } from '../../utils/appFont';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { ROSE, ROSE_FILL, ROW_LINE } from '../fees/feesLook';
+import { DocNoData } from '../more/docUi';
+import { SITE, SitePage } from '../more/siteLook';
+import { SubjectIcon } from '../subjects/subjectIcon';
+import { SubjectsError, subjectStyles as look } from '../subjects/SubjectsScreen';
 import {
   getMarksSheet,
   saveMarksSheet,
@@ -29,10 +32,13 @@ import {
 import type { Exam } from '../exam/examData';
 import { Words } from '../exam/examUi';
 import { marksClassLabel } from './MarksClassesScreen';
+import { MarksBar, MarksFigures, type MarksFigure } from './marksLook';
 import SavingButton, { afterTick, saveStateOf, useSavedFlash } from '../../components/SavingButton';
 
 /**
- * Upload Marks, step three: one class's students for one exam and subject.
+ * Marks, step three: one class's students for one exam and subject, in the
+ * website's look — the class and its figures in one card, the students in
+ * another.
  *
  * Until marks are saved the screen is the entry sheet — roll number, name and
  * admission number, a box for the marks and the exam's total. Once saved it
@@ -145,7 +151,7 @@ const SavedRow = ({
       </Words>
     </View>
     <View style={s.body}>
-      <Words skeleton={skeleton} style={s.name} numberOfLines={1}>
+      <Words skeleton={skeleton} style={s.name} numberOfLines={2}>
         {st.name}
       </Words>
       <Words skeleton={skeleton} style={s.meta} numberOfLines={1}>
@@ -158,9 +164,11 @@ const SavedRow = ({
           Not added
         </Words>
       ) : st.is_absent ? (
-        <Words skeleton={skeleton} style={s.absent}>
-          Absent
-        </Words>
+        <View style={!skeleton && s.absentPill}>
+          <Words skeleton={skeleton} style={s.absent}>
+            Absent
+          </Words>
+        </View>
       ) : (
         <>
           <Words skeleton={skeleton} style={s.score}>
@@ -326,51 +334,45 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
     submit();
   };
 
-  // Exam, class and subject, then the totals.
-  const renderIntro = (v: MarksSheet, skeleton: boolean) => (
-    <View style={s.intro}>
-      <Words skeleton={skeleton} style={s.introTitle} numberOfLines={1}>
-        {cls.subject_name} · {marksClassLabel(cls)}
-      </Words>
-      <Words skeleton={skeleton} style={s.meta} numberOfLines={1}>
-        {v.exam.name}
-      </Words>
-      <View style={s.totals}>
-        <Words skeleton={skeleton} style={s.total}>
-          Total marks <Text style={s.totalNum}>{fmt(total)}</Text>
-        </Words>
-        {editing ? (
-          <Words skeleton={skeleton} style={s.total}>
-            Entered{' '}
-            <Text style={[s.totalNum, s.accent]}>
-              {entered} of {students.length}
-            </Text>
-          </Words>
-        ) : (
-          <>
-            <Words skeleton={skeleton} style={s.total}>
-              Added <Text style={[s.totalNum, s.accent]}>{summary.added}</Text>
+  // Class, subject and exam, then the figures.
+  const renderIntro = (v: MarksSheet, skeleton: boolean) => {
+    const figures: MarksFigure[] = [{ label: 'Total marks', value: fmt(total) }];
+    if (editing) {
+      figures.push({ label: 'Entered', value: `${entered}`, tone: 'teal' }, { label: 'Left', value: `${blank}` });
+    } else {
+      figures.push({ label: 'Added', value: `${summary.added}`, tone: 'teal' });
+      if (summary.absent > 0) figures.push({ label: 'Absent', value: `${summary.absent}`, tone: 'rose' });
+      if (summary.average !== null) figures.push({ label: 'Average', value: summary.average });
+    }
+    return (
+      <View style={[look.card, s.intro]}>
+        <View style={s.introTop}>
+          {skeleton ? <Skeleton width={46} height={46} radius={10} /> : <SubjectIcon image={cls.subject_image} size={46} />}
+          <View style={s.body}>
+            <Words skeleton={skeleton} style={s.introTitle} numberOfLines={1}>
+              {cls.subject_name}
             </Words>
-            {summary.absent > 0 && (
-              <Words skeleton={skeleton} style={s.total}>
-                Absent <Text style={[s.totalNum, s.danger]}>{summary.absent}</Text>
-              </Words>
+            <Words skeleton={skeleton} style={s.meta} numberOfLines={1}>
+              {marksClassLabel(cls)} · {v.exam.name}
+            </Words>
+          </View>
+        </View>
+        <MarksFigures items={figures} skeleton={skeleton} />
+        {editing && (
+          <View style={s.progress}>
+            {skeleton ? (
+              <Skeleton width="100%" height={6} radius={4} />
+            ) : (
+              <MarksBar part={entered} of={students.length} />
             )}
-            {summary.average !== null && (
-              <Words skeleton={skeleton} style={s.total}>
-                Average <Text style={s.totalNum}>{summary.average}</Text>
-              </Words>
-            )}
-          </>
+            <Words skeleton={skeleton} style={s.hint}>
+              Students left blank will be marked absent.
+            </Words>
+          </View>
         )}
       </View>
-      {editing && (
-        <Words skeleton={skeleton} style={s.hint}>
-          Students left blank will be marked absent.
-        </Words>
-      )}
-    </View>
-  );
+    );
+  };
 
   const renderColumns = (skeleton: boolean) => (
     <View style={s.columns}>
@@ -402,7 +404,7 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
           </Words>
         </View>
         <View style={s.body}>
-          <Words skeleton={skeleton} style={s.name} numberOfLines={1}>
+          <Words skeleton={skeleton} style={s.name} numberOfLines={2}>
             {st.name}
           </Words>
           <Words skeleton={skeleton} style={s.meta} numberOfLines={1}>
@@ -411,7 +413,7 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
         </View>
         <View style={s.markCol}>
           {skeleton ? (
-            <Skeleton width={60} height={38} radius={theme.radius.sm} />
+            <Skeleton width={62} height={42} radius={13} />
           ) : (
             <TextInput
               ref={r => {
@@ -421,7 +423,7 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
               value={value}
               onChangeText={t => setMark(st.student_detail_id, t)}
               placeholder="—"
-              placeholderTextColor={theme.colors.textMuted}
+              placeholderTextColor={SITE.hint}
               keyboardType="decimal-pad"
               maxLength={6}
               returnKeyType={i < students.length - 1 ? 'next' : 'done'}
@@ -444,7 +446,7 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
     if (students.length === 0) {
       return (
         <ScrollView
-          contentContainerStyle={s.fillGrow}
+          contentContainerStyle={look.scrollEmpty}
           refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
         >
           <DocNoData
@@ -460,22 +462,24 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
     if (!editing) {
       return (
         <ScrollView
-          contentContainerStyle={s.list}
+          contentContainerStyle={look.scroll}
           showsVerticalScrollIndicator={false}
           // The skeleton stands in for the spinner.
           refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
         >
           {renderIntro(v, skeleton)}
-          {renderColumns(skeleton)}
-          {students.map((st, i) => (
-            <SavedRow
-              key={st.student_detail_id}
-              st={st}
-              total={total}
-              isLast={i === students.length - 1}
-              skeleton={skeleton}
-            />
-          ))}
+          <View style={[look.card, s.sheet]}>
+            {renderColumns(skeleton)}
+            {students.map((st, i) => (
+              <SavedRow
+                key={st.student_detail_id}
+                st={st}
+                total={total}
+                isLast={i === students.length - 1}
+                skeleton={skeleton}
+              />
+            ))}
+          </View>
         </ScrollView>
       );
     }
@@ -483,14 +487,16 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
     // Typed marks are not thrown away by a pull to refresh.
     return (
       <ScrollView
-        contentContainerStyle={s.list}
+        contentContainerStyle={look.scroll}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         scrollEnabled={!skeleton}
       >
         {renderIntro(v, skeleton)}
-        {renderColumns(skeleton)}
-        {students.map((st, i) => renderEntryRow(st, i, skeleton))}
+        <View style={[look.card, s.sheet]}>
+          {renderColumns(skeleton)}
+          {students.map((st, i) => renderEntryRow(st, i, skeleton))}
+        </View>
 
         <View style={s.footer}>
           <Words skeleton={skeleton} style={s.footerHint}>
@@ -499,11 +505,11 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
               : 'Every student has marks'}
           </Words>
           {skeleton ? (
-            <Skeleton width="100%" height={48} radius={theme.radius.md} />
+            <Skeleton width="100%" height={50} radius={25} />
           ) : (
             <SavingButton
               state={saveStateOf(saving, saved)}
-              label="Save Marks"
+              label="Save marks"
               busyLabel="Saving marks"
               doneLabel="Marks saved"
               onPress={save}
@@ -520,15 +526,7 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
     if (loading && view) return renderPage(view, true);
 
     if (!sheet) {
-      return (
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error ?? 'Something went wrong. Please try again.'}</Text>
-          <TouchableOpacity onPress={reload} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
-      );
+      return <SubjectsError message={error ?? 'Something went wrong. Please try again.'} onRetry={reload} />;
     }
 
     return renderPage(sheet, false);
@@ -537,104 +535,98 @@ const MarksSheetScreen = ({ navigation, route }: any) => {
   const canEdit = !editing && !!sheet && !loading && students.length > 0;
 
   return (
-    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <DocHeader
-        title={editing || !view ? 'Upload Marks' : 'Marks'}
-        onBackPress={() => navigation.goBack()}
-        rightIcon={canEdit ? 'create-outline' : undefined}
-        onRightPress={canEdit ? () => navigation.push('MarksSheet', { exam, cls, edit: true }) : undefined}
-      />
-      <View style={s.fill}>{renderBody()}</View>
-    </KeyboardAvoidingView>
+    <SitePage>
+      <KeyboardAvoidingView style={look.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <AttendanceHeader
+          title={edit ? 'Edit marks' : 'Marks'}
+          onBack={() => navigation.goBack()}
+          right={
+            canEdit
+              ? {
+                  icon: 'create-outline',
+                  label: 'Edit marks',
+                  size: 18,
+                  onPress: () => navigation.push('MarksSheet', { exam, cls, edit: true }),
+                }
+              : undefined
+          }
+        />
+        <View style={look.fill}>{renderBody()}</View>
+      </KeyboardAvoidingView>
+    </SitePage>
   );
 };
 
 export default MarksSheetScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  fill: { flex: 1 },
-  fillGrow: { flexGrow: 1 },
-  list: { paddingHorizontal: 20, paddingBottom: 40 },
+const s = StyleSheet.create({
+  // Class, subject and exam, and the figures
+  intro: { padding: 16, gap: 14 },
+  introTop: { flexDirection: 'row', alignItems: 'center', gap: 13 },
+  introTitle: {
+    fontFamily: FONT_HEADING,
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    color: SITE.ink,
+  },
+  progress: { gap: 8 },
+  hint: { fontSize: 12.5, lineHeight: 17, color: SITE.muted },
 
-  // Exam, class, totals
-  intro: { paddingTop: 16, paddingBottom: 14, gap: 3 },
-  introTitle: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  totals: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 6 },
-  total: { fontSize: 13, color: theme.colors.textSecondary },
-  totalNum: { fontWeight: '600', color: theme.colors.textPrimary },
-  accent: { color: theme.colors.primary },
-  danger: { color: theme.colors.danger },
-  hint: { fontSize: 12, color: theme.colors.textMuted, marginTop: 6 },
-
-  // Column headings
+  // The students, under their column headings
+  sheet: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4 },
   columns: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 8,
-    borderTopWidth: 1,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: ROW_LINE,
   },
-  column: { fontSize: 12, fontWeight: '500', color: theme.colors.textMuted },
-
-  // Row
+  column: { fontSize: 12, fontWeight: '600', color: SITE.muted },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: ROW_LINE },
   roll: { width: 32 },
-  rollText: { fontSize: 13, color: theme.colors.textMuted },
-  body: { flex: 1, gap: 3 },
-  name: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  meta: { fontSize: 13, color: theme.colors.textSecondary },
+  rollText: { fontSize: 13, fontWeight: '600', color: SITE.teal700 },
+  body: { flex: 1, gap: 2 },
+  name: { fontSize: 14.5, lineHeight: 20, fontWeight: '600', color: SITE.ink },
+  meta: { fontSize: 12.5, lineHeight: 17, color: SITE.muted },
 
   // Entry
-  markCol: { width: 106, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  markCol: { width: 108, flexDirection: 'row', alignItems: 'center', gap: 6 },
   // Over the box: the column less the "/ 50" beside it
-  markHead: { width: 106, paddingRight: 46, alignItems: 'center' },
+  markHead: { width: 108, paddingRight: 46, alignItems: 'center' },
   input: {
-    width: 60,
-    height: 38,
-    borderRadius: theme.radius.sm,
+    width: 62,
+    height: 42,
+    borderRadius: 13,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
     textAlign: 'center',
     fontSize: 15,
-    fontWeight: '600',
-    color: theme.colors.textPrimary,
+    fontWeight: '700',
+    color: SITE.ink,
     paddingVertical: 0,
   },
-  inputFilled: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight },
+  inputFilled: { borderColor: SITE.teal, backgroundColor: SITE.teal50, color: SITE.teal700 },
   outOfBox: { width: 40 },
-  outOfInput: { fontSize: 13, color: theme.colors.textMuted },
+  outOfInput: { fontSize: 13, color: SITE.muted },
 
   // Saved
   result: { width: 96, alignItems: 'flex-end', gap: 2 },
-  score: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary },
-  outOf: { fontSize: 13, fontWeight: '400', color: theme.colors.textMuted },
-  grade: { fontSize: 12, color: theme.colors.textSecondary },
-  absent: { fontSize: 13, fontWeight: '600', color: theme.colors.danger },
-  notAdded: { fontSize: 13, color: theme.colors.textMuted },
+  score: { fontFamily: FONT_HEADING, fontSize: 15.5, lineHeight: 20, fontWeight: '800', color: SITE.ink },
+  outOf: { fontSize: 12.5, fontWeight: '600', color: SITE.muted },
+  grade: { fontSize: 12, lineHeight: 16, color: SITE.muted },
+  absentPill: { paddingHorizontal: 11, paddingVertical: 4, borderRadius: 999, backgroundColor: ROSE_FILL },
+  absent: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: ROSE },
+  notAdded: { fontSize: 12.5, color: SITE.muted },
 
   // Save, after the last student
-  footer: { marginTop: 24, gap: 10 },
-  footerHint: { fontSize: 13, color: theme.colors.textMuted, textAlign: 'center' },
-  saveBtn: {
-    height: 48,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  footer: { marginTop: 4, gap: 12 },
+  footerHint: { fontSize: 13, lineHeight: 18, color: SITE.muted, textAlign: 'center' },
+  saveBtn: { height: 50, borderRadius: 999, backgroundColor: SITE.teal },
   saveOff: { opacity: 0.45 },
-  saveText: { fontSize: 15, fontWeight: '600', color: theme.colors.white },
-
-  // Error
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+  saveText: { fontSize: 15, fontWeight: '700', color: SITE.white },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

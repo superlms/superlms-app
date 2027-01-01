@@ -39,11 +39,11 @@ export const marksLabel = (total?: number | string | null): string | null => {
 };
 
 // "2026-27" and "2026-2027" are the same academic year; both key on 2026.
-const yearKey = (y: string) => /\d{4}/.exec(y)?.[0] ?? y;
+export const yearKey = (y: string) => /\d{4}/.exec(y)?.[0] ?? y;
 
 // "2026-02-03" or "2026-02-03T00:00:00Z" → that calendar day. Only the date
 // part is read, so a UTC timestamp can never slide onto the neighbouring day.
-const dayOf = (iso?: string | null): moment.Moment | null => {
+export const dayOf = (iso?: string | null): moment.Moment | null => {
   if (!iso) return null;
   const d = moment(iso.slice(0, 10), 'YYYY-MM-DD', true);
   return d.isValid() ? d : null;
@@ -88,7 +88,7 @@ export const examWhen = (exam: Exam): string | null => {
   return null;
 };
 
-const STATUS_ORDER: ExamStatus[] = ['Ongoing', 'Upcoming', 'Completed'];
+export const STATUS_ORDER: ExamStatus[] = ['Ongoing', 'Upcoming', 'Completed'];
 
 // Under way first, then whatever starts soonest, then whatever finished most
 // recently. An exam without dates goes to the end of its group.
@@ -104,6 +104,25 @@ export const sortExams = (list: Exam[]): Exam[] =>
     const asc = ka < kb ? -1 : 1;
     return a.status === 'Completed' ? -asc : asc;
   });
+
+// Term and type, minus anything that only repeats the exam's own name, then
+// what the exam is out of: "Term 1 · Unit Test · 25 marks".
+export const examMeta = (exam: Exam, showYear?: boolean): string => {
+  const seen = new Set([exam.name.trim().toLowerCase()]);
+  return [
+    humanize(exam.term),
+    humanize(exam.type),
+    showYear ? exam.academicYear : null,
+    marksLabel(exam.totalMarks),
+  ]
+    .filter((v): v is string => {
+      const key = (v ?? '').trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .join(' · ');
+};
 
 // Words as they read, or — in a skeleton — bars as long as their own lines.
 export const Words = ({
@@ -159,22 +178,7 @@ export const ExamRow = ({
   const done = exam.status === 'Completed';
   const when = examWhen(exam);
 
-  // Term and type, minus anything that only repeats the exam's own name, then
-  // what the exam is out of.
-  const seen = new Set([exam.name.trim().toLowerCase()]);
-  const meta = [
-    humanize(exam.term),
-    humanize(exam.type),
-    showYear ? exam.academicYear : null,
-    marksLabel(exam.totalMarks),
-  ]
-    .filter((v): v is string => {
-      const key = (v ?? '').trim().toLowerCase();
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .join(' · ');
+  const meta = examMeta(exam, showYear);
 
   return (
     <View style={[!isLast && s.rowDivider]}>
@@ -326,7 +330,7 @@ export const examsToDraw = (loaded: boolean, exams: Exam[], last: Exam[] | null 
 type Tab = ExamStatus | 'All';
 
 // A search field only earns its row once there is a list to hunt through.
-const SEARCH_FROM = 8;
+export const SEARCH_FROM = 8;
 
 export const ExamList = ({
   exams,

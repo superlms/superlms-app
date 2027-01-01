@@ -51,7 +51,6 @@ import TeacherExamMainScreen from '../screens/exam/TeacherExamMainScreen';
 import PerformanceScreen from '../screens/performance/PerformanceScreen';
 import AnalyticsScreen from '../screens/analytics/AnalyticsScreen';
 import IDCardScreen from '../screens/idCard/IDCardScreen';
-import UploadCopyScreen from '../screens/teacherUpload/UploadCopyScreen';
 import UploadMarksScreen from '../screens/teacherUpload/UploadMarksScreen';
 import TeacherSalariesScreen from '../screens/salaries/TeacherSalariesScreen';
 import StudentComplaintsScreen from '../screens/complaints/StudentComplaintsScreen';
@@ -99,8 +98,7 @@ const ITEM = {
   chats: { name: 'Chats', label: 'Chats', icon: 'chatbubbles-outline' },
   exams: { name: 'Exams', label: 'Exams', icon: 'school-outline' },
   performance: { name: 'Performance', label: 'Performance', icon: 'speedometer-outline' },
-  uploadMarks: { name: 'UploadMarks', label: 'Upload Marks', icon: 'cloud-upload-outline' },
-  uploadCopy: { name: 'UploadCopy', label: 'Upload Copy', icon: 'document-attach-outline' },
+  uploadMarks: { name: 'UploadMarks', label: 'Marks', icon: 'ribbon-outline' },
   contact: { name: 'ContactSchool', label: 'Contact School', icon: 'call-outline' },
   settings: { name: 'Settings', label: 'Settings', icon: 'settings-outline' },
   more: { name: 'More', label: 'More', icon: 'ellipsis-horizontal-outline', iconSize: 26 },
@@ -133,8 +131,8 @@ const STUDENT_MENU: MenuItem[] = [
   ITEM.more,
 ];
 
-// The teacher's order (user's ask of 2026-11-28). Upload Copy lives at the
-// top of More now, and a teacher has no ID Card.
+// The teacher's order (user's ask of 2026-11-28). Upload Copy is not
+// here: it lives at the top of More. A teacher has no ID Card.
 const TEACHER_MENU: MenuItem[] = [
   ITEM.dashboard,
   ITEM.analytics,
@@ -431,12 +429,7 @@ const DrawerNavigator = ({ route }: any) => {
       <Drawer.Screen
         name="UploadMarks"
         component={UploadMarksScreen}
-        initialParams={{ title: 'Upload Marks' }}
-      />
-      <Drawer.Screen
-        name="UploadCopy"
-        component={UploadCopyScreen}
-        initialParams={{ title: 'Upload Copy' }}
+        initialParams={{ title: 'Marks' }}
       />
       <Drawer.Screen name="Salaries" component={TeacherSalariesScreen} />
       <Drawer.Screen name="Complaints" component={StudentComplaintsScreen} />

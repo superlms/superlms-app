@@ -68,7 +68,7 @@ const CATEGORIES: Category[] = [
       { label: 'Report Card', icon: 'ribbon-outline', route: 'ReportCardScreen', roles: ['student'] },
       { label: 'Performance', icon: 'trending-up-outline', route: 'PerformanceScreen', roles: ['student'] },
       { label: 'Upload Copy', icon: 'cloud-upload-outline', route: 'UploadCopyScreen', roles: ['teacher'] },
-      { label: 'Upload Marks', icon: 'document-text-outline', route: 'UploadMarksScreen', roles: ['teacher'] },
+      { label: 'Marks', icon: 'ribbon-outline', route: 'UploadMarksScreen', roles: ['teacher'] },
     ],
   },
   {

@@ -1,39 +1,32 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader } from '../more/docUi';
-import { ExamList } from '../exam/examUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
 import { useExamList } from '../exam/useExamList';
+import { SitePage } from '../more/siteLook';
+import { MarksExamList } from './marksLook';
 
 /**
- * Upload Marks, step one: the exams, listed as on the Exams screen. An exam
- * opens onto the classes the teacher teaches (MarksClasses), and a class onto
- * its students' marks (MarksSheet).
+ * Marks, step one: the exams, in the website's look. An exam opens onto the
+ * classes the teacher teaches (MarksClasses), and a class onto its students'
+ * marks (MarksSheet).
  */
 
-const TITLE = 'Upload Marks';
-
 const UploadMarksScreen = ({ navigation }: any) => {
-  const list = useExamList('upload-marks');
+  const { exams, loading, error, onRefresh, onRetry, drawn } = useExamList('upload-marks');
 
   return (
-    <View style={s.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
-      <ExamList
-        {...list}
+    <SitePage>
+      <AttendanceHeader title="Marks" onBack={() => navigation.goBack()} />
+      <MarksExamList
+        exams={exams}
+        loading={loading}
+        error={error}
+        onRefresh={onRefresh}
+        onRetry={onRetry}
+        drawn={drawn}
         onPressExam={exam => navigation.navigate('MarksClasses', { exam })}
-        emptySubtitle="Exams set for the classes and subjects you teach will appear here."
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default UploadMarksScreen;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
