@@ -3,8 +3,8 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import VectorIcon from '../../components/VectorIcon';
-import { DocHeader } from '../more/docUi';
-import { theme, onThemeChange } from '../../utils/theme';
+import { MorePage } from '../more/moreLook';
+import { SITE } from '../more/siteLook';
 import { fileUri, readTextFile } from './chatFiles';
 
 /**
@@ -131,18 +131,17 @@ const ChatMediaScreen = ({ navigation, route }: any) => {
   const failed = !path || error;
 
   return (
-    <View style={s.root}>
-      <DocHeader title={name} onBackPress={() => navigation.goBack()} />
+    <MorePage title={name} onBack={() => navigation.goBack()}>
 
       {failed ? (
         <View style={s.center}>
-          <VectorIcon iconSet="Ionicons" iconName="document-outline" size={32} color={theme.colors.textMuted} />
+          <VectorIcon iconSet="Ionicons" iconName="document-outline" size={32} color={SITE.teal} />
           <Text style={s.stateText}>{error ?? 'This file is not on this phone.'}</Text>
         </View>
       ) : kind === 'text' ? (
         text === null ? (
           <View style={s.center}>
-            <ActivityIndicator size="small" color={theme.colors.primary} />
+            <ActivityIndicator size="small" color={SITE.teal} />
           </View>
         ) : (
           <ScrollView contentContainerStyle={s.textWrap}>
@@ -156,25 +155,20 @@ const ChatMediaScreen = ({ navigation, route }: any) => {
           <ZoomImage uri={fileUri(path)} onError={() => setError('Couldn’t open this photo.')} />
         </View>
       )}
-    </View>
+    </MorePage>
   );
 };
 
 export default ChatMediaScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
+const s = StyleSheet.create({
   // Photos on white, as every preview of the app, under its own header
-  stage: { flex: 1, backgroundColor: theme.colors.white, overflow: 'hidden' },
+  stage: { flex: 1, backgroundColor: SITE.white, overflow: 'hidden' },
   fill: { flex: 1, width: '100%' },
 
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 },
-  stateText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
+  stateText: { fontSize: 14, color: SITE.muted, textAlign: 'center', lineHeight: 20 },
 
   textWrap: { padding: 20 },
-  text: { fontSize: 14, lineHeight: 21, color: theme.colors.textPrimary },
+  text: { fontSize: 14, lineHeight: 22, color: SITE.text },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

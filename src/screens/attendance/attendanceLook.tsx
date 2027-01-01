@@ -8,9 +8,21 @@ import { SITE } from '../more/siteLook';
 /** What a student's Attendance and its Analytics share, in the sign-in screens' look. */
 
 // The round button at either end of the header, as the sign-in screens' back.
-const RoundButton = ({ icon, size, label, onPress }: { icon: string; size: number; label: string; onPress: () => void }) => (
+export const RoundButton = ({
+  icon,
+  size,
+  label,
+  color = SITE.teal700,
+  onPress,
+}: {
+  icon: string;
+  size: number;
+  label?: string;
+  color?: string;
+  onPress: () => void;
+}) => (
   <TouchableOpacity style={s.round} activeOpacity={0.8} hitSlop={8} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
-    <VectorIcon iconSet="Ionicons" iconName={icon} size={size} color={SITE.teal700} />
+    <VectorIcon iconSet="Ionicons" iconName={icon} size={size} color={color} />
   </TouchableOpacity>
 );
 

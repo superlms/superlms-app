@@ -2,22 +2,21 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Platform,
   StyleSheet,
   Text,
-  TextInput,
   ToastAndroid,
   TouchableOpacity,
   View,
 } from 'react-native';
 
-import Header from '../../components/Header';
 import VectorIcon from '../../components/VectorIcon';
-import { Skeleton } from '../../components/Skeleton';
 import { AppAlert } from '../../components/AppDialog';
-import { theme, onThemeChange } from '../../utils/theme';
+import { HEADER_LINE } from '../../utils/theme';
 import { DocNoData } from '../more/docUi';
+import { MorePage, MoreSearch } from '../more/moreLook';
+import { SITE } from '../more/siteLook';
+import { SubjectsError } from '../subjects/SubjectsScreen';
 import {
   type ChatContact,
   chatErrorMessage,
@@ -27,6 +26,7 @@ import {
   sendChatMessage,
 } from '../../api/chatApi';
 import { fileUri, keepSentFile } from './chatFiles';
+import { chatStyles, PeopleSkeleton, PersonRow } from './chatUi';
 
 /**
  * Forward to…, for the messages picked in a conversation. Recent chats come
@@ -45,14 +45,6 @@ export interface ForwardItem {
   body: string | null;
   file: { path: string; name: string; type: string } | null;
 }
-
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .map(n => n[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
 
 // By the name: a teacher's subjects, or a student's class · section.
 const detailOf = (p: ChatContact) => [p.standard?.name, p.section?.name].filter(Boolean).join(' · ') || p.subtitle;
@@ -150,53 +142,18 @@ const ForwardScreen = ({ navigation, route }: any) => {
     .join(', ');
 
   return (
-    <View style={s.root}>
-      <Header title="Forward to…" divider height={50} onBackPress={() => navigation.goBack()} />
-
-      <View style={s.searchWrap}>
-        <View style={s.searchRow}>
-          <VectorIcon iconSet="Ionicons" iconName="search" size={16} color={theme.colors.textMuted} />
-          <TextInput
-            style={s.searchInput}
-            placeholder="Search"
-            placeholderTextColor={theme.colors.textMuted}
-            value={query}
-            onChangeText={setQuery}
-            returnKeyType="search"
-          />
-          {!!query && (
-            <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
-              <VectorIcon iconSet="Ionicons" iconName="close" size={16} color={theme.colors.textMuted} />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
+    <MorePage title="Forward to…" onBack={() => navigation.goBack()}>
+      <MoreSearch value={query} onChangeText={setQuery} placeholder="Search" />
 
       {loading ? (
-        <View style={s.list}>
-          {[0, 1, 2, 3, 4, 5].map(i => (
-            <View key={i} style={[s.row, i < 5 && s.rowDivider]}>
-              <Skeleton width={46} height={46} radius={23} />
-              <View style={s.rowText}>
-                <Skeleton width={['52%', '40%', '60%', '46%', '34%', '48%'][i]} height={13} />
-                <Skeleton width={['30%', '44%', '24%', '36%', '28%', '32%'][i]} height={10} />
-              </View>
-            </View>
-          ))}
-        </View>
+        <PeopleSkeleton />
       ) : error ? (
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => setAttempt(a => a + 1)} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
+        <SubjectsError message={error} onRetry={() => setAttempt(a => a + 1)} />
       ) : (
         <FlatList
           data={list}
           keyExtractor={p => String(p.user_id)}
-          contentContainerStyle={[s.list, list.length === 0 && s.listEmpty]}
+          contentContainerStyle={chatStyles.list}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
@@ -206,42 +163,16 @@ const ForwardScreen = ({ navigation, route }: any) => {
               subtitle={q ? 'Nothing matches that search.' : 'There is no one you can message yet.'}
             />
           }
-          renderItem={({ item, index }) => {
-            const on = picked.includes(item.user_id);
-            const detail = detailOf(item);
-            return (
-              <TouchableOpacity
-                style={[s.row, index < list.length - 1 && s.rowDivider]}
-                activeOpacity={0.6}
-                onPress={() => toggle(item.user_id)}
-              >
-                <View>
-                  {item.avatar ? (
-                    <Image source={{ uri: item.avatar }} style={s.avatar} resizeMethod="resize" />
-                  ) : (
-                    <View style={[s.avatar, s.avatarFallback]}>
-                      <Text style={s.avatarInitials}>{initials(item.name)}</Text>
-                    </View>
-                  )}
-                  {on && (
-                    <View style={s.tick}>
-                      <VectorIcon iconSet="Ionicons" iconName="checkmark" size={11} color={theme.colors.white} />
-                    </View>
-                  )}
-                </View>
-                <View style={s.rowText}>
-                  <Text style={s.name} numberOfLines={1}>
-                    {item.name}
-                  </Text>
-                  {!!detail && (
-                    <Text style={s.detail} numberOfLines={1}>
-                      {detail}
-                    </Text>
-                  )}
-                </View>
-              </TouchableOpacity>
-            );
-          }}
+          renderItem={({ item, index }) => (
+            <PersonRow
+              title={item.name}
+              detail={detailOf(item)}
+              person={item}
+              first={index === 0}
+              picked={picked.includes(item.user_id)}
+              onPress={() => toggle(item.user_id)}
+            />
+          )}
         />
       )}
 
@@ -251,97 +182,47 @@ const ForwardScreen = ({ navigation, route }: any) => {
           <Text style={s.sendNames} numberOfLines={1}>
             {pickedNames}
           </Text>
-          <TouchableOpacity style={s.sendBtn} activeOpacity={0.85} disabled={sending} onPress={send}>
+          <TouchableOpacity
+            style={s.sendBtn}
+            activeOpacity={0.85}
+            disabled={sending}
+            onPress={send}
+            accessibilityRole="button"
+            accessibilityLabel="Forward"
+          >
             {sending ? (
-              <ActivityIndicator size="small" color={theme.colors.white} />
+              <ActivityIndicator size="small" color={SITE.white} />
             ) : (
-              <VectorIcon iconSet="Ionicons" iconName="send" size={18} color={theme.colors.white} />
+              <VectorIcon iconSet="Ionicons" iconName="send" size={18} color={SITE.white} />
             )}
           </TouchableOpacity>
         </View>
       )}
-    </View>
+    </MorePage>
   );
 };
 
 export default ForwardScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-
-  searchWrap: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    height: 44,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-  },
-  searchInput: { flex: 1, fontSize: 15, color: theme.colors.textPrimary, padding: 0 },
-
-  list: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 90 },
-  listEmpty: { flexGrow: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  rowText: { flex: 1, gap: 3 },
-  name: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  detail: { fontSize: 12, color: theme.colors.textMuted },
-
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: theme.colors.background },
-  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  avatarInitials: { fontSize: 15, fontWeight: '600', color: theme.colors.textSecondary },
-  tick: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 17,
-    height: 17,
-    borderRadius: 9,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: theme.colors.card,
-  },
-
+const s = StyleSheet.create({
+  // Under the list rather than over it, so the last person can still be picked
   sendBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 20,
     paddingVertical: 12,
-    backgroundColor: theme.colors.card,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
+    backgroundColor: SITE.white,
+    borderTopWidth: HEADER_LINE.borderBottomWidth,
+    borderTopColor: HEADER_LINE.borderBottomColor,
   },
-  sendNames: { flex: 1, fontSize: 14, color: theme.colors.textPrimary },
+  sendNames: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: '500', color: SITE.ink },
   sendBtn: {
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: SITE.teal,
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

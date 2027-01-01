@@ -9,7 +9,6 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -25,7 +24,8 @@ import { Skeleton, SkeletonText } from '../../components/Skeleton';
 import { AppAlert, AppDialog } from '../../components/AppDialog';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
 import { useKeyboardLiftStyle } from '../../hooks/useKeyboardLift';
-import { HEADER_LINE, theme, onThemeChange } from '../../utils/theme';
+import { FONT_HEADING } from '../../utils/appFont';
+import { HEADER_LINE } from '../../utils/theme';
 import { pickDocument, pickImage } from '../../utils/filePickers';
 import { canCopyFiles, copyFileToClipboard } from '../../utils/chatClipboard';
 import type { PickedFile } from '../../api/adminProfileApi';
@@ -44,7 +44,11 @@ import {
   unblockChatUsers,
 } from '../../api/chatApi';
 import { clearChatNotifications } from '../../notifications/chatNotifications';
-import { DayLabel, chatColors as CH, dayLabelFor } from './chatUi';
+import { RoundButton } from '../attendance/attendanceLook';
+import { MorePage } from '../more/moreLook';
+import { CARD_EDGE, SITE, SitePage } from '../more/siteLook';
+import { SubjectsError } from '../subjects/SubjectsScreen';
+import { ChatAvatar, DayLabel, chatColors as CH, dayLabelFor } from './chatUi';
 import { onChatPush, setOpenChat } from './chatEvents';
 import { bubbleTime, fileSize, SAMPLE_MESSAGES } from './chatFormat';
 import {
@@ -73,7 +77,7 @@ try {
 const POLL_MS = 3000;
 
 // Read ticks, as the message's other person has seen it.
-const READ_GREEN = '#16A34A';
+const READ_GREEN = SITE.green;
 
 // A message on screen: one the school has, or one of mine still on its way.
 interface LocalMessage extends ChatMessage {
@@ -125,19 +129,11 @@ const previewOf = (m: ChatMessage) =>
 const toast = (message: string) =>
   Platform.OS === 'android' ? ToastAndroid.show(message, ToastAndroid.SHORT) : AppAlert.alert(message);
 
-const initials = (name?: string) =>
-  (name ?? 'S')
-    .split(' ')
-    .map(n => n[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-
 // A clock while mine is on its way, a warning if it did not go; then one grey
 // tick when sent, two once it has reached them, and two green once read.
 const Ticks = ({ msg }: { msg: LocalMessage }) =>
   msg.failed ? (
-    <VectorIcon iconSet="Ionicons" iconName="alert-circle" size={13} color={theme.colors.danger} />
+    <VectorIcon iconSet="Ionicons" iconName="alert-circle" size={13} color={SITE.red} />
   ) : msg.pending ? (
     <VectorIcon iconSet="Ionicons" iconName="time-outline" size={12} color={CH.muted} />
   ) : (
@@ -150,7 +146,7 @@ const Ticks = ({ msg }: { msg: LocalMessage }) =>
   );
 
 // ── One message ──────────────────────────────────────────────────────────────
-// Mine sit on a soft indigo wash, theirs on white behind a hairline. Chats
+// Mine sit on the website's pale teal, theirs on white with barely an edge. Chats
 // carry photos and documents, as on WhatsApp: a photo shows in the bubble and
 // anything else as its name and size — each from this phone's copy, with a
 // spinner while it downloads, and each opens in the app. A forwarded copy says so on top, a
@@ -195,7 +191,7 @@ const Bubble = ({
       {!!msg.day &&
         (skeleton ? (
           <View style={s.dayWrap}>
-            <SkeletonText style={s.dayText}>{msg.day.toUpperCase()}</SkeletonText>
+            <SkeletonText style={s.dayText}>{msg.day}</SkeletonText>
           </View>
         ) : (
           <DayLabel label={msg.day} />
@@ -256,7 +252,9 @@ const Bubble = ({
                 onLongPress={onLongPress}
                 disabled={skeleton}
               >
-                <VectorIcon iconSet="Ionicons" iconName="document-text-outline" size={22} color={CH.accent} />
+                <View style={s.fileIcon}>
+                  <VectorIcon iconSet="Ionicons" iconName="document-text" size={19} color={CH.accent} />
+                </View>
                 <View style={s.fileText}>
                   <Text style={s.fileName} numberOfLines={1}>
                     {displayNameOf(file)}
@@ -274,13 +272,13 @@ const Bubble = ({
             {!!msg.body && <Text style={[s.bubbleText, !!file && s.bubbleTextAfter]}>{msg.body}</Text>}
             {(msg.lastOfGroup || pinned) && (
               <View style={s.meta}>
-                {pinned && <VectorIcon iconSet="AntDesign" iconName="pushpin" size={10} color={CH.muted} />}
+                {pinned && <VectorIcon iconSet="Ionicons" iconName="pin" size={11} color={CH.muted} />}
                 <Text style={s.metaTime}>{bubbleTime(msg.created_at)}</Text>
                 {isMe && <Ticks msg={msg} />}
               </View>
             )}
           </View>
-          {skeleton && <Skeleton radius={16} style={s.fillBox} />}
+          {skeleton && <Skeleton radius={18} style={s.fillBox} />}
         </View>
       </TouchableOpacity>
 
@@ -289,22 +287,18 @@ const Bubble = ({
   );
 };
 
-// A header button in selection mode.
+// A button at the header's end.
 const HeadBtn = ({
   icon,
-  iconSet = 'Ionicons',
+  label,
   color,
   onPress,
 }: {
   icon: string;
-  iconSet?: string;
+  label?: string;
   color?: string;
   onPress: () => void;
-}) => (
-  <TouchableOpacity style={s.headBtn} activeOpacity={0.6} hitSlop={8} onPress={onPress}>
-    <VectorIcon iconSet={iconSet} iconName={icon} size={20} color={color ?? CH.ink} />
-  </TouchableOpacity>
-);
+}) => <RoundButton icon={icon} size={18} label={label} color={color} onPress={onPress} />;
 
 const ChatsScreen = ({ navigation, route }: any) => {
   // Who this conversation is with — from the chats, an instructor or a push.
@@ -800,16 +794,11 @@ const ChatsScreen = ({ navigation, route }: any) => {
 
   if (!contact) {
     return (
-      <View style={s.root}>
-        <View style={s.topBar}>
-          <TouchableOpacity style={s.backBtn} activeOpacity={0.7} onPress={() => navigation.goBack()}>
-            <VectorIcon iconSet="Ionicons" iconName="chevron-back" size={22} color={CH.ink} />
-          </TouchableOpacity>
-        </View>
+      <MorePage title="Chat" onBack={() => navigation.goBack()}>
         <View style={s.centered}>
           <Text style={s.emptyTitle}>Chat not found</Text>
         </View>
-      </View>
+      </MorePage>
     );
   }
 
@@ -826,43 +815,30 @@ const ChatsScreen = ({ navigation, route }: any) => {
   const hasText = input.trim().length > 0;
 
   return (
-    <Animated.View style={[s.root, liftStyle]}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.colors.statusBar} />
-
+    <SitePage>
+    <Animated.View style={[s.flex, liftStyle]}>
       {/* ── Who you are talking to — or, while picking, what to do with the picked ── */}
       <View style={s.topBar}>
-        <TouchableOpacity
-          style={s.backBtn}
-          activeOpacity={0.7}
+        <RoundButton
+          icon={selectionMode ? 'close' : 'chevron-back'}
+          size={20}
+          label={selectionMode ? 'Clear selection' : 'Back'}
           onPress={() => (selectionMode ? setSelectedIds([]) : navigation.goBack())}
-        >
-          <VectorIcon
-            iconSet="Ionicons"
-            iconName={selectionMode ? 'close' : 'chevron-back'}
-            size={22}
-            color={CH.ink}
-          />
-        </TouchableOpacity>
+        />
 
         {selectionMode ? (
           <>
             <Text style={s.topName}>{selectedIds.length}</Text>
             <View style={s.headActions}>
-              <HeadBtn iconSet="AntDesign" icon={allPinned ? 'pushpin' : 'pushpino'} onPress={pinSelected} />
-              {canCopy && <HeadBtn icon="copy-outline" onPress={copySelected} />}
-              <HeadBtn icon="arrow-redo-outline" onPress={forwardSelected} />
-              <HeadBtn icon="trash-outline" color={theme.colors.danger} onPress={() => setConfirmDelete(true)} />
+              <HeadBtn icon={allPinned ? 'pin' : 'pin-outline'} label={allPinned ? 'Unpin' : 'Pin'} onPress={pinSelected} />
+              {canCopy && <HeadBtn icon="copy-outline" label="Copy" onPress={copySelected} />}
+              <HeadBtn icon="arrow-redo-outline" label="Forward" onPress={forwardSelected} />
+              <HeadBtn icon="trash-outline" label="Delete" color={SITE.red} onPress={() => setConfirmDelete(true)} />
             </View>
           </>
         ) : (
           <>
-            {contact.avatar ? (
-              <Image source={{ uri: contact.avatar }} style={s.topAvatar} />
-            ) : (
-              <View style={[s.topAvatar, s.topAvatarFallback]}>
-                <Text style={s.topAvatarInitials}>{initials(contact.name)}</Text>
-              </View>
-            )}
+            <ChatAvatar name={contact.name} uri={contact.avatar} size={40} />
             <View style={s.topInfo}>
               <Text style={s.topInfoName} numberOfLines={1}>
                 {contact.name}
@@ -878,7 +854,7 @@ const ChatsScreen = ({ navigation, route }: any) => {
       {/* ── The pinned message ── */}
       {!loading && !!pin && (
         <TouchableOpacity style={s.pinBar} activeOpacity={0.7} onPress={showPin}>
-          <VectorIcon iconSet="AntDesign" iconName="pushpin" size={15} color={CH.accent} />
+          <VectorIcon iconSet="Ionicons" iconName="pin" size={17} color={CH.accent} />
           <View style={s.pinText}>
             <Text style={s.pinLabel}>
               {pins.length > 1 ? `Pinned message ${(pinIndex % pins.length) + 1} of ${pins.length}` : 'Pinned message'}
@@ -892,12 +868,8 @@ const ChatsScreen = ({ navigation, route }: any) => {
 
       {/* ── Messages ── */}
       {error && !loaded && !loading ? (
-        <View style={s.centered}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={CH.muted} />
-          <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => loadLatest(true)} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
+        <View style={s.flex}>
+          <SubjectsError message={error} onRetry={() => loadLatest(true)} />
         </View>
       ) : (
         <FlatList
@@ -935,6 +907,7 @@ const ChatsScreen = ({ navigation, route }: any) => {
           ListEmptyComponent={
             !loading ? (
               <View style={s.centered}>
+                <VectorIcon iconSet="Ionicons" iconName="chatbubbles-outline" size={32} color={SITE.teal} />
                 <Text style={s.emptyTitle}>No messages yet</Text>
                 <Text style={s.emptySub}>Say hello to {contact.name}.</Text>
               </View>
@@ -976,14 +949,21 @@ const ChatsScreen = ({ navigation, route }: any) => {
           <TextInput
             style={s.input}
             placeholder="Message"
-            placeholderTextColor={CH.muted}
+            placeholderTextColor={SITE.hint}
+            selectionColor={SITE.teal}
             value={input}
             onChangeText={setInput}
             multiline
             maxLength={2000}
           />
-          <TouchableOpacity activeOpacity={0.6} hitSlop={8} onPress={attach}>
-            <VectorIcon iconSet="Feather" iconName="paperclip" size={18} color={CH.muted} />
+          <TouchableOpacity
+            activeOpacity={0.6}
+            hitSlop={8}
+            onPress={attach}
+            accessibilityRole="button"
+            accessibilityLabel="Attach a file"
+          >
+            <VectorIcon iconSet="Ionicons" iconName="attach" size={22} color={CH.accent} />
           </TouchableOpacity>
         </View>
 
@@ -992,12 +972,14 @@ const ChatsScreen = ({ navigation, route }: any) => {
           onPress={() => send()}
           activeOpacity={0.85}
           disabled={!hasText}
+          accessibilityRole="button"
+          accessibilityLabel="Send"
         >
           <VectorIcon
             iconSet="Ionicons"
             iconName="arrow-up"
-            size={19}
-            color={hasText ? theme.colors.white : CH.muted}
+            size={20}
+            color={hasText ? SITE.white : SITE.hint}
           />
         </TouchableOpacity>
       </View>
@@ -1015,86 +997,81 @@ const ChatsScreen = ({ navigation, route }: any) => {
         onRequestClose={() => setConfirmDelete(false)}
       />
     </Animated.View>
+    </SitePage>
   );
 };
 
 export default ChatsScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: CH.page },
+const s = StyleSheet.create({
   flex: { flex: 1 },
 
-  // Top bar — the app's 50px bar, with a face on it
+  // Top bar — the other pages' header, with a face on it
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 50,
-    paddingHorizontal: theme.spacing.lg,
-    backgroundColor: CH.surface,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 10,
     ...HEADER_LINE,
   },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: theme.radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: CH.surfaceLine,
-  },
-  headBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  headActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  topAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: CH.page },
-  topAvatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  topAvatarInitials: { fontSize: 13, fontWeight: '600', color: CH.sub },
+  headActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // The name and the line under it sit together, centred on the photo.
   topInfo: { flex: 1, justifyContent: 'center' },
-  topInfoName: { fontSize: 15, lineHeight: 19, fontWeight: '600', color: CH.ink },
-  topName: { flex: 1, fontSize: 16, fontWeight: '600', color: CH.ink },
-  topSubtitle: { fontSize: 12, lineHeight: 15, color: CH.muted },
+  topInfoName: {
+    fontFamily: FONT_HEADING,
+    fontSize: 16,
+    lineHeight: 21,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    color: CH.ink,
+  },
+  topName: {
+    flex: 1,
+    fontFamily: FONT_HEADING,
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    color: CH.ink,
+  },
+  topSubtitle: { fontSize: 12, lineHeight: 16, color: CH.muted },
 
   // Pin bar
   pinBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: 8,
-    backgroundColor: CH.surface,
+    paddingHorizontal: 20,
+    paddingVertical: 9,
+    backgroundColor: SITE.teal50,
     borderBottomWidth: 1,
-    borderBottomColor: CH.surfaceLine,
+    borderBottomColor: SITE.edge,
   },
   pinText: { flex: 1 },
-  pinLabel: { fontSize: 11.5, fontWeight: '600', color: CH.accent },
-  pinBody: { fontSize: 13, color: CH.sub, marginTop: 1 },
+  pinLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: CH.accent },
+  pinBody: { fontSize: 13, lineHeight: 18, color: CH.sub, marginTop: 1 },
 
   // Messages
   msgList: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
   msgListEmpty: { flexGrow: 1 },
   earlier: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 14, marginBottom: 4 },
-  earlierText: { fontSize: 13, fontWeight: '600', color: CH.accent },
+  earlierText: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: CH.accent },
 
   // A day's label as a skeleton — the same type as DayLabel
   dayWrap: { alignSelf: 'center' },
-  dayText: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, marginTop: 6, marginBottom: 14 },
+  dayText: { fontSize: 12, lineHeight: 17, fontWeight: '600', marginTop: 8, marginBottom: 10 },
 
   // A message's full-width row: the gap above it, and the highlight while picked.
-  row: { marginHorizontal: -16, paddingHorizontal: 16, paddingTop: 2 },
+  row: { marginHorizontal: -16, paddingHorizontal: 16, paddingTop: 3 },
   rowFirst: { paddingTop: 10 },
-  rowSelected: { backgroundColor: 'rgba(79, 70, 229, 0.14)' },
+  rowSelected: { backgroundColor: 'rgba(13,148,136,0.14)' },
   bubbleWrap: { maxWidth: '82%' },
   bubbleWrapMe: { alignSelf: 'flex-end' },
   bubbleWrapOther: { alignSelf: 'flex-start' },
-  bubble: {
-    paddingHorizontal: 13,
-    paddingTop: 9,
-    paddingBottom: 8,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  bubbleMe: { backgroundColor: CH.mine, borderColor: CH.mineLine },
-  bubbleOther: { backgroundColor: CH.surface, borderColor: CH.surfaceLine },
+  bubble: { paddingHorizontal: 14, paddingTop: 9, paddingBottom: 8, borderRadius: 18, ...CARD_EDGE },
+  bubbleMe: { backgroundColor: CH.mine, borderColor: CH.mine },
+  bubbleOther: { backgroundColor: CH.surface, boxShadow: '0 4px 14px -6px rgba(12,38,32,0.16)' },
   // Only the closing bubble of a run squares off its corner.
   bubbleTailMe: { borderBottomRightRadius: 5 },
   bubbleTailOther: { borderBottomLeftRadius: 5 },
@@ -1109,11 +1086,11 @@ const __mk_s = () => StyleSheet.create({
     gap: 4,
     marginTop: 4,
   },
-  metaTime: { fontSize: 10.5, color: CH.muted },
-  failedText: { alignSelf: 'flex-end', fontSize: 11, color: theme.colors.danger, marginTop: 3 },
+  metaTime: { fontSize: 11, color: CH.muted },
+  failedText: { alignSelf: 'flex-end', fontSize: 12, color: SITE.red, marginTop: 3 },
 
   // Attachments
-  photo: { width: 220, height: 165, borderRadius: 12, backgroundColor: CH.page },
+  photo: { width: 220, height: 165, borderRadius: 12, backgroundColor: SITE.teal50 },
   photoUploading: {
     position: 'absolute',
     top: 0,
@@ -1126,22 +1103,29 @@ const __mk_s = () => StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
   file: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 180, paddingVertical: 2 },
+  fileIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: SITE.teal50,
+  },
   fileText: { flexShrink: 1 },
-  fileName: { fontSize: 14, fontWeight: '500', color: CH.ink },
-  fileSize: { fontSize: 11.5, color: CH.muted, marginTop: 1 },
+  fileName: { fontSize: 14, lineHeight: 19, fontWeight: '500', color: CH.ink },
+  fileSize: { fontSize: 12, lineHeight: 16, color: CH.muted, marginTop: 1 },
   // A photo not on this phone yet — or any more
   mediaEmpty: { alignItems: 'center', justifyContent: 'center', gap: 6 },
-  mediaGone: { fontSize: 11.5, color: CH.muted },
+  mediaGone: { fontSize: 12, color: CH.muted },
   // A bubble as a skeleton: laid out unseen, under a grey block
   unseen: { opacity: 0 },
   fillBox: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
 
-  // Empty, error
+  // Empty
   centered: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
-  emptyTitle: { fontSize: 15, fontWeight: '600', color: CH.ink },
-  emptySub: { fontSize: 13, color: CH.muted, textAlign: 'center' },
-  errorText: { fontSize: 14, color: CH.sub, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: CH.accent },
+  emptyTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: CH.ink },
+  emptySub: { fontSize: 13, lineHeight: 19, color: CH.muted, textAlign: 'center' },
+  linkText: { fontSize: 14, lineHeight: 20, fontWeight: '600', color: CH.accent },
 
   // Write
   inputBar: {
@@ -1149,37 +1133,34 @@ const __mk_s = () => StyleSheet.create({
     alignItems: 'flex-end',
     gap: 10,
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 8,
     paddingBottom: 12,
-    borderTopWidth: 1,
-    borderTopColor: CH.surfaceLine,
-    backgroundColor: CH.surface,
   },
   inputPill: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 10,
-    minHeight: 44,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    minHeight: 46,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
     borderWidth: 1,
-    borderColor: CH.surfaceLine,
-    borderRadius: theme.radius.md,
-    backgroundColor: CH.page,
+    borderColor: SITE.line,
+    borderRadius: 23,
+    backgroundColor: CH.surface,
   },
   input: { flex: 1, fontSize: 15, color: CH.ink, padding: 0, maxHeight: 100 },
   sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: CH.page,
+    backgroundColor: SITE.white,
     borderWidth: 1,
-    borderColor: CH.surfaceLine,
+    borderColor: SITE.line,
   },
-  sendBtnActive: { backgroundColor: CH.accent, borderColor: CH.accent },
+  sendBtnActive: { backgroundColor: SITE.teal, borderColor: SITE.teal },
 
   // In place of the composer when either of the two has blocked the other
   blockedBar: {
@@ -1188,13 +1169,7 @@ const __mk_s = () => StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderTopWidth: 1,
-    borderTopColor: CH.surfaceLine,
-    backgroundColor: CH.surface,
+    borderTopColor: SITE.edge,
   },
-  blockedText: { fontSize: 13.5, color: CH.sub, textAlign: 'center' },
-
+  blockedText: { fontSize: 13.5, lineHeight: 19, color: CH.sub, textAlign: 'center' },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

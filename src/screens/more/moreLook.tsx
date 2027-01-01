@@ -215,11 +215,13 @@ export const MoreSearch = ({
   onChangeText,
   onSubmit,
   placeholder,
+  autoFocus,
 }: {
   value: string;
   onChangeText: (t: string) => void;
   onSubmit?: () => void;
   placeholder: string;
+  autoFocus?: boolean;
 }) => (
   <View style={s.search}>
     <VectorIcon iconSet="Ionicons" iconName="search-outline" size={17} color={SITE.muted} />
@@ -231,6 +233,7 @@ export const MoreSearch = ({
       value={value}
       onChangeText={onChangeText}
       onSubmitEditing={onSubmit}
+      autoFocus={autoFocus}
       returnKeyType="search"
     />
     {value.length > 0 && (

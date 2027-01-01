@@ -2,12 +2,10 @@ import React, { useCallback, useRef, useState } from 'react';
 import {
   BackHandler,
   FlatList,
-  Image,
   Platform,
   StyleProp,
   StyleSheet,
   Text,
-  TextInput,
   TextStyle,
   ToastAndroid,
   TouchableOpacity,
@@ -15,14 +13,16 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
-import Header from '../../components/Header';
 import VectorIcon from '../../components/VectorIcon';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { Skeleton, SkeletonText } from '../../components/Skeleton';
 import { AppAlert, AppDialog } from '../../components/AppDialog';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
-import { theme, onThemeChange } from '../../utils/theme';
+import { AttendanceHeader, type HeaderButton } from '../attendance/attendanceLook';
 import { DocNoData } from '../more/docUi';
+import { MoreSearch } from '../more/moreLook';
+import { SITE, SitePage } from '../more/siteLook';
+import { SubjectsError } from '../subjects/SubjectsScreen';
 import {
   type ChatContact,
   type ChatRole,
@@ -36,6 +36,7 @@ import {
 } from '../../api/chatApi';
 import { clearChatNotifications } from '../../notifications/chatNotifications';
 import { onChatPush } from './chatEvents';
+import { ChatAvatar, chatStyles } from './chatUi';
 import { listTimeLabel, previewLine, SAMPLE_CONTACTS } from './chatFormat';
 
 // While the list is on screen it checks for new messages this often; a push
@@ -44,14 +45,6 @@ const POLL_MS = 15000;
 
 const toast = (message: string) =>
   Platform.OS === 'android' ? ToastAndroid.show(message, ToastAndroid.SHORT) : AppAlert.alert(message);
-
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .map(n => n[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
 
 // A line of text, or its skeleton.
 const Words = ({
@@ -69,7 +62,7 @@ const Words = ({
     <Text style={style} numberOfLines={1}>{children}</Text>
   );
 
-// ── One conversation as a plain row, separated by a divider ──────────────────
+// ── One conversation, straight on the page with a line over it ───────────────
 //   [photo]  Ravi Sharma  Physics                10:42 AM
 //            Please submit your assignment…             2
 // A teacher's rows say the student's class where a student's say the subject,
@@ -77,14 +70,15 @@ const Words = ({
 const ChatRow = ({
   item,
   selected,
-  isLast,
+  first,
   onPress,
   onLongPress,
   skeleton,
 }: {
   item: ChatContact;
   selected: boolean;
-  isLast: boolean;
+  /** The list's first has no line over it. */
+  first: boolean;
   onPress: () => void;
   onLongPress: () => void;
   skeleton?: boolean;
@@ -95,70 +89,59 @@ const ChatRow = ({
 
   return (
     <TouchableOpacity
-      style={[s.row, !isLast && s.rowDivider, selected && s.rowSelected]}
+      style={[chatStyles.row, selected && chatStyles.picked]}
       onPress={onPress}
       onLongPress={onLongPress}
-      activeOpacity={0.6}
+      activeOpacity={0.7}
       disabled={skeleton}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
     >
-      <View>
+      <View style={[chatStyles.item, !first && chatStyles.line]}>
         {skeleton ? (
           <Skeleton width={46} height={46} radius={23} />
-        ) : item.avatar ? (
-          <Image source={{ uri: item.avatar }} style={s.avatar} resizeMethod="resize" />
         ) : (
-          <View style={[s.avatar, s.avatarFallback]}>
-            <Text style={s.avatarInitials}>{initials(item.name)}</Text>
-          </View>
+          <ChatAvatar name={item.name} uri={item.avatar} picked={selected} />
         )}
-        {selected && (
-          <View style={s.tick}>
-            <VectorIcon iconSet="Ionicons" iconName="checkmark" size={11} color={theme.colors.white} />
-          </View>
-        )}
-      </View>
 
-      <View style={s.rowText}>
-        <View style={s.rowLine}>
-          <View style={s.fill}>
-            <Words skeleton={skeleton} style={s.name}>
-              {item.name}
-              {detail ? <Text style={s.subject}>{`  ${detail}`}</Text> : null}
-            </Words>
+        <View style={s.fill}>
+          <View style={s.rowLine}>
+            <View style={s.fill}>
+              <Words skeleton={skeleton} style={[s.name, unread && !item.blocked && s.nameUnread]}>
+                {item.name}
+                {detail ? <Text style={s.subject}>{`  ${detail}`}</Text> : null}
+              </Words>
+            </View>
+            {!!item.last_message && (
+              <Words skeleton={skeleton} style={[s.time, unread && !item.blocked && s.timeUnread]}>
+                {listTimeLabel(item.last_message.created_at)}
+              </Words>
+            )}
           </View>
-          {!!item.last_message && (
-            <Words skeleton={skeleton} style={[s.time, unread && !item.blocked && s.timeUnread]}>
-              {listTimeLabel(item.last_message.created_at)}
-            </Words>
-          )}
-        </View>
 
-        <View style={s.rowLine}>
-          <View style={s.fill}>
-            {/* A blocked person's row says so in place of their messages */}
-            <Words
-              skeleton={skeleton}
-              style={[
-                s.last,
-                unread && !item.blocked && s.lastUnread,
-                !item.last_message && s.lastNone,
-                item.blocked && s.lastBlocked,
-              ]}
-            >
-              {item.blocked ? 'Blocked' : previewLine(item)}
-            </Words>
+          <View style={[s.rowLine, s.lastLine]}>
+            <View style={s.fill}>
+              {/* A blocked person's row says so in place of their messages */}
+              <Words
+                skeleton={skeleton}
+                style={[s.last, unread && !item.blocked && s.lastUnread, item.blocked && s.lastBlocked]}
+              >
+                {item.blocked ? 'Blocked' : previewLine(item)}
+              </Words>
+            </View>
+            {!!item.pinned && !skeleton && (
+              <VectorIcon iconSet="Ionicons" iconName="pin" size={14} color={SITE.muted} />
+            )}
+            {unread &&
+              !item.blocked &&
+              (skeleton ? (
+                <Skeleton width={20} height={20} radius={10} />
+              ) : (
+                <View style={s.unread}>
+                  <Text style={s.unreadText}>{item.unread}</Text>
+                </View>
+              ))}
           </View>
-          {!!item.pinned && !skeleton && (
-            <VectorIcon iconSet="AntDesign" iconName="pushpin" size={13} color={theme.colors.textMuted} />
-          )}
-          {unread && !item.blocked &&
-            (skeleton ? (
-              <Skeleton width={18} height={18} radius={9} />
-            ) : (
-              <View style={s.unread}>
-                <Text style={s.unreadText}>{item.unread}</Text>
-              </View>
-            ))}
         </View>
       </View>
     </TouchableOpacity>
@@ -321,113 +304,60 @@ const ChatsListScreen = ({ navigation, route }: any) => {
     setSearchText('');
   };
 
+  // What the header's two buttons do: with chats picked, pin or block them and delete them.
+  const [firstButton, secondButton]: HeaderButton[] = selectionMode
+    ? [
+        isAdmin
+          ? // Messages: pin the picked chats to the top — or unpin them, when every one is pinned
+            {
+              icon: allPinned ? 'pin' : 'pin-outline',
+              size: 18,
+              label: allPinned ? 'Unpin' : 'Pin',
+              onPress: pinSelected,
+            }
+          : // Block the picked chats — or unblock them, when every one is blocked
+            {
+              icon: allBlocked ? 'lock-open-outline' : 'ban-outline',
+              size: 18,
+              label: allBlocked ? 'Unblock' : 'Block',
+              onPress: () => (allBlocked ? unblockSelected() : setConfirmBlock(true)),
+            },
+        { icon: 'trash-outline', size: 18, label: 'Delete selected', onPress: () => setConfirmDelete(true) },
+      ]
+    : [
+        {
+          icon: searchOpen ? 'close' : 'search',
+          size: 18,
+          label: searchOpen ? 'Close search' : 'Search',
+          onPress: () => (searchOpen ? closeSearch() : setSearchOpen(true)),
+        },
+        // + starts a chat: a student picks a teacher, a teacher a class and then a student,
+        // an admin one of the school's admins, sub-admins or accounts team
+        { icon: 'add', size: 22, label: 'New chat', onPress: () => navigation.navigate('NewChat', { userRole }) },
+      ];
+
   return (
-    <View style={s.root}>
-      <Header
+    <SitePage>
+      <AttendanceHeader
         title={selectionMode ? `${selectedIds.length} selected` : isAdmin ? 'Messages' : 'Chats'}
-        divider
-        height={50}
-        onBackPress={() => (selectionMode ? setSelectedIds([]) : navigation.goBack())}
-        rightSlot={
-          <View style={s.headActions}>
-            {/* Messages: pin the picked chats to the top — or unpin them, when every one is pinned */}
-            {selectionMode && isAdmin && (
-              <TouchableOpacity style={s.headBtn} activeOpacity={0.6} hitSlop={8} onPress={pinSelected}>
-                <VectorIcon
-                  iconSet="AntDesign"
-                  iconName={allPinned ? 'pushpin' : 'pushpino'}
-                  size={19}
-                  color={theme.colors.textPrimary}
-                />
-              </TouchableOpacity>
-            )}
-            {/* Block the picked chats — or unblock them, when every one is blocked */}
-            {selectionMode && !isAdmin && (
-              <TouchableOpacity
-                style={s.headBtn}
-                activeOpacity={0.6}
-                hitSlop={8}
-                onPress={() => (allBlocked ? unblockSelected() : setConfirmBlock(true))}
-              >
-                <VectorIcon
-                  iconSet="Ionicons"
-                  iconName={allBlocked ? 'lock-open-outline' : 'ban-outline'}
-                  size={20}
-                  color={theme.colors.textPrimary}
-                />
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              style={s.headBtn}
-              activeOpacity={0.6}
-              hitSlop={8}
-              onPress={() =>
-                selectionMode
-                  ? setConfirmDelete(true)
-                  : searchOpen
-                  ? closeSearch()
-                  : setSearchOpen(true)
-              }
-            >
-              <VectorIcon
-                iconSet="Ionicons"
-                iconName={selectionMode ? 'trash-outline' : searchOpen ? 'close' : 'search'}
-                size={19}
-                color={selectionMode ? theme.colors.danger : theme.colors.primary}
-              />
-            </TouchableOpacity>
-            {/* + starts a chat: a student picks a teacher, a teacher a class and then a student,
-                an admin one of the school's admins, sub-admins or accounts team */}
-            {!selectionMode && (
-              <TouchableOpacity
-                style={s.headBtn}
-                activeOpacity={0.6}
-                hitSlop={8}
-                onPress={() => navigation.navigate('NewChat', { userRole })}
-              >
-                <VectorIcon iconSet="Ionicons" iconName="add" size={24} color={theme.colors.primary} />
-              </TouchableOpacity>
-            )}
-          </View>
-        }
+        onBack={() => (selectionMode ? setSelectedIds([]) : navigation.goBack())}
+        right={firstButton}
+        also={secondButton}
       />
 
       {/* Search, only while it is asked for */}
       {searchOpen && !selectionMode && (
-        <View style={s.searchWrap}>
-          <View style={s.searchRow}>
-            <VectorIcon iconSet="Ionicons" iconName="search" size={16} color={theme.colors.textMuted} />
-            <TextInput
-              style={s.searchInput}
-              placeholder="Search chats"
-              placeholderTextColor={theme.colors.textMuted}
-              value={searchText}
-              onChangeText={setSearchText}
-              autoFocus
-              returnKeyType="search"
-            />
-            {!!searchText && (
-              <TouchableOpacity onPress={() => setSearchText('')} hitSlop={8}>
-                <VectorIcon iconSet="Ionicons" iconName="close" size={16} color={theme.colors.textMuted} />
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
+        <MoreSearch value={searchText} onChangeText={setSearchText} placeholder="Search chats" autoFocus />
       )}
 
       {error && !loaded && !loading ? (
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={reload} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
+        <SubjectsError message={error} onRetry={reload} />
       ) : (
         <FlatList
           data={filteredChats}
           keyExtractor={i => String(i.user_id)}
-          contentContainerStyle={[s.list, filteredChats.length === 0 && s.listEmpty]}
+          contentContainerStyle={chatStyles.list}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           // The skeleton stands in for the spinner.
           refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
@@ -452,7 +382,7 @@ const ChatsListScreen = ({ navigation, route }: any) => {
               item={item}
               skeleton={loading}
               selected={selectedIds.includes(item.user_id)}
-              isLast={index === filteredChats.length - 1}
+              first={index === 0}
               onPress={() => {
                 if (selectionMode) toggleSelect(item.user_id);
                 else
@@ -496,97 +426,33 @@ const ChatsListScreen = ({ navigation, route }: any) => {
         ]}
         onRequestClose={() => setConfirmDelete(false)}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default ChatsListScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-
-  headBtn: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
-  headActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-
-  // Search
-  searchWrap: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    height: 44,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-  },
-  searchInput: { flex: 1, fontSize: 15, color: theme.colors.textPrimary, padding: 0 },
-
-  // List
-  list: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 30 },
-  listEmpty: { flexGrow: 1 },
-
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  // Full-bleed highlight: the row's own padding stops at the page margin.
-  rowSelected: {
-    backgroundColor: theme.colors.background,
-    marginHorizontal: -20,
-    paddingHorizontal: 20,
-  },
-
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: theme.colors.background },
-  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  avatarInitials: { fontSize: 15, fontWeight: '600', color: theme.colors.textSecondary },
-  tick: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 17,
-    height: 17,
-    borderRadius: 9,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: theme.colors.card,
-  },
-
-  rowText: { flex: 1, gap: 3 },
-  rowLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+const s = StyleSheet.create({
   fill: { flex: 1 },
-  name: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  subject: { fontSize: 11, fontWeight: '400', color: theme.colors.textMuted },
-  time: { fontSize: 12, color: theme.colors.textMuted },
-  timeUnread: { color: theme.colors.primary, fontWeight: '500' },
-  last: { fontSize: 13, color: theme.colors.textSecondary },
-  lastUnread: { color: theme.colors.textPrimary, fontWeight: '500' },
-  lastNone: { color: theme.colors.textMuted },
-  lastBlocked: { color: theme.colors.danger, fontStyle: 'italic' },
+
+  rowLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  lastLine: { minHeight: 20, marginTop: 2 },
+  name: { fontSize: 15, lineHeight: 20, fontWeight: '500', color: SITE.ink },
+  nameUnread: { fontWeight: '700' },
+  subject: { fontSize: 12, fontWeight: '400', color: SITE.muted },
+  time: { fontSize: 12, lineHeight: 17, color: SITE.muted },
+  timeUnread: { color: SITE.teal700, fontWeight: '600' },
+  last: { fontSize: 13, lineHeight: 19, color: SITE.muted },
+  lastUnread: { color: SITE.ink, fontWeight: '500' },
+  lastBlocked: { color: SITE.red },
   unread: {
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 5,
-    borderRadius: 9,
-    backgroundColor: theme.colors.primary,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    backgroundColor: SITE.teal,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  unreadText: { fontSize: 11, fontWeight: '600', color: theme.colors.white },
-
-  // Error
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
-
+  unreadText: { fontSize: 11, lineHeight: 15, fontWeight: '700', color: SITE.white },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
