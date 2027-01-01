@@ -8,9 +8,9 @@ import { AppAlert } from '../../components/AppDialog';
 import { useDocumentDownload } from '../more/docUi';
 import { TransferIcon } from '../../components/TransferToast';
 
-// The shared look of the inbox-style lists — Notifications, Announcements and
-// calendar events: filter pills, day headings, rows led by a round icon, and
-// the attachment chips on their detail pages.
+// What the inbox-style lists share: the day grouping and times of Notifications
+// and Announcements, the calendar's rows led by a round icon, filter pills, and
+// the attachment chips on detail pages.
 
 // A step darker than the theme's text colours, so these lists read crisply.
 export const INK = '#0F172A';   // titles
@@ -100,8 +100,6 @@ export function FilterPills<K extends string>({
     </View>
   );
 }
-
-export const DayHeading = ({ title }: { title: string }) => <Text style={s.dayHead}>{title}</Text>;
 
 // ── One item ─────────────────────────────────────────────────────────────────
 // A round icon centred on the row, the title, one line of description running
@@ -335,61 +333,7 @@ export const InboxRowSkeleton = ({
   </View>
 );
 
-/** The pills, the rule, a day heading and a run of rows. */
-export const InboxSkeleton = ({
-  pillWidths,
-  trailing,
-  metaWidth = 96,
-  rows = 7,
-}: {
-  /** Width of each filter pill the screen shows. */
-  pillWidths: number[];
-  /** A link on the right of the pills (e.g. "Mark all read"). */
-  trailing?: boolean;
-  /** Width of the last line (kind · time). */
-  metaWidth?: number;
-  rows?: number;
-}) => (
-  <View>
-    <View style={s.metaBar}>
-      <View style={s.pills}>
-        {pillWidths.map((w, i) => (
-          <Skeleton key={i} width={w} height={28} radius={14} />
-        ))}
-      </View>
-      {trailing && <Skeleton width={84} height={12} />}
-    </View>
-    <View style={s.fullDivider} />
-
-    <View style={s.skList}>
-      <View style={s.skDayHead}>
-        <Skeleton width={64} height={11} />
-      </View>
-      {Array.from({ length: rows }, (_, i) => (
-        <InboxRowSkeleton key={i} index={i} isLast={i === rows - 1} metaWidth={metaWidth} />
-      ))}
-    </View>
-  </View>
-);
-
 const __mk_s = () => StyleSheet.create({
-  // Bar over the list: pills on the left, a count or link on the right
-  metaBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 12,
-  },
-  metaBarText: { fontSize: 13, color: QUIET },
-  linkText: { fontSize: 13, fontWeight: '600', color: theme.colors.primary },
-  fullDivider: { height: 1, backgroundColor: theme.colors.border },
-
-  // List — grows to the full height so the empty part below it takes taps.
-  list: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 30 },
-
   // Pills
   pills: { flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, gap: 6 },
   pill: {
@@ -404,8 +348,6 @@ const __mk_s = () => StyleSheet.create({
   pillText: { fontSize: 12, fontWeight: '500', color: BODY },
   pillCount: { fontWeight: '700', color: INK },
   pillTextActive: { color: theme.colors.primary },
-
-  dayHead: { paddingTop: 18, paddingBottom: 2, fontSize: 13, fontWeight: '600', color: BODY },
 
   // Row
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
@@ -463,8 +405,6 @@ const __mk_s = () => StyleSheet.create({
   // Scaled to the 12px icon it stands in for, so the chip keeps its size.
 
   // Skeleton boxes, at the heights of the real lines
-  skList: { paddingHorizontal: 20 },
-  skDayHead: { height: 38, paddingTop: 18, paddingBottom: 2, justifyContent: 'center' },
   skTitle: { height: 20, justifyContent: 'center' },
   skPreview: { height: 18, justifyContent: 'center' },
   skMeta: { height: 15, marginTop: 1, justifyContent: 'center' },
@@ -473,5 +413,3 @@ const __mk_s = () => StyleSheet.create({
 // Themed stylesheets — rebuilt on light/dark toggle.
 let s = __mk_s();
 onThemeChange(() => { s = __mk_s(); });
-
-export { s as inboxStyles };

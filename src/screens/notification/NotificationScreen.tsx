@@ -1,30 +1,27 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Pressable,
-  SectionList,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Pressable, SectionList, StyleSheet } from 'react-native';
 import { usePreventRemove } from '@react-navigation/native';
-import Header from '../../components/Header';
-import VectorIcon from '../../components/VectorIcon';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { AppDialog } from '../../components/AppDialog';
-import { theme, onThemeChange } from '../../utils/theme';
 import { useNotifications, type NotificationItem } from '../../notifications';
 import { navigateToScreen } from '../../navigation/navigationRef';
+import { AnalyticsTabs } from '../analytics/analyticsLook';
+import { AttendanceHeader } from '../attendance/attendanceLook';
 import { DocNoData } from '../more/docUi';
+import { SitePage } from '../more/siteLook';
+import { groupByDay, timeLabel } from './inboxUi';
 import {
-  DayHeading,
-  FilterPills,
-  InboxRow,
-  InboxSkeleton,
-  groupByDay,
-  inboxStyles as ui,
-  timeLabel,
-} from './inboxUi';
+  NotificationBar,
+  NotificationDay,
+  NotificationRow,
+  NotificationSkeleton,
+  notificationStyles as look,
+} from './notificationLook';
+
+/**
+ * The inbox every panel's bell opens, in the website's look: All / Unread /
+ * Read as rounded tabs, then a card per day with a line between its rows.
+ */
 
 const TITLE = 'Notifications';
 
@@ -34,10 +31,6 @@ const READ_FILTERS: { key: ReadFilter; label: string }[] = [
   { key: 'unread', label: 'Unread' },
   { key: 'read', label: 'Read' },
 ];
-
-// Every notification shows the bell, whatever its kind; the kind is named under
-// the title. The filled glyph reads better than the outline in the small circle.
-const NOTIFICATION_ICON = 'notifications';
 
 const NotificationScreen = ({ navigation }: any) => {
   const { items, ready, unreadCount, markRead, markAllRead, removeMany } = useNotifications();
@@ -50,6 +43,10 @@ const NotificationScreen = ({ navigation }: any) => {
     const unread = items.filter(i => !i.read).length;
     return { all: items.length, unread, read: items.length - unread };
   }, [items]);
+  const tabs = READ_FILTERS.map(f => ({
+    key: f.key,
+    label: readCounts[f.key] > 0 ? `${f.label} ${readCounts[f.key]}` : f.label,
+  }));
   const filtered = useMemo(
     () =>
       readFilter === 'all'
@@ -108,29 +105,21 @@ const NotificationScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={s.root}>
-      <Header
+    <SitePage>
+      <AttendanceHeader
         title={selectionMode ? `${selectedIds.length} selected` : TITLE}
-        divider
-        height={50}
-        onBackPress={() => (selectionMode ? clearSelection() : navigation.goBack())}
-        rightSlot={
-          selectionMode ? (
-            <TouchableOpacity
-              style={s.headBtn}
-              activeOpacity={0.6}
-              hitSlop={8}
-              onPress={() => setConfirmDelete(true)}
-            >
-              <VectorIcon iconSet="Ionicons" iconName="trash-outline" size={19} color={theme.colors.danger} />
-            </TouchableOpacity>
-          ) : undefined
+        onBack={() => (selectionMode ? clearSelection() : navigation.goBack())}
+        right={
+          selectionMode
+            ? { icon: 'trash-outline', size: 18, label: 'Delete selected', onPress: () => setConfirmDelete(true) }
+            : undefined
         }
       />
+      <AnalyticsTabs tabs={tabs} active={readFilter} onChange={chooseReadFilter} />
 
       {!ready || reloading ? (
         // The saved inbox is still being read off the device, or was pulled to refresh
-        <InboxSkeleton pillWidths={[54, 72, 62]} trailing />
+        <NotificationSkeleton />
       ) : (
         /* While picking, a tap on any empty part of the screen lets go of the
            selection; rows and links keep their own taps. */
@@ -140,40 +129,23 @@ const NotificationScreen = ({ navigation }: any) => {
           disabled={!selectionMode}
           onPress={clearSelection}
         >
-          {/* All / Unread / Read with their totals, and what applies to the lot */}
-          <View style={ui.metaBar}>
-            {selectionMode ? (
-              <Text style={ui.metaBarText}>
-                {selectedIds.length} of {filtered.length} selected
-              </Text>
-            ) : (
-              <FilterPills
-                options={READ_FILTERS.map(f => ({ ...f, count: readCounts[f.key] }))}
-                active={readFilter}
-                onChange={chooseReadFilter}
-              />
-            )}
-
-            {selectionMode ? (
-              <TouchableOpacity onPress={toggleSelectAll} activeOpacity={0.6} hitSlop={8}>
-                <Text style={ui.linkText}>{allSelected ? 'Clear all' : 'Select all'}</Text>
-              </TouchableOpacity>
-            ) : unreadCount > 0 ? (
-              <TouchableOpacity onPress={markAllRead} activeOpacity={0.6} hitSlop={8}>
-                <Text style={ui.linkText}>Mark all read</Text>
-              </TouchableOpacity>
-            ) : (
-              <Text style={ui.metaBarText}>All caught up</Text>
-            )}
-          </View>
-
-          <View style={ui.fullDivider} />
+          {selectionMode ? (
+            <NotificationBar
+              text={`${selectedIds.length} of ${filtered.length} selected`}
+              action={allSelected ? 'Clear all' : 'Select all'}
+              onAction={toggleSelectAll}
+            />
+          ) : unreadCount > 0 ? (
+            <NotificationBar text={`${unreadCount} unread`} action="Mark all read" onAction={markAllRead} />
+          ) : items.length > 0 ? (
+            <NotificationBar text="All caught up" />
+          ) : null}
 
           <SectionList
             sections={sections}
             keyExtractor={i => i.id}
             stickySectionHeadersEnabled={false}
-            contentContainerStyle={ui.list}
+            contentContainerStyle={look.list}
             showsVerticalScrollIndicator={false}
             // Off while picking rows, so a press that drifts down selects
             // without pulling the list.
@@ -201,16 +173,17 @@ const NotificationScreen = ({ navigation }: any) => {
                 />
               )
             }
-            renderSectionHeader={({ section }) => <DayHeading title={section.title} />}
+            renderSectionHeader={({ section }) => <NotificationDay title={section.title} />}
             renderItem={({ item, index, section }) => (
-              <InboxRow
-                icon={NOTIFICATION_ICON}
+              <NotificationRow
                 title={item.title}
                 body={item.body}
                 kind={item.category}
                 time={timeLabel(item.createdAt)}
-                highlight={!item.read}
-                isLast={index === section.data.length - 1}
+                unread={!item.read}
+                opens={!!item.data?.screen}
+                first={index === 0}
+                last={index === section.data.length - 1}
                 selectionMode={selectionMode}
                 selected={selectedIds.includes(item.id)}
                 onPress={() => (selectionMode ? toggleSelect(item.id) : open(item))}
@@ -232,21 +205,12 @@ const NotificationScreen = ({ navigation }: any) => {
         ]}
         onRequestClose={() => setConfirmDelete(false)}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default NotificationScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
+const s = StyleSheet.create({
   fill: { flex: 1 },
-
-  headBtn: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
-
-  // Confirm modal
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
