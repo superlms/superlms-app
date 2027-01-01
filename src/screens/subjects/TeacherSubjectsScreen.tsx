@@ -37,7 +37,10 @@ const TeacherSubjectsSkeleton = ({ count, cardWidth }: { count: number; cardWidt
         <View key={i} style={[look.card, look.subject, { width: cardWidth }]}>
           <Skeleton width={42} height={42} radius={9} />
           <Skeleton width="75%" height={16} />
-          <Skeleton width={64} height={25} radius={13} />
+          <View style={s.skClass}>
+            <Skeleton width={40} height={13} />
+            <Skeleton width={24} height={12} />
+          </View>
         </View>
       ))}
     </View>
@@ -97,24 +100,29 @@ const TeacherSubjectsScreen = ({ navigation }: any) => {
                     accessibilityRole="button"
                     accessibilityLabel={[combo.subjectName, cls].filter(Boolean).join(', ')}
                   >
-                    <View style={look.top}>
-                      <SubjectIcon image={combo.subjectImage} size={42} />
-                      <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={16} color={SITE.hint} />
-                    </View>
+                    <SubjectIcon image={combo.subjectImage} size={42} />
                     {/* The name as the school typed it in the admin panel. */}
                     <Text style={look.name} numberOfLines={2}>
                       {combo.subjectName}
                     </Text>
-                    {/* At the bottom, so the classes of a row line up. */}
-                    {!!cls && (
-                      <View style={look.barBox}>
-                        <View style={s.cls}>
-                          <Text style={s.clsText} numberOfLines={1}>
-                            {cls}
-                          </Text>
+                    {/* The class, its section under it, and the arrow — at the bottom, so those of a row line up. */}
+                    <View style={look.barBox}>
+                      <View style={s.foot}>
+                        <View style={look.fill}>
+                          {!!combo.standardName && (
+                            <Text style={s.cls} numberOfLines={1}>
+                              {combo.standardName}
+                            </Text>
+                          )}
+                          {!!combo.sectionName && (
+                            <Text style={look.meta} numberOfLines={1}>
+                              {combo.sectionName}
+                            </Text>
+                          )}
                         </View>
+                        <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={16} color={SITE.hint} />
                       </View>
-                    )}
+                    </View>
                   </TouchableOpacity>
                 );
               })}
@@ -139,14 +147,7 @@ export default TeacherSubjectsScreen;
 const s = StyleSheet.create({
   // Nothing under the count, as the student's bar is.
   totalRow: { marginBottom: 0 },
-  // The class, "10th A"
-  cls: {
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: SITE.teal50,
-  },
-  clsText: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: SITE.teal700 },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  skClass: { gap: 6 },
+  cls: { fontSize: 13.5, lineHeight: 18, fontWeight: '500', color: SITE.text },
 });

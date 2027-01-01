@@ -44,7 +44,7 @@ const ChaptersSkeleton = ({ count, teacher }: { count: number; teacher: boolean 
           <Skeleton width={48} height={48} radius={10} />
           <View style={look.skLines}>
             <Skeleton width={140} height={18} />
-            <Skeleton width={64} height={25} radius={13} />
+            <Skeleton width={56} height={13} />
           </View>
         </View>
         <View style={s.progress}>
@@ -56,10 +56,10 @@ const ChaptersSkeleton = ({ count, teacher }: { count: number; teacher: boolean 
         {Array.from({ length: n }, (_, i) => (
           <View key={i} style={[s.row, i > 0 && s.rowLine]}>
             <Skeleton width={34} height={34} radius={11} />
-            <View style={[look.skLines, s.skName]}>
+            <View style={look.fill}>
               <Skeleton width="70%" height={15} />
-              {teacher && <Skeleton width={148} height={34} radius={17} />}
             </View>
+            {teacher && <Skeleton width={26} height={26} radius={13} />}
           </View>
         ))}
       </View>
@@ -68,15 +68,15 @@ const ChaptersSkeleton = ({ count, teacher }: { count: number; teacher: boolean 
 };
 
 // ── Mark as complete ─────────────────────────────────────────────────────────
-// "Mark as complete", and once it is, "Completed" — which takes the mark back.
+// A tick alone at the chapter's end: grey until it is complete, then teal — and
+// a tap on that asks, then takes the mark back.
 const MarkButton = ({ chapter, busy, onPress }: { chapter: SyllabusChapter; busy: boolean; onPress: () => void }) => {
   const on = !!chapter.completed;
-  const ink = on ? SITE.teal700 : SITE.white;
   return (
     <TouchableOpacity
-      style={[s.mark, on && s.markOn]}
-      activeOpacity={0.8}
-      hitSlop={6}
+      style={s.mark}
+      activeOpacity={0.6}
+      hitSlop={8}
       disabled={busy}
       onPress={onPress}
       accessibilityRole="checkbox"
@@ -84,11 +84,15 @@ const MarkButton = ({ chapter, busy, onPress }: { chapter: SyllabusChapter; busy
       accessibilityLabel={`${chapter.name}: mark as complete`}
     >
       {busy ? (
-        <ActivityIndicator size="small" color={ink} style={s.markIcon} />
+        <ActivityIndicator size="small" color={SITE.teal} />
       ) : (
-        <VectorIcon iconSet="Ionicons" iconName={on ? 'checkmark-circle' : 'checkmark'} size={16} color={ink} />
+        <VectorIcon
+          iconSet="Ionicons"
+          iconName={on ? 'checkmark-circle' : 'checkmark-circle-outline'}
+          size={28}
+          color={on ? SITE.teal : SITE.hint}
+        />
       )}
-      <Text style={[s.markText, { color: ink }]}>{on ? 'Completed' : 'Mark as complete'}</Text>
     </TouchableOpacity>
   );
 };
@@ -126,6 +130,18 @@ const SubjectDetailsScreen = ({ navigation, route }: any) => {
     }
   };
 
+  // Marking is done at once; taking a mark off is asked about first.
+  const onMark = (chapter: SyllabusChapter) => {
+    if (!chapter.completed) {
+      toggleComplete(chapter);
+      return;
+    }
+    AppAlert.alert('Mark as not complete?', `"${quietCaps(chapter.name)}" will no longer be shown as complete.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Yes', onPress: () => toggleComplete(chapter) },
+    ]);
+  };
+
   const content = () => {
     if (chapters === null && error && !refreshing) {
       return <SubjectsError message={error} onRetry={load} />;
@@ -153,11 +169,7 @@ const SubjectDetailsScreen = ({ navigation, route }: any) => {
             <View style={s.headText}>
               {/* The name as the school typed it in the admin panel. */}
               <Text style={s.title}>{subjectName}</Text>
-              {!!cls && (
-                <View style={s.cls}>
-                  <Text style={s.clsText}>{cls}</Text>
-                </View>
-              )}
+              {!!cls && <Text style={s.cls}>{cls}</Text>}
             </View>
           </View>
           {total > 0 && (
@@ -192,16 +204,14 @@ const SubjectDetailsScreen = ({ navigation, route }: any) => {
                 <View style={s.no}>
                   <Text style={s.noText}>{i + 1}</Text>
                 </View>
-                <View style={s.body}>
-                  <Text style={s.name}>{quietCaps(chapter.name)}</Text>
-                  {!!combo && (
-                    <MarkButton
-                      chapter={chapter}
-                      busy={saving.includes(chapter.id)}
-                      onPress={() => toggleComplete(chapter)}
-                    />
-                  )}
-                </View>
+                <Text style={s.name}>{quietCaps(chapter.name)}</Text>
+                {!!combo && (
+                  <MarkButton
+                    chapter={chapter}
+                    busy={saving.includes(chapter.id)}
+                    onPress={() => onMark(chapter)}
+                  />
+                )}
                 {!combo && chapter.completed && (
                   <View accessible accessibilityLabel="Complete">
                     <VectorIcon iconSet="Ionicons" iconName="checkmark-circle" size={22} color={SITE.teal} />
@@ -228,7 +238,7 @@ export default SubjectDetailsScreen;
 const s = StyleSheet.create({
   // The subject
   head: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  headText: { flex: 1, gap: 6 },
+  headText: { flex: 1, gap: 2 },
   title: {
     fontFamily: FONT_HEADING,
     fontSize: 19,
@@ -237,21 +247,14 @@ const s = StyleSheet.create({
     letterSpacing: -0.5,
     color: SITE.ink,
   },
-  cls: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: SITE.teal50,
-  },
-  clsText: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: SITE.teal700 },
+  cls: { fontSize: 13.5, lineHeight: 18, color: SITE.muted },
   progress: { marginTop: 16, gap: 8 },
   progressLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   progressText: { flex: 1, fontSize: 13.5, lineHeight: 18, fontWeight: '500', color: SITE.text },
 
   // The chapters
   list: { paddingHorizontal: 16, paddingVertical: 4 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   rowLine: { borderTopWidth: 1, borderTopColor: SITE.edge },
   no: {
     minWidth: 34,
@@ -263,24 +266,6 @@ const s = StyleSheet.create({
     backgroundColor: SITE.teal50,
   },
   noText: { fontFamily: FONT_HEADING, fontSize: 14, fontWeight: '800', color: SITE.teal700 },
-  // The name's first line stands level with the number.
-  body: { flex: 1, gap: 9, paddingTop: 6 },
-  name: { fontSize: 15, lineHeight: 21, fontWeight: '500', color: SITE.ink },
-  skName: { flex: 1, paddingTop: 9 },
-
-  mark: {
-    alignSelf: 'flex-start',
-    height: 34,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: SITE.teal,
-    backgroundColor: SITE.teal,
-  },
-  markOn: { borderColor: SITE.teal100, backgroundColor: SITE.teal50 },
-  markIcon: { width: 16, height: 16 },
-  markText: { fontSize: 13, fontWeight: '600' },
+  name: { flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '500', color: SITE.ink },
+  mark: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 });

@@ -76,7 +76,13 @@ test("a teacher marks a chapter complete in Subjects, and the progress moves", a
   expect(m.markChapterComplete).toHaveBeenCalledWith(2, true);
   expect(texts(tree)).toEqual(expect.arrayContaining(['3 of 4 chapters complete', '75%']));
 
+  // Taking the mark off asks first, and nothing is saved until the yes.
   await act(async () => second().props.onPress());
+  expect(m.markChapterComplete).toHaveBeenCalledTimes(1);
+  expect(texts(tree)).toContain('75%');
+  const buttons = (AppAlert.alert as jest.Mock).mock.calls[0][2];
+  expect(buttons[0]).toEqual({ text: 'Cancel', style: 'cancel' });
+  await act(async () => buttons[1].onPress());
   expect(m.markChapterComplete).toHaveBeenLastCalledWith(2, false);
   expect(texts(tree)).toContain('50%');
 });
