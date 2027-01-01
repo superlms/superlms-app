@@ -311,6 +311,14 @@ describe('TeacherStudentFormScreen — what is wrong, one field at a time', () =
     expect(mocked.updateStudent).toHaveBeenCalledWith(7, expect.objectContaining({ address: '7 Abu Lane' }));
   });
 
+  it('sends the PEN number', async () => {
+    const r = await open({ classes: [A] }, [A]);
+    fill(r);
+    type(r, 'PEN Number', '20123456789');
+    await press(r, 'Add student');
+    expect(mocked.createStudent).toHaveBeenCalledWith(expect.objectContaining({ pen_no: '20123456789' }));
+  });
+
   it('picks the route from a sheet', async () => {
     const r = await open({ classes: [A] }, [A], [{ id: 3, route_name: 'Civil Lines' }]);
     fill(r);

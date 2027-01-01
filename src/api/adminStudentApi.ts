@@ -57,6 +57,8 @@ export interface StudentDetail extends StudentRow {
   aadhar_no?: string | null;
   appar_id?: string | null;
   registration_number?: string | null;
+  /** Permanent Education Number. */
+  pen_no?: string | null;
   /** The one address, as addressOf reads it; older records have two. */
   address?: string | null;
   local_address?: string | null;
@@ -126,6 +128,7 @@ export interface StudentPayload {
   city?: string;
   appar_id?: string;
   registration_number?: string;
+  pen_no?: string;
   is_active?: boolean;
   transportation_required?: boolean;
   route_id?: number | null;
@@ -186,6 +189,8 @@ export const studentForm = (p: StudentPayload) => {
   append('city', p.city);
   append('appar_id', p.appar_id);
   append('registration_number', p.registration_number);
+  // Sent when empty too, so that it can be cleared.
+  form.append('pen_no', (p.pen_no ?? '').trim());
   form.append('is_active', p.is_active ? '1' : '0');
   form.append('transportation_required', p.transportation_required ? '1' : '0');
   if (p.transportation_required && p.route_id) append('route_id', p.route_id);

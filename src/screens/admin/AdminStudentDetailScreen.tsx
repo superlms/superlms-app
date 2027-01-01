@@ -95,6 +95,7 @@ const Blocks = ({ d, skeleton }: { d: StudentDetail; skeleton?: boolean }) => (
         { label: 'Board', value: d.board },
         { label: 'Date of Admission', value: d.date_of_admission },
         { label: 'Registration No', value: d.registration_number },
+        { label: 'PEN Number', value: d.pen_no },
         { label: 'Apaar ID', value: d.appar_id },
       ]}
     />

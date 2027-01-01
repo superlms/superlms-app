@@ -86,14 +86,14 @@ const emptyForm: StudentPayload = {
   standard_id: 0, section_id: 0, father_name: '', mother_name: '',
   date_of_admission: '', aadhar_no: '', pincode: '', religion: '',
   address: '', state: '', city: '',
-  appar_id: '', registration_number: '',
+  appar_id: '', registration_number: '', pen_no: '',
   is_active: true, transportation_required: false, route_id: null, image: null,
 };
 
 // ── What can be wrong, one field at a time ──────────────────────────────────
 type FieldKey =
   | 'name' | 'email' | 'mobile' | 'dob' | 'gender' | 'class' | 'section' | 'father_name' | 'mother_name'
-  | 'date_of_admission' | 'religion' | 'aadhar_no' | 'appar_id' | 'registration_number'
+  | 'date_of_admission' | 'pen_no' | 'religion' | 'aadhar_no' | 'appar_id' | 'registration_number'
   | 'city' | 'state' | 'pincode' | 'address' | 'route_id';
 
 interface Wrong {
@@ -116,6 +116,7 @@ const LABEL: Record<FieldKey, string> = {
   father_name: 'Father’s Name',
   mother_name: 'Mother’s Name',
   date_of_admission: 'Date of Admission',
+  pen_no: 'PEN Number',
   religion: 'Religion',
   aadhar_no: 'Aadhaar No.',
   appar_id: 'Apaar ID',
@@ -139,6 +140,7 @@ const SERVER_FIELDS: [string, FieldKey | null][] = [
   ['father_name', 'father_name'],
   ['mother_name', 'mother_name'],
   ['date_of_admission', 'date_of_admission'],
+  ['pen_no', 'pen_no'],
   ['religion', 'religion'],
   ['aadhar_no', 'aadhar_no'],
   ['appar_id', 'appar_id'],
@@ -214,7 +216,10 @@ const FormSkeleton = ({ d }: { d: Partial<StudentDetail> }) => {
       <SkeletonField label="Mother’s Name" value={v(d.mother_name)} />
 
       <FormHeading title="School" skeleton />
-      <SkeletonField label="Date of Admission" value={fromApiDate(d.date_of_admission)} />
+      <FieldPair>
+        <SkeletonField half label="Date of Admission" value={fromApiDate(d.date_of_admission)} />
+        <SkeletonField half label="PEN Number" value={v(d.pen_no)} />
+      </FieldPair>
       <FieldPair>
         <SkeletonField half label="Religion" value={v(d.religion)} />
         <SkeletonField half label="Aadhaar No." value={v(d.aadhar_no)} />
@@ -325,7 +330,7 @@ const AdminStudentFormScreen = ({ navigation, route }: any) => {
           pincode: d.pincode ?? '', religion: d.religion ?? '',
           address: addressOf(d),
           state: d.state ?? '', city: d.city ?? '',
-          appar_id: d.appar_id ?? '', registration_number: d.registration_number ?? '',
+          appar_id: d.appar_id ?? '', registration_number: d.registration_number ?? '', pen_no: d.pen_no ?? '',
           is_active: d.is_active, transportation_required: d.transportation_required,
           route_id: d.route_id ?? null, image: null,
         });
@@ -657,16 +662,30 @@ const AdminStudentFormScreen = ({ navigation, route }: any) => {
 
             <FormHeading title="School" />
             <View ref={spot('date_of_admission')} collapsable={false}>
-              <OutlinedField
-                ref={input('date_of_admission')}
-                label="Date of Admission"
-                value={form.date_of_admission}
-                onChangeText={(v: string) => set('date_of_admission', typeDate(v, form.date_of_admission ?? ''))}
-                placeholder="DD/MM/YYYY"
-                keyboardType="number-pad"
-                maxLength={10}
-                error={errorOf('date_of_admission')}
-              />
+              <View ref={spot('pen_no')} collapsable={false}>
+                <FieldPair>
+                  <OutlinedField
+                    ref={input('date_of_admission')}
+                    half
+                    label="Date of Admission"
+                    value={form.date_of_admission}
+                    onChangeText={(v: string) => set('date_of_admission', typeDate(v, form.date_of_admission ?? ''))}
+                    placeholder="DD/MM/YYYY"
+                    keyboardType="number-pad"
+                    maxLength={10}
+                    error={errorOf('date_of_admission')}
+                  />
+                  <OutlinedField
+                    ref={input('pen_no')}
+                    half
+                    label="PEN Number"
+                    value={form.pen_no}
+                    onChangeText={(v: string) => set('pen_no', v)}
+                    maxLength={30}
+                    error={errorOf('pen_no')}
+                  />
+                </FieldPair>
+              </View>
             </View>
             <View ref={spot('religion')} collapsable={false}>
               <View ref={spot('aadhar_no')} collapsable={false}>

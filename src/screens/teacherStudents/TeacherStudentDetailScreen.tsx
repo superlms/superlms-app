@@ -44,24 +44,12 @@ const capitalize = (v?: string | null) => (val(v) ? val(v).charAt(0).toUpperCase
 // "Class 6 · Section A", for under the name.
 const classLine = (d: StudentDetail) => [quietCaps(val(d.class)), quietCaps(val(d.section))].filter(Boolean).join(' · ');
 
-// Every field, in page order: their numbers at school, then who they are and
-// their family, then where they live, the bus and the app. Short ones that
-// follow each other share a line.
+// Every field, in page order: who they are and their family, then their numbers
+// at school, then where they live. Their class stands under the name, and the
+// dot on the photo says whether they are active. Short ones that follow each
+// other share a line.
 const sectionsOf = (d: StudentDetail): { title: string; fields: Field[] }[] =>
   [
-    {
-      title: 'School',
-      fields: [
-        { label: 'Admission No', icon: 'card-outline', value: val(d.admission_no), half: true },
-        { label: 'Roll No', icon: 'list-outline', value: val(d.roll_no), half: true },
-        { label: 'Class', icon: 'school-outline', value: val(d.class), half: true },
-        { label: 'Section', icon: 'albums-outline', value: val(d.section), half: true },
-        { label: 'Date of Admission', icon: 'calendar-outline', value: dayMonthYear(d.date_of_admission), half: true },
-        { label: 'Board', icon: 'ribbon-outline', value: val(d.board), half: true },
-        { label: 'Registration No', icon: 'document-text-outline', value: val(d.registration_number) },
-        { label: 'Apaar ID', icon: 'finger-print-outline', value: val(d.appar_id) },
-      ],
-    },
     {
       title: 'Personal',
       fields: [
@@ -69,10 +57,21 @@ const sectionsOf = (d: StudentDetail): { title: string; fields: Field[] }[] =>
         { label: 'Mobile', icon: 'call-outline', value: val(d.phone) },
         { label: 'DOB', icon: 'calendar-outline', value: dayMonthYear(d.dob), half: true },
         { label: 'Gender', icon: 'male-female-outline', value: capitalize(d.gender), half: true },
-        { label: 'Religion', icon: 'flower-outline', value: val(d.religion) },
-        { label: 'Aadhaar No', icon: 'id-card-outline', value: val(d.aadhar_no) },
+        { label: 'Religion', icon: 'flower-outline', value: val(d.religion), half: true },
+        { label: 'Aadhaar No', icon: 'id-card-outline', value: val(d.aadhar_no), half: true },
         { label: 'Father’s Name', icon: 'person-outline', value: val(d.father_name) },
         { label: 'Mother’s Name', icon: 'person-outline', value: val(d.mother_name) },
+      ],
+    },
+    {
+      title: 'School',
+      fields: [
+        { label: 'Admission No', icon: 'card-outline', value: val(d.admission_no), half: true },
+        { label: 'Roll No', icon: 'list-outline', value: val(d.roll_no), half: true },
+        { label: 'Registration No', icon: 'document-text-outline', value: val(d.registration_number), half: true },
+        { label: 'PEN Number', icon: 'barcode-outline', value: val(d.pen_no), half: true },
+        { label: 'Date of Admission', icon: 'calendar-outline', value: dayMonthYear(d.date_of_admission), half: true },
+        { label: 'Apaar ID', icon: 'finger-print-outline', value: val(d.appar_id), half: true },
       ],
     },
     {
@@ -82,13 +81,6 @@ const sectionsOf = (d: StudentDetail): { title: string; fields: Field[] }[] =>
         { label: 'City', icon: 'location-outline', value: val(d.city), half: true },
         { label: 'State', icon: 'map-outline', value: val(d.state), half: true },
         { label: 'Pincode', icon: 'navigate-outline', value: val(d.pincode) },
-      ],
-    },
-    {
-      title: 'Transport & Access',
-      fields: [
-        { label: 'Transport', icon: 'bus-outline', value: d.transportation_required ? val(d.route_name) || 'Yes' : '' },
-        { label: 'App login', icon: 'phone-portrait-outline', value: d.is_active ? 'Active' : 'Inactive' },
       ],
     },
   ].map(sec => ({ ...sec, fields: sec.fields.filter(f => f.value !== '') }));
@@ -193,7 +185,7 @@ const TeacherStudentDetailScreen = ({ navigation, route }: any) => {
       <SitePage>
         {header}
         <ScrollView scrollEnabled={false} contentContainerStyle={look.scroll} showsVerticalScrollIndicator={false}>
-          <StudentHead name={val(kept.full_name) || 'Student'} line={classLine(kept)} skeleton />
+          <StudentHead name={val(kept.full_name) || 'Student'} line={classLine(kept)} active={kept.is_active} skeleton />
           {sectionsOf(kept).map(sec => (
             <FieldCard key={sec.title} title={sec.title} fields={sec.fields} skeleton />
           ))}
@@ -218,6 +210,7 @@ const TeacherStudentDetailScreen = ({ navigation, route }: any) => {
           line={classLine(d)}
           image={d.image}
           circle={circle}
+          active={d.is_active}
           onPhotoPress={() => setViewing(true)}
         />
         {sectionsOf(d).map(sec => (

@@ -15,13 +15,13 @@ import { SITE, SitePage } from '../more/siteLook';
 import { SubjectsError } from '../subjects/SubjectsScreen';
 import { StudentRow, TeacherClass, getMyClasses, getStudents } from '../../api/teacherStudentApi';
 import StudentPhotoModal from './StudentPhotoModal';
-import { StudentsSummary } from './studentsLook';
+import { NoStudentsCard, StudentsSummary, type StudentsFilter } from './studentsLook';
 
 /**
  * A class teacher's own students, in the More screen — the admin panel's
  * Students module for the class they are class teacher of, in the website's
- * look as Subjects is: how many there are in one card, then the class in
- * another, a row per student with their photo, their name and their class and
+ * look as Subjects is: how many there are in one card, with All · Active ·
+ * Inactive to choose which the list shows, then the class in another, a row per student with their photo, their name and their class and
  * admission number, in name order. The header's + adds one; a row
  * opens the student to look at (TeacherStudentDetail), whose Edit opens the
  * form, where they can also be removed. A photo, tapped, opens large, to be
@@ -243,6 +243,8 @@ const TeacherStudentsScreen = ({ navigation }: any) => {
   const [error, setError] = useState<string | null>(null);
   // The student whose photo is shown large.
   const [viewing, setViewing] = useState<StudentRow | null>(null);
+  // Which of them the list shows: all, or only the active or the inactive.
+  const [filter, setFilter] = useState<StudentsFilter>('all');
   const [last, rememberLast] = useLastLoaded<KeptList>('teacher-students');
   // The newest load wins: an older one that answers late is ignored.
   const seq = useRef(0);
@@ -289,7 +291,8 @@ const TeacherStudentsScreen = ({ navigation }: any) => {
   const add = () => navigation.navigate('TeacherStudentForm', { classes });
 
   // The list, as rows — the real one, or the last one kept drawn as a skeleton.
-  const list = (rows: StudentRow[], own: TeacherClass[] | null, skeleton: boolean) => {
+  const list = (everyone: StudentRow[], own: TeacherClass[] | null, skeleton: boolean) => {
+    const rows = filter === 'all' ? everyone : everyone.filter(x => x.is_active === (filter === 'active'));
     // With one class every row says the same thing, so the card on top names it.
     const of =
       own?.length === 1
@@ -301,24 +304,28 @@ const TeacherStudentsScreen = ({ navigation }: any) => {
       <FlatList
         data={rows}
         keyExtractor={i => String(i.id)}
-        contentContainerStyle={[s.list, rows.length === 0 && s.listEmpty]}
+        contentContainerStyle={[s.list, everyone.length === 0 && s.listEmpty]}
         showsVerticalScrollIndicator={false}
         scrollEnabled={!skeleton}
         refreshControl={skeleton ? undefined : <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListHeaderComponent={
-          rows.length > 0 ? (
+          everyone.length > 0 ? (
             <View style={s.top}>
-              <StudentsSummary count={rows.length} of={of} skeleton={skeleton} />
+              <StudentsSummary count={rows.length} of={of} filter={filter} onFilter={setFilter} skeleton={skeleton} />
             </View>
           ) : null
         }
         ListEmptyComponent={
-          <DocNoData
-            icon="person-add-outline"
-            title="No students yet"
-            subtitle="Add the students of your class with + at the top."
-            skeleton={skeleton}
-          />
+          everyone.length > 0 ? (
+            <NoStudentsCard filter={filter} />
+          ) : (
+            <DocNoData
+              icon="person-add-outline"
+              title="No students yet"
+              subtitle="Add the students of your class with + at the top."
+              skeleton={skeleton}
+            />
+          )
         }
         renderItem={({ item, index }) => (
           <Row
