@@ -15,7 +15,7 @@ import { Skeleton, SkeletonIcon, SkeletonText } from '../../components/Skeleton'
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { theme, onThemeChange } from '../../utils/theme';
 import { DocNoData } from '../more/docUi';
-import type { Exam, ExamStatus, SyllabusItem } from './examData';
+import type { Exam, ExamStatus } from './examData';
 
 /**
  * The pieces the student and teacher exam screens share.
@@ -244,37 +244,6 @@ export const ExamRow = ({
     </View>
   );
 };
-
-// ── Syllabus ─────────────────────────────────────────────────────────────────
-// Each subject on its own line with how many topics it has, and the topics
-// underneath as one run of text rather than a chip each.
-// As a skeleton, each line is a bar as long as its words.
-export const SyllabusList = ({ items, skeleton }: { items: SyllabusItem[]; skeleton?: boolean }) => (
-  <View>
-    {items.map((item, i) => (
-      <View
-        key={`${item.subject}-${i}`}
-        style={[s.sylRow, i < items.length - 1 && s.sylDivider]}
-      >
-        <View style={s.line}>
-          <View style={s.fill}>
-            <Words skeleton={skeleton} style={s.sylSubject} numberOfLines={1}>
-              {item.subject}
-            </Words>
-          </View>
-          <Words skeleton={skeleton} style={s.sylCount}>
-            {item.topics.length} {item.topics.length === 1 ? 'topic' : 'topics'}
-          </Words>
-        </View>
-        {item.topics.length > 0 && (
-          <Words skeleton={skeleton} style={s.sylTopics}>
-            {item.topics.join('  ·  ')}
-          </Words>
-        )}
-      </View>
-    ))}
-  </View>
-);
 
 // ── What a list draws while it loads ─────────────────────────────────────────
 // Kept for the next first load: just what a row shows.
@@ -607,13 +576,6 @@ const __mk_s = () => StyleSheet.create({
   cue: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 7 },
   cueText: { fontSize: 13, fontWeight: '500', color: theme.colors.primary },
   below: { marginLeft: DATE_COL + GAP, marginBottom: 14 },
-
-  // Syllabus
-  sylRow: { paddingVertical: 10 },
-  sylDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  sylSubject: { flex: 1, fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
-  sylCount: { fontSize: 12, color: theme.colors.textMuted },
-  sylTopics: { fontSize: 13, lineHeight: 20, color: theme.colors.textSecondary, marginTop: 3 },
 
   // Loading
   skeletonDay: { marginTop: 6 },

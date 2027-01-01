@@ -1,14 +1,16 @@
 import React, { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useFocusLoad } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader, DocNoData } from '../more/docUi';
+import { quietCaps } from '../../utils/quietCaps';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { DocNoData } from '../more/docUi';
+import { SITE, SitePage } from '../more/siteLook';
 import { SubjectIcon } from '../subjects/subjectIcon';
-import { ChapterRow } from '../subjects/outlineUi';
-import type { SyllabusChapter } from '../../api/contentApi';
+import { SubjectsError, subjectStyles as look } from '../subjects/SubjectsScreen';
+import { plural } from '../subjects/subjectsUi';
 import {
   getExamSyllabusGroups,
   examErrorMessage,
@@ -17,13 +19,14 @@ import {
   type ApiSyllabusGroup,
 } from '../../api/examApi';
 import type { Exam } from './examData';
+import { ExamPart, NumberTile, examStyles } from './examLook';
 import { Words } from './examUi';
 import { groupKey, groupSize } from './ExamSyllabusSubjectsScreen';
 
 /**
  * Exam Syllabus, step three: the chapters one subject's exam covers, laid out
- * as Syllabus lays a subject out — its icon, name and size, then the chapters
- * numbered on hairlines, each opening onto its topics.
+ * as View Syllabus is — its icon, name and size in one card, then the chapters
+ * numbered in another, each opening onto its topics.
  *
  * Route params:
  *   exam    – the exam
@@ -34,13 +37,58 @@ import { groupKey, groupSize } from './ExamSyllabusSubjectsScreen';
  * skeleton from the chapters it shows (on the first, those step two passed).
  */
 
-const toChapter = (c: ApiSyllabusChapter): SyllabusChapter => ({
-  id: c.id,
-  name: c.name,
-  description: c.description,
-  order: c.order,
-  topics: (c.topics ?? []).map((t, i) => ({ id: t.id, name: t.topic_name, order: i })),
-});
+//  [1]  Motion and Laws                                  ⌄
+//       3 topics
+//       Introduction to Motion · Newton's Laws · Friction
+// A chapter with no topics has nothing to open onto.
+const ChapterLine = ({
+  number,
+  chapter,
+  open,
+  skeleton,
+  onToggle,
+}: {
+  number: number;
+  chapter: ApiSyllabusChapter;
+  open: boolean;
+  skeleton: boolean;
+  onToggle: () => void;
+}) => {
+  const topics = chapter.topics ?? [];
+  const canOpen = topics.length > 0;
+  return (
+    <View style={number > 1 && examStyles.rowLine}>
+      <TouchableOpacity
+        style={s.chapter}
+        activeOpacity={0.7}
+        onPress={onToggle}
+        disabled={!canOpen || skeleton}
+        accessibilityRole={canOpen ? 'button' : undefined}
+        accessibilityState={canOpen ? { expanded: open } : undefined}
+      >
+        <NumberTile n={number} skeleton={skeleton} />
+        <View style={s.chapterText}>
+          <Words skeleton={skeleton} style={s.chapterName}>
+            {quietCaps(chapter.name)}
+          </Words>
+          <Words skeleton={skeleton} style={look.meta}>
+            {canOpen ? plural(topics.length, 'topic') : 'No topics yet'}
+          </Words>
+        </View>
+        {canOpen && !skeleton && (
+          <VectorIcon iconSet="Ionicons" iconName={open ? 'chevron-up' : 'chevron-down'} size={17} color={SITE.hint} />
+        )}
+      </TouchableOpacity>
+      {open && canOpen && (
+        <View style={s.topics}>
+          <Words skeleton={skeleton} style={examStyles.text}>
+            {topics.map(topic => quietCaps(topic.topic_name)).join('  ·  ')}
+          </Words>
+        </View>
+      )}
+    </View>
+  );
+};
 
 const ExamSyllabusChaptersScreen = ({ navigation, route }: any) => {
   const exam: Exam = route.params.exam;
@@ -85,7 +133,7 @@ const ExamSyllabusChaptersScreen = ({ navigation, route }: any) => {
   const shown: ApiSyllabusGroup | null = loading ? group ?? passed : group;
 
   const renderPage = (g: ApiSyllabusGroup, skeleton: boolean) => {
-    const chapters = g.chapters.map(toChapter);
+    const { chapters } = g;
     const size = [teacher ? syllabusClassLabel(g) : null, chapters.length ? groupSize(g) : 'No chapters']
       .filter(Boolean)
       .join(' · ');
@@ -93,27 +141,26 @@ const ExamSyllabusChaptersScreen = ({ navigation, route }: any) => {
     return (
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[s.scroll, chapters.length === 0 && s.grow]}
+        contentContainerStyle={[look.scroll, chapters.length === 0 && look.scrollEmpty]}
         // The skeleton stands in for the spinner.
         refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
       >
         {/* The subject, and how much of it the exam takes in */}
-        <View style={s.head}>
+        <View style={[look.card, s.head]}>
           {skeleton ? (
-            <Skeleton width={39} height={39} radius={8} />
+            <Skeleton width={48} height={48} radius={10} />
           ) : (
-            <SubjectIcon image={g.subject_image} size={39} />
+            <SubjectIcon image={g.subject_image} size={48} />
           )}
           <View style={s.headText}>
-            <Words skeleton={skeleton} style={s.title}>
+            <Words skeleton={skeleton} style={examStyles.title}>
               {g.subject_name || 'Subject'}
             </Words>
-            <Words skeleton={skeleton} style={s.size}>
+            <Words skeleton={skeleton} style={look.meta}>
               {size}
             </Words>
           </View>
         </View>
-        <View style={s.divider} />
 
         {chapters.length === 0 ? (
           <DocNoData
@@ -123,19 +170,18 @@ const ExamSyllabusChaptersScreen = ({ navigation, route }: any) => {
             skeleton={skeleton}
           />
         ) : (
-          <View style={s.list}>
+          <ExamPart skeleton={skeleton}>
             {chapters.map((chapter, i) => (
-              <ChapterRow
+              <ChapterLine
                 key={chapter.id}
                 number={i + 1}
                 chapter={chapter}
                 open={openIds.includes(chapter.id)}
-                onToggle={() => toggle(chapter.id)}
-                isLast={i === chapters.length - 1}
                 skeleton={skeleton}
+                onToggle={() => toggle(chapter.id)}
               />
             ))}
-          </View>
+          </ExamPart>
         )}
       </ScrollView>
     );
@@ -145,58 +191,31 @@ const ExamSyllabusChaptersScreen = ({ navigation, route }: any) => {
     if (loading && shown) return renderPage(shown, true);
 
     if (!group) {
-      return (
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error ?? 'Something went wrong. Please try again.'}</Text>
-          <TouchableOpacity onPress={reload} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
-      );
+      return <SubjectsError message={error ?? 'Something went wrong. Please try again.'} onRetry={reload} />;
     }
 
     return renderPage(group, false);
   };
 
   return (
-    <View style={s.root}>
-      <DocHeader title={exam.name} onBackPress={() => navigation.goBack()} />
+    <SitePage>
+      <AttendanceHeader title={exam.name} onBack={() => navigation.goBack()} />
       {renderBody()}
-    </View>
+    </SitePage>
   );
 };
 
 export default ExamSyllabusChaptersScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  scroll: { paddingBottom: 40 },
-  grow: { flexGrow: 1 },
+const s = StyleSheet.create({
+  // The subject
+  head: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
+  headText: { flex: 1, gap: 2 },
 
-  // Head — as on Syllabus
-  head: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 20,
-  },
-  headText: { flex: 1 },
-  title: { fontSize: 22, fontWeight: '700', lineHeight: 29, color: theme.colors.textPrimary },
-  size: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 3 },
-  divider: { height: 1, backgroundColor: theme.colors.divider },
-
-  // Chapters
-  list: { paddingHorizontal: 20 },
-
-  // Error
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+  // The chapters
+  chapter: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  chapterText: { flex: 1, gap: 1 },
+  chapterName: { fontSize: 15, lineHeight: 21, fontWeight: '500', color: SITE.ink },
+  // Under the chapter's name: past the number and its gap
+  topics: { paddingLeft: 46, paddingBottom: 14 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

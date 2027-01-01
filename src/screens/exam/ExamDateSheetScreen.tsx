@@ -1,12 +1,15 @@
 import React, { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import moment from 'moment';
-import VectorIcon from '../../components/VectorIcon';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useFocusLoad } from '../../hooks/useRefresh';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader, DocNoData } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { DocNoData } from '../more/docUi';
+import { SitePage } from '../more/siteLook';
+import { SubjectsError, subjectStyles as look } from '../subjects/SubjectsScreen';
+import { plural } from '../subjects/subjectsUi';
+import { DateTile, ExamPill } from '../teacherUpload/marksLook';
 import {
   getExamDateSheet,
   examErrorMessage,
@@ -15,13 +18,15 @@ import {
   type ExamDateSheet,
 } from '../../api/examApi';
 import type { Exam } from './examData';
+import { CountCard, ExamPart, examStyles } from './examLook';
 import { Words } from './examUi';
 import { dayOf, papersRange, soon, timeLine } from './paperUi';
 
 /**
- * One exam's date sheet: its papers day by day — the date, the subject, the
- * time and how long it runs. A student sees their class's sheet; a teacher
- * sees each class they teach, with their own subjects' papers.
+ * One exam's date sheet, in the website's look: how many papers in one card,
+ * then the papers day by day in another — the date, the subject, the time and
+ * how long it runs. A student sees their class's sheet; a teacher
+ * sees a card per class they teach, with their own subjects' papers.
  *
  * Route params:
  *   exam    – the exam, from the list
@@ -33,8 +38,6 @@ import { dayOf, papersRange, soon, timeLine } from './paperUi';
  */
 
 const classLabel = (c: DateSheetClass) => [c.standard_name, c.section_name].filter(Boolean).join(' - ');
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // ── A sheet to draw before this exam's has loaded here ───────────────────────
 const sampleSheet = (exam: Exam, teacher: boolean): ExamDateSheet => {
@@ -65,18 +68,19 @@ const sampleSheet = (exam: Exam, teacher: boolean): ExamDateSheet => {
 const isSheet = (v: ExamDateSheet | null | undefined): v is ExamDateSheet => !!v && Array.isArray(v.classes);
 
 // ── One paper ────────────────────────────────────────────────────────────────
-//   OCT   Mathematics                                SHIFT 2
-//     2   10:00 AM – 1:00 PM  ·  3 hrs
-//         Friday  ·  In 5 days
+//  [ OCT ]  Mathematics                       In 5 days
+//  [  2  ]  10:00 AM – 1:00 PM  ·  3 hrs
+//           Friday · Shift 2
+// The tile is solid on the paper's own day, and grey once it is over.
 const PaperRow = ({
   paper,
   showShift,
-  isLast,
+  first,
   skeleton,
 }: {
   paper: DateSheetPaper;
   showShift: boolean;
-  isLast: boolean;
+  first: boolean;
   skeleton: boolean;
 }) => {
   const day = dayOf(paper.exam_date);
@@ -85,43 +89,28 @@ const PaperRow = ({
   const when = day ? soon(day) : null;
 
   return (
-    <View style={[s.row, !isLast && s.rowDivider]}>
-      <View style={s.dateCol}>
-        {day ? (
-          <>
-            <Words skeleton={skeleton} style={[s.dateMonth, today && s.accent]}>
-              {day.format('MMM').toUpperCase()}
-            </Words>
-            <Words skeleton={skeleton} style={[s.dateDay, today && s.accent, past && s.muted]}>
-              {day.format('D')}
-            </Words>
-          </>
-        ) : (
-          <Words skeleton={skeleton} style={[s.dateDay, s.muted]}>
-            —
-          </Words>
-        )}
-      </View>
-
+    <View style={[examStyles.row, !first && examStyles.rowLine]}>
+      <DateTile day={day} live={today} quiet={past} icon="calendar-outline" skeleton={skeleton} />
       <View style={s.body}>
-        <View style={s.line}>
-          <View style={s.fill}>
-            <Words skeleton={skeleton} style={s.name} numberOfLines={1}>
+        <View style={s.top}>
+          <View style={look.fill}>
+            <Words skeleton={skeleton} style={look.name} numberOfLines={2}>
               {paper.subject_name || 'Subject'}
             </Words>
           </View>
-          {showShift && (
-            <Words skeleton={skeleton} style={s.shift}>
-              {`SHIFT ${paper.shift || 1}`}
-            </Words>
+          {!!when && (
+            <ExamPill live={today} skeleton={skeleton}>
+              {when}
+            </ExamPill>
           )}
         </View>
-        <Words skeleton={skeleton} style={s.meta} numberOfLines={1}>
+        <Words skeleton={skeleton} style={examStyles.strong} numberOfLines={1}>
           {timeLine(paper)}
         </Words>
-        <Words skeleton={skeleton} style={s.when} numberOfLines={1}>
-          {day ? day.format('dddd') : 'Date to be announced'}
-          {!!when && <Text style={today ? s.accent : undefined}>{`  ·  ${when}`}</Text>}
+        <Words skeleton={skeleton} style={look.meta} numberOfLines={1}>
+          {[day ? day.format('dddd') : 'Date to be announced', showShift ? `Shift ${paper.shift || 1}` : null]
+            .filter(Boolean)
+            .join(' · ')}
         </Words>
       </View>
     </View>
@@ -176,7 +165,7 @@ const ExamDateSheetScreen = ({ navigation, route }: any) => {
     return (
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[s.list, papers.length === 0 && s.grow]}
+        contentContainerStyle={[look.scroll, papers.length === 0 && look.scrollEmpty]}
         // The skeleton stands in for the spinner.
         refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
       >
@@ -193,40 +182,29 @@ const ExamDateSheetScreen = ({ navigation, route }: any) => {
           />
         ) : (
           <>
-            <View style={s.intro}>
-              <Words skeleton={skeleton} style={s.introTitle} numberOfLines={1}>
-                {teacher ? 'Your subjects’ papers' : own ? classLabel(own) || 'Your class' : 'Your class'}
-              </Words>
-              <Words skeleton={skeleton} style={s.meta} numberOfLines={1}>
-                {[
-                  plural(papers.length, 'paper'),
-                  teacher ? `${classes.length} ${classes.length === 1 ? 'class' : 'classes'}` : null,
-                  range,
-                ]
-                  .filter(Boolean)
-                  .join('  ·  ')}
-              </Words>
-            </View>
+            <CountCard
+              kicker={teacher ? 'Your subjects’ papers' : (own && classLabel(own)) || 'Your class'}
+              count={papers.length}
+              title={[papers.length === 1 ? 'paper' : 'papers', teacher ? `in ${classes.length} ${classes.length === 1 ? 'class' : 'classes'}` : null]
+                .filter(Boolean)
+                .join(' ')}
+              meta={range}
+              skeleton={skeleton}
+            />
 
             {classes.map(c => {
               const showShift = c.papers.some(p => (p.shift || 1) > 1);
               return (
-                <View key={`${c.standard_id}-${c.section_id ?? 0}`}>
-                  {teacher && (
-                    <Words skeleton={skeleton} style={s.groupTitle}>
-                      {classLabel(c)} · {plural(c.papers.length, 'paper')}
-                    </Words>
-                  )}
+                <ExamPart
+                  key={`${c.standard_id}-${c.section_id ?? 0}`}
+                  title={teacher ? classLabel(c) : undefined}
+                  note={teacher ? plural(c.papers.length, 'paper') : undefined}
+                  skeleton={skeleton}
+                >
                   {c.papers.map((p, i) => (
-                    <PaperRow
-                      key={p.id}
-                      paper={p}
-                      showShift={showShift}
-                      isLast={i === c.papers.length - 1}
-                      skeleton={skeleton}
-                    />
+                    <PaperRow key={p.id} paper={p} showShift={showShift} first={i === 0} skeleton={skeleton} />
                   ))}
-                </View>
+                </ExamPart>
               );
             })}
           </>
@@ -239,72 +217,23 @@ const ExamDateSheetScreen = ({ navigation, route }: any) => {
     if (loading && view) return renderPage(view, true);
 
     if (!sheet) {
-      return (
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error ?? 'Something went wrong. Please try again.'}</Text>
-          <TouchableOpacity onPress={reload} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
-      );
+      return <SubjectsError message={error ?? 'Something went wrong. Please try again.'} onRetry={reload} />;
     }
 
     return renderPage(sheet, false);
   };
 
   return (
-    <View style={s.root}>
-      <DocHeader title={exam.name} onBackPress={() => navigation.goBack()} />
+    <SitePage>
+      <AttendanceHeader title={exam.name} onBack={() => navigation.goBack()} />
       {renderBody()}
-    </View>
+    </SitePage>
   );
 };
 
 export default ExamDateSheetScreen;
 
-// The date column and the gap after it, as on the exams list.
-const DATE_COL = 40;
-const GAP = 16;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  list: { paddingHorizontal: 20, paddingBottom: 40 },
-  grow: { flexGrow: 1 },
-  fill: { flex: 1 },
-
-  // The class and how many papers, over what days
-  intro: {
-    paddingTop: 16,
-    paddingBottom: 14,
-    gap: 3,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  introTitle: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  groupTitle: { fontSize: 12, color: theme.colors.textMuted, marginTop: 16, marginBottom: 2 },
-
-  // Row — the day as its own column, then the paper
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: GAP, paddingVertical: 14 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  dateCol: { width: DATE_COL, alignItems: 'center', paddingTop: 1 },
-  dateMonth: { fontSize: 11, fontWeight: '600', letterSpacing: 0.6, color: theme.colors.textMuted },
-  dateDay: { fontSize: 20, fontWeight: '600', lineHeight: 24, color: theme.colors.textPrimary, marginTop: 1 },
-  muted: { color: theme.colors.textMuted },
-  accent: { color: theme.colors.primary },
+const s = StyleSheet.create({
   body: { flex: 1, gap: 3 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  name: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  shift: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: theme.colors.textSecondary },
-  meta: { fontSize: 13, color: theme.colors.textSecondary },
-  when: { fontSize: 12, color: theme.colors.textMuted, marginTop: 1 },
-
-  // Error
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

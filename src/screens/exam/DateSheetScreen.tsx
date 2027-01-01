@@ -1,29 +1,34 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader } from '../more/docUi';
-import { ExamList } from './examUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SitePage } from '../more/siteLook';
+import { MarksExamList } from '../teacherUpload/marksLook';
+import { sortExams } from './examUi';
 import { useExamList } from './useExamList';
 
 /**
- * Date Sheet, for students and teachers: the exams, listed as on the Exams
- * screen, each opening onto its papers day by day (ExamDateSheet).
+ * Date Sheet, for students and teachers: the exams as on the Exams screen, each
+ * opening onto its papers day by day (ExamDateSheet) — for a teacher, those of
+ * their own subjects.
  *
  * Route params:
- *   teacher – true on a teacher's Exams, whose sheet has their own subjects
+ *   teacher – true when a teacher opens it from their Exams
  */
-
-const TITLE = 'Date Sheet';
 
 const DateSheetScreen = ({ navigation, route }: any) => {
   const teacher = !!route?.params?.teacher;
-  const list = useExamList(teacher ? 'datesheet:teacher' : 'datesheet');
+  const { exams, loading, error, onRefresh, onRetry, drawn } = useExamList(teacher ? 'datesheet:teacher' : 'datesheet');
 
   return (
-    <View style={s.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
-      <ExamList
-        {...list}
+    <SitePage>
+      <AttendanceHeader title="Date Sheet" onBack={() => navigation.goBack()} />
+      <MarksExamList
+        exams={exams}
+        loading={loading}
+        error={error}
+        onRefresh={onRefresh}
+        onRetry={onRetry}
+        drawn={drawn}
+        order={sortExams}
         onPressExam={exam => navigation.navigate('ExamDateSheet', { exam, teacher })}
         emptySubtitle={
           teacher
@@ -31,16 +36,8 @@ const DateSheetScreen = ({ navigation, route }: any) => {
             : 'Exams the school schedules for your class will appear here.'
         }
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default DateSheetScreen;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

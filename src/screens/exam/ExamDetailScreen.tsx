@@ -1,26 +1,22 @@
 import React, { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import VectorIcon from '../../components/VectorIcon';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { useFocusLoad } from '../../hooks/useRefresh';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SITE, SitePage } from '../more/siteLook';
+import { SubjectsError, subjectStyles as look } from '../subjects/SubjectsScreen';
+import { plural } from '../subjects/subjectsUi';
+import { DateTile, ExamPill, MarksFigures, type MarksFigure } from '../teacherUpload/marksLook';
 import { getExamDetail, examErrorMessage } from '../../api/examApi';
 import type { Exam, SyllabusItem } from './examData';
-import {
-  SyllabusList,
-  Words,
-  examWhen,
-  examsToDraw,
-  humanize,
-  longDate,
-  shortRange,
-} from './examUi';
+import { ExamPart, NumberTile, examStyles } from './examLook';
+import { Words, dayOf, examWhen, examsToDraw, humanize, longDate, shortRange } from './examUi';
 
 /**
- * Exam Detail, for students and teachers: what the exam is, when, its marks,
- * what it covers and — for a student — the instructions.
+ * Exam Detail, for students and teachers, in the website's look: what the exam
+ * is, when, and its marks in one card, then a card each for its dates, what it
+ * is about, what it covers and — for a student — the instructions.
  *
  * Route params:
  *   exam    – the exam from the list, drawn at once
@@ -44,51 +40,28 @@ const SAMPLE_SYLLABUS: SyllabusItem[] = [
 
 const isExam = (v: Exam | null | undefined): v is Exam => !!v && typeof v.name === 'string';
 
-// ── Label / value row ────────────────────────────────────────────────────────
-const InfoRow = ({
+// A fact: its name on the left, what it is on the right.
+const Fact = ({
   label,
   value,
-  last,
+  first,
   skeleton,
 }: {
   label: string;
   value: string;
-  last?: boolean;
+  first: boolean;
   skeleton: boolean;
 }) => (
-  <View style={[s.infoRow, !last && s.rowDivider]}>
-    <View style={s.infoLabelCol}>
-      <Words skeleton={skeleton} style={s.infoLabel}>
-        {label}
-      </Words>
-    </View>
-    <View style={s.infoValueCol}>
-      <Words skeleton={skeleton} style={s.infoValue}>
+  <View style={[s.fact, !first && examStyles.rowLine]}>
+    <Words skeleton={skeleton} style={s.factLabel}>
+      {label}
+    </Words>
+    <View style={s.factValueBox}>
+      <Words skeleton={skeleton} style={s.factValue}>
         {value}
       </Words>
     </View>
   </View>
-);
-
-// A block under a plain heading, separated from the last by a line.
-const Section = ({
-  title,
-  skeleton,
-  children,
-}: {
-  title: string;
-  skeleton: boolean;
-  children: React.ReactNode;
-}) => (
-  <>
-    <View style={s.divider} />
-    <View style={s.section}>
-      <Words skeleton={skeleton} style={s.sectionTitle}>
-        {title}
-      </Words>
-      {children}
-    </View>
-  </>
 );
 
 const same = (a?: string, b?: string) =>
@@ -158,167 +131,160 @@ const ExamDetailScreen = ({ navigation, route }: any) => {
 
   const renderPage = (exam: Exam, skeleton: boolean) => {
     const live = exam.status === 'Ongoing';
-    const standing = [exam.status, examWhen(exam)].filter(Boolean).join(' · ');
+    const done = exam.status === 'Completed';
+    const when = examWhen(exam);
     const type = humanize(exam.type);
     const term = humanize(exam.term);
 
+    const marks: MarksFigure[] = [
+      ...(exam.totalMarks > 0
+        ? [{ label: 'Total marks', value: String(exam.totalMarks), tone: 'teal' as const }]
+        : []),
+      ...(exam.passingMarks > 0 ? [{ label: 'Passing marks', value: String(exam.passingMarks) }] : []),
+    ];
+
     // Only the lines that are actually filled in, and no term that merely
     // repeats the type or name above.
-    const rows = [
+    const facts = [
       ['Academic Year', exam.academicYear],
       ['Term', same(term, type) || same(term, exam.name) ? '' : term],
       ['Starts', longDate(exam.startIso)],
       ['Ends', longDate(exam.endIso)],
-      ['Total Marks', exam.totalMarks > 0 ? String(exam.totalMarks) : ''],
-      ['Passing Marks', exam.passingMarks > 0 ? String(exam.passingMarks) : ''],
     ].filter(([, v]) => !!v) as [string, string][];
 
     return (
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={s.scroll}
+        contentContainerStyle={look.scroll}
         // The skeleton stands in for the spinner.
         refreshControl={<AppRefreshControl refreshing={false} onRefresh={reload} />}
       >
-        {/* What it is, when, and where it stands */}
-        <View style={s.head}>
-          <Words skeleton={skeleton} style={s.kicker}>
-            {type.toUpperCase()}
-          </Words>
-          <Words skeleton={skeleton} style={s.title}>
-            {exam.name}
-          </Words>
-          <Words skeleton={skeleton} style={s.range}>
-            {shortRange(exam)}
-          </Words>
-          <Words skeleton={skeleton} style={[s.standing, live && s.standingLive]}>
-            {standing}
-          </Words>
+        {/* What it is, when, where it stands, and its marks */}
+        <View style={[look.card, s.head]}>
+          <View style={s.headRow}>
+            <DateTile day={dayOf(exam.startIso)} quiet={done} skeleton={skeleton} />
+            <View style={s.headText}>
+              {!!type && !same(type, exam.name) && (
+                <Words skeleton={skeleton} style={look.kicker}>
+                  {type.toUpperCase()}
+                </Words>
+              )}
+              <Words skeleton={skeleton} style={examStyles.title}>
+                {exam.name}
+              </Words>
+              <Words skeleton={skeleton} style={examStyles.strong}>
+                {shortRange(exam)}
+              </Words>
+            </View>
+          </View>
+          <View style={s.standing}>
+            <ExamPill live={live} quiet={done} skeleton={skeleton}>
+              {exam.status}
+            </ExamPill>
+            {!!when && (
+              <Words skeleton={skeleton} style={look.meta}>
+                {when}
+              </Words>
+            )}
+          </View>
+          {marks.length > 0 && <MarksFigures items={marks} skeleton={skeleton} />}
         </View>
 
-        {rows.length > 0 && (
-          <>
-            <View style={s.divider} />
-            <View style={s.body}>
-              {rows.map(([label, value], i) => (
-                <InfoRow
-                  key={label}
-                  label={label}
-                  value={value}
-                  last={i === rows.length - 1}
-                  skeleton={skeleton}
-                />
-              ))}
-            </View>
-          </>
+        {facts.length > 0 && (
+          <ExamPart skeleton={skeleton}>
+            {facts.map(([label, value], i) => (
+              <Fact key={label} label={label} value={value} first={i === 0} skeleton={skeleton} />
+            ))}
+          </ExamPart>
         )}
 
         {!!exam.description && (
-          <Section title="About" skeleton={skeleton}>
-            <Words skeleton={skeleton} style={s.paragraph}>
-              {exam.description}
-            </Words>
-          </Section>
+          <ExamPart title="About" skeleton={skeleton}>
+            <View style={s.about}>
+              <Words skeleton={skeleton} style={examStyles.text}>
+                {exam.description}
+              </Words>
+            </View>
+          </ExamPart>
         )}
 
         {exam.syllabus.length > 0 && (
-          <Section title="Syllabus" skeleton={skeleton}>
-            <SyllabusList items={exam.syllabus} skeleton={skeleton} />
-          </Section>
+          <ExamPart title="Syllabus" note={plural(exam.syllabus.length, 'subject')} skeleton={skeleton}>
+            {exam.syllabus.map((item, i) => (
+              <View key={`${item.subject}-${i}`} style={[s.subject, i > 0 && examStyles.rowLine]}>
+                <View style={s.subjectTop}>
+                  <View style={look.fill}>
+                    <Words skeleton={skeleton} style={s.subjectName}>
+                      {item.subject}
+                    </Words>
+                  </View>
+                  <Words skeleton={skeleton} style={look.meta}>
+                    {plural(item.topics.length, 'topic')}
+                  </Words>
+                </View>
+                {item.topics.length > 0 && (
+                  <Words skeleton={skeleton} style={s.topics}>
+                    {item.topics.join('  ·  ')}
+                  </Words>
+                )}
+              </View>
+            ))}
+          </ExamPart>
         )}
 
         {!teacher && exam.instructions.length > 0 && (
-          <Section title="Instructions" skeleton={skeleton}>
+          <ExamPart title="Instructions" skeleton={skeleton}>
             {exam.instructions.map((text, i) => (
-              <View key={i} style={s.instRow}>
-                <View style={s.instNumCol}>
-                  <Words skeleton={skeleton} style={s.instNum}>
-                    {i + 1}.
-                  </Words>
-                </View>
-                <View style={s.instTextCol}>
-                  <Words skeleton={skeleton} style={s.instText}>
+              <View key={i} style={[s.instruction, i > 0 && examStyles.rowLine]}>
+                <NumberTile n={i + 1} skeleton={skeleton} />
+                <View style={look.fill}>
+                  <Words skeleton={skeleton} style={examStyles.text}>
                     {text}
                   </Words>
                 </View>
               </View>
             ))}
-          </Section>
+          </ExamPart>
         )}
       </ScrollView>
     );
   };
 
   return (
-    <View style={s.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
+    <SitePage>
+      <AttendanceHeader title={TITLE} onBack={() => navigation.goBack()} />
       {shown ? (
         renderPage(shown, loading)
       ) : (
-        <View style={s.center}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error ?? 'Exam not found.'}</Text>
-          {examId != null && (
-            <TouchableOpacity onPress={reload} hitSlop={10}>
-              <Text style={s.linkText}>Try again</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        <SubjectsError message={error ?? 'Exam not found.'} onRetry={reload} />
       )}
-    </View>
+    </SitePage>
   );
 };
 
 export default ExamDetailScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  scroll: { paddingBottom: 40 },
+const s = StyleSheet.create({
+  // The exam
+  head: { padding: 16, gap: 14 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  headText: { flex: 1, gap: 2 },
+  standing: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 
-  // Head
-  head: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 20 },
-  kicker: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, color: theme.colors.textMuted },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: theme.colors.textPrimary,
-    lineHeight: 29,
-    marginTop: 6,
-  },
-  range: { fontSize: 14, color: theme.colors.textSecondary, marginTop: 4 },
-  standing: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary, marginTop: 10 },
-  standingLive: { color: theme.colors.primary },
+  // Facts
+  fact: { flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingVertical: 12 },
+  factLabel: { fontSize: 13.5, lineHeight: 20, color: SITE.muted },
+  factValueBox: { flexShrink: 1 },
+  factValue: { fontSize: 14, lineHeight: 20, fontWeight: '600', textAlign: 'right', color: SITE.ink },
 
-  // Full-width lines between the blocks
-  divider: { height: 1, backgroundColor: theme.colors.divider },
+  about: { paddingBottom: 12 },
 
-  // Label / value rows
-  body: { paddingHorizontal: 20, paddingTop: 2 },
-  infoRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 14 },
-  rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  infoLabelCol: { width: '40%', paddingRight: 12 },
-  infoLabel: { fontSize: 14, color: theme.colors.textSecondary },
-  infoValueCol: { flex: 1 },
-  infoValue: { fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
-
-  // Sections
-  section: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 },
-  sectionTitle: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary, marginBottom: 4 },
-  paragraph: { fontSize: 14, lineHeight: 22, color: theme.colors.textPrimary, marginTop: 6, marginBottom: 10 },
+  // Syllabus
+  subject: { gap: 3, paddingVertical: 11 },
+  subjectTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  subjectName: { fontSize: 14.5, lineHeight: 20, fontWeight: '600', color: SITE.ink },
+  topics: { fontSize: 13, lineHeight: 20, color: SITE.muted },
 
   // Instructions
-  instRow: { flexDirection: 'row', paddingVertical: 6 },
-  instNumCol: { width: 22 },
-  instNum: { fontSize: 14, lineHeight: 21, color: theme.colors.textMuted },
-  instTextCol: { flex: 1 },
-  instText: { fontSize: 14, lineHeight: 21, color: theme.colors.textPrimary },
-
-  // Error
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+  instruction: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

@@ -1,31 +1,35 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { theme, onThemeChange } from '../../utils/theme';
-import { DocHeader } from '../more/docUi';
-import { ExamList } from './examUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SitePage } from '../more/siteLook';
+import { MarksExamList } from '../teacherUpload/marksLook';
+import { sortExams } from './examUi';
 import { useExamList } from './useExamList';
 
 /**
- * Exam Syllabus, for students and teachers: the exams, listed as on the Exams
- * screen. An exam opens onto its subjects (ExamSyllabusSubjects), and a subject
- * onto the chapters the exam covers (ExamSyllabusChapters) — a student's class,
- * or the teacher's own classes and subjects.
+ * Exam Syllabus, for students and teachers: the exams as on the Exams screen.
+ * An exam opens onto its subjects (ExamSyllabusSubjects), and a subject onto the
+ * chapters the exam covers (ExamSyllabusChapters) — a student's class, or the
+ * teacher's own classes and subjects.
  *
  * Route params:
- *   teacher – true on a teacher's Exams
+ *   teacher – true when a teacher opens it from their Exams
  */
-
-const TITLE = 'Exam Syllabus';
 
 const ExamSyllabusScreen = ({ navigation, route }: any) => {
   const teacher = !!route?.params?.teacher;
-  const list = useExamList(teacher ? 'syllabus:teacher' : 'syllabus');
+  const { exams, loading, error, onRefresh, onRetry, drawn } = useExamList(teacher ? 'syllabus:teacher' : 'syllabus');
 
   return (
-    <View style={s.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
-      <ExamList
-        {...list}
+    <SitePage>
+      <AttendanceHeader title="Exam Syllabus" onBack={() => navigation.goBack()} />
+      <MarksExamList
+        exams={exams}
+        loading={loading}
+        error={error}
+        onRefresh={onRefresh}
+        onRetry={onRetry}
+        drawn={drawn}
+        order={sortExams}
         onPressExam={exam => navigation.navigate('ExamSyllabusSubjects', { exam, teacher })}
         emptySubtitle={
           teacher
@@ -33,16 +37,8 @@ const ExamSyllabusScreen = ({ navigation, route }: any) => {
             : 'Exams the school schedules for your class will appear here.'
         }
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default ExamSyllabusScreen;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

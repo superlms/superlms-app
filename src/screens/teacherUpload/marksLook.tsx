@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import type { Moment } from 'moment';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
@@ -26,6 +27,56 @@ import { SubjectsError, subjectStyles as look } from '../subjects/SubjectsScreen
  * What a teacher's Marks is built from, in the website's look as their Subjects
  * and Books are: the exams as cards, and the figures and bars its pages share.
  */
+
+/** A day on a tile: teal, solid while it is on, grey once it is over. */
+export const DateTile = ({
+  day,
+  live,
+  quiet,
+  icon = 'school-outline',
+  skeleton,
+}: {
+  day: Moment | null;
+  live?: boolean;
+  quiet?: boolean;
+  /** In place of a day that isn't set. */
+  icon?: string;
+  skeleton?: boolean;
+}) =>
+  skeleton ? (
+    <Skeleton width={52} height={56} radius={16} />
+  ) : (
+    <View style={[s.date, live && s.dateLive, quiet && s.dateDone]}>
+      {day ? (
+        <>
+          <Text style={[s.month, live && s.pillTextLive, quiet && s.quiet]}>{day.format('MMM').toUpperCase()}</Text>
+          <Text style={[s.day, live && s.pillTextLive, quiet && s.quiet]}>{day.format('D')}</Text>
+        </>
+      ) : (
+        <VectorIcon iconSet="Ionicons" iconName={icon} size={22} color={quiet ? SITE.muted : SITE.teal700} />
+      )}
+    </View>
+  );
+
+/** Where an exam or a paper stands, in a word or two. */
+export const ExamPill = ({
+  live,
+  quiet,
+  skeleton,
+  children,
+}: {
+  live?: boolean;
+  quiet?: boolean;
+  skeleton?: boolean;
+  children: string;
+}) =>
+  skeleton ? (
+    <Skeleton width={66} height={22} radius={11} />
+  ) : (
+    <View style={[s.pill, live && s.pillLive, quiet && s.pillDone]}>
+      <Text style={[s.pillText, live && s.pillTextLive, quiet && s.quiet]}>{children}</Text>
+    </View>
+  );
 
 // ── One exam ─────────────────────────────────────────────────────────────────
 //  [ FEB ]  Mid Term                              Ongoing
@@ -59,20 +110,7 @@ const ExamCard = ({
       accessibilityRole="button"
       accessibilityLabel={`${exam.name}, ${exam.status}`}
     >
-      {skeleton ? (
-        <Skeleton width={52} height={56} radius={16} />
-      ) : (
-        <View style={[s.date, done && s.dateDone]}>
-          {from ? (
-            <>
-              <Text style={[s.month, done && s.quiet]}>{from.format('MMM').toUpperCase()}</Text>
-              <Text style={[s.day, done && s.quiet]}>{from.format('D')}</Text>
-            </>
-          ) : (
-            <VectorIcon iconSet="Ionicons" iconName="school-outline" size={22} color={done ? SITE.muted : SITE.teal700} />
-          )}
-        </View>
-      )}
+      <DateTile day={from} quiet={done} skeleton={skeleton} />
       <View style={s.examBody}>
         <View style={s.examTop}>
           <View style={look.fill}>
@@ -80,13 +118,9 @@ const ExamCard = ({
               {exam.name}
             </Words>
           </View>
-          {skeleton ? (
-            <Skeleton width={66} height={22} radius={11} />
-          ) : (
-            <View style={[s.pill, live && s.pillLive, done && s.pillDone]}>
-              <Text style={[s.pillText, live && s.pillTextLive, done && s.quiet]}>{exam.status}</Text>
-            </View>
-          )}
+          <ExamPill live={live} quiet={done} skeleton={skeleton}>
+            {exam.status}
+          </ExamPill>
         </View>
         {!!meta && (
           <Words skeleton={skeleton} style={look.meta} numberOfLines={1}>
@@ -118,8 +152,8 @@ const byStartDate = (list: Exam[]): Exam[] =>
   });
 
 /**
- * The exams as cards, for what useExamList gives: by start date, the earliest first, a row of
- * statuses when there is more than one, and a search once the list is long.
+ * The exams as cards, for what useExamList gives: by start date, the earliest first (or in
+ * the page's own `order`), a row of statuses when there is more than one, and a search once the list is long.
  */
 export const MarksExamList = ({
   exams,
@@ -130,6 +164,8 @@ export const MarksExamList = ({
   drawn,
   onPressExam,
   plain,
+  order = byStartDate,
+  emptySubtitle = 'Exams set for the classes and subjects you teach will appear here.',
 }: {
   exams: Exam[];
   loading: boolean;
@@ -141,12 +177,15 @@ export const MarksExamList = ({
   onPressExam: (exam: Exam) => void;
   /** Straight on the page with a line between the exams, in place of a card each. */
   plain?: boolean;
+  /** How the exams are sorted: by start date, unless the page has its own way. */
+  order?: (list: Exam[]) => Exam[];
+  emptySubtitle?: string;
 }) => {
   const [tab, setTab] = useState<Tab>('All');
   const [query, setQuery] = useState('');
   const list = loading ? drawn : exams;
 
-  const sorted = useMemo(() => byStartDate(list), [list]);
+  const sorted = useMemo(() => order(list), [list, order]);
   const countOf = (status: ExamStatus) => list.filter(e => e.status === status).length;
   const present = STATUS_ORDER.filter(status => countOf(status) > 0);
   const tabs: Tab[] = present.length > 1 ? ['All', ...present] : [];
@@ -239,7 +278,7 @@ export const MarksExamList = ({
           <DocNoData
             icon="school-outline"
             title="No exams"
-            subtitle="Exams set for the classes and subjects you teach will appear here."
+            subtitle={emptySubtitle}
             skeleton={loading}
           />
         )}
@@ -300,6 +339,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: SITE.teal50,
   },
+  dateLive: { backgroundColor: SITE.teal },
   dateDone: { backgroundColor: QUIET_FILL },
   month: { fontSize: 10.5, lineHeight: 14, fontWeight: '700', letterSpacing: 0.6, color: SITE.teal700 },
   day: {
