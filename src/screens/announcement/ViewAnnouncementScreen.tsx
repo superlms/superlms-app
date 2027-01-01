@@ -13,6 +13,7 @@ import { DocNoData } from '../more/docUi';
 import { SitePage } from '../more/siteLook';
 import { SubjectsError } from '../subjects/SubjectsScreen';
 import {
+  AnnouncementBody,
   AnnouncementFiles,
   AnnouncementHead,
   AnnouncementPageSkeleton,
@@ -24,7 +25,7 @@ import {
 
 /**
  * One announcement in the website's look: its title and when it was posted, the
- * description with its files, and who posted it, in a card each.
+ * description with its files, and who posted it, in one card with lines between.
  */
 
 const TITLE = 'View Announcement';
@@ -50,9 +51,7 @@ const ViewAnnouncementScreen = ({ navigation, route }: any) => {
   // The load failed for some reason other than the announcement being gone.
   const [failed, setFailed] = useState(false);
 
-  const dateLabel = item?.date
-    ? moment(item.date).format('DD MMM YYYY, hh:mm A')
-    : '';
+  const dateLabel = item?.date ? moment(item.date).format('DD MMM YYYY, hh:mm A') : '';
 
   const imageUrl = resolveFileUrl(item?.imageUrl);
   const pdfUrl = resolveFileUrl(item?.pdfUrl);
@@ -86,8 +85,7 @@ const ViewAnnouncementScreen = ({ navigation, route }: any) => {
                 creatorName: d.creator_name || prev.creatorName,
                 creatorEmail: d.creator_email || prev.creatorEmail,
                 creatorAvatar: d.creator_avatar || prev.creatorAvatar,
-                organizationName:
-                  d.organization_name || d.organization?.name || prev.organizationName,
+                organizationName: d.organization_name || d.organization?.name || prev.organizationName,
               }
             : mapApiItem(d),
         );
@@ -145,24 +143,26 @@ const ViewAnnouncementScreen = ({ navigation, route }: any) => {
       contentContainerStyle={look.page}
       refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
-      <AnnouncementHead title={item.title} date={dateLabel} />
+      <AnnouncementBody>
+        <AnnouncementHead title={item.title} date={dateLabel} />
 
-      <AnnouncementSection title="Description">
-        <AnnouncementText>{item.content || 'No description available'}</AnnouncementText>
-        <AnnouncementFiles title={item.title} imageUrl={imageUrl} pdfUrl={pdfUrl} />
-      </AnnouncementSection>
-
-      {/* "Admin", with the school's name under it. Older servers send no school
-          name; the admin account's own name is the school's there. */}
-      {!!item.creatorName && (
-        <AnnouncementSection title="Posted by">
-          <AnnouncementPoster
-            name="Admin"
-            line={item.organizationName || item.creatorName}
-            avatar={creatorAvatar}
-          />
+        <AnnouncementSection title="Description">
+          <AnnouncementText>{item.content || 'No description available'}</AnnouncementText>
+          <AnnouncementFiles title={item.title} imageUrl={imageUrl} pdfUrl={pdfUrl} />
         </AnnouncementSection>
-      )}
+
+        {/* "Admin", with the school's name under it. Older servers send no school
+          name; the admin account's own name is the school's there. */}
+        {!!item.creatorName && (
+          <AnnouncementSection title="Posted by">
+            <AnnouncementPoster
+              name="Admin"
+              line={item.organizationName || item.creatorName}
+              avatar={creatorAvatar}
+            />
+          </AnnouncementSection>
+        )}
+      </AnnouncementBody>
       <BarSpace />
     </ScrollView>,
   );

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import moment from 'moment';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
@@ -17,7 +17,7 @@ import {
 } from '../../api/adminContentApi';
 import { AnalyticsTabs } from '../analytics/analyticsLook';
 import {
-  AnnouncementCard,
+  AnnouncementRow,
   AnnouncementDay,
   AnnouncementListSkeleton,
   announcementStyles as look,
@@ -31,9 +31,9 @@ import { DateSheet } from './adminFormUi';
 
 /**
  * The school's announcements in the website's look, as a student's list is —
- * a card per announcement under its day — with the admin panel's filters over
+ * a card per day with its announcements in it — with the admin panel's filters over
  * it: the period (all, or the last 7 to 60 days), the audience, and one day
- * picked from the calendar beside it. The panel's totals come first. A card
+ * picked from the calendar beside it. The panel's totals come first. A tap
  * opens the announcement, to edit or delete; + posts a new one. Announcements
  * go after 60 days, as on the panel.
  */
@@ -176,9 +176,7 @@ const AdminAnnouncementScreen = ({ navigation }: any) => {
     <SitePage>
       <AttendanceHeader
         title={TITLE}
-        onBack={() =>
-          navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PanelHome')
-        }
+        onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PanelHome'))}
         right={{
           icon: 'add',
           size: 22,
@@ -222,10 +220,9 @@ const AdminAnnouncementScreen = ({ navigation }: any) => {
       ) : error ? (
         <SubjectsError message={error} onRetry={() => load(true)} />
       ) : (
-        <SectionList
-          sections={sections}
-          keyExtractor={a => String(a.id)}
-          stickySectionHeadersEnabled={false}
+        <FlatList
+          data={sections}
+          keyExtractor={day => day.title}
           contentContainerStyle={look.list}
           showsVerticalScrollIndicator={false}
           refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -242,20 +239,25 @@ const AdminAnnouncementScreen = ({ navigation }: any) => {
             />
           }
           ListFooterComponent={<BarSpace />}
-          renderSectionHeader={({ section }) => <AnnouncementDay title={section.title} />}
-          renderItem={({ item }) => {
-            const at = postedAt(item);
-            return (
-              <AnnouncementCard
-                title={item.announcement_name}
-                body={item.announcement_content}
-                kind={audienceLabel(item)}
-                time={at ? timeLabel(at) : undefined}
-                attachment={!!(item.image_url || item.pdf_url)}
-                onPress={() => navigation.navigate('AdminAnnouncementDetail', { item })}
-              />
-            );
-          }}
+          renderItem={({ item: day }) => (
+            <AnnouncementDay title={day.title}>
+              {day.data.map((item, i) => {
+                const at = postedAt(item);
+                return (
+                  <AnnouncementRow
+                    key={item.id}
+                    first={i === 0}
+                    title={item.announcement_name}
+                    body={item.announcement_content}
+                    kind={audienceLabel(item)}
+                    time={at ? timeLabel(at) : undefined}
+                    attachment={!!(item.image_url || item.pdf_url)}
+                    onPress={() => navigation.navigate('AdminAnnouncementDetail', { item })}
+                  />
+                );
+              })}
+            </AnnouncementDay>
+          )}
         />
       )}
 
