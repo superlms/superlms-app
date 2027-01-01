@@ -14,24 +14,37 @@ const RoundButton = ({ icon, size, label, onPress }: { icon: string; size: numbe
   </TouchableOpacity>
 );
 
+export interface HeaderButton {
+  icon: string;
+  label: string;
+  onPress: () => void;
+  size?: number;
+}
+
 /**
- * Back, the page's name in the middle, and a button on the right if it has one.
+ * Back, the page's name in the middle, and a button on the right if it has one
+ * (two, when `also` is given, stand side by side).
  * It stays put over what scrolls, on the thin line every header has.
  */
 export const AttendanceHeader = ({
   title,
   onBack,
   right,
+  also,
   busy,
 }: {
   title: string;
   onBack: () => void;
-  right?: { icon: string; label: string; onPress: () => void; size?: number };
+  right?: HeaderButton;
+  /** A second button, after the first. */
+  also?: HeaderButton;
   /** A spinner on the right (when there is no button there). */
   busy?: boolean;
 }) => (
   <View style={s.header}>
     <RoundButton icon="chevron-back" size={20} label="Back" onPress={onBack} />
+    {/* As wide as the second button, so the name stays in the middle */}
+    {also && <View style={s.side} />}
     <Text style={s.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
       {title}
     </Text>
@@ -40,6 +53,7 @@ export const AttendanceHeader = ({
     ) : (
       <View style={s.side}>{busy && <ActivityIndicator size="small" color={SITE.teal} />}</View>
     )}
+    {also && <RoundButton icon={also.icon} size={also.size ?? 15} label={also.label} onPress={also.onPress} />}
   </View>
 );
 

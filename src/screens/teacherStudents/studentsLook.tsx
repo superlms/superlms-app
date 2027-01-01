@@ -17,55 +17,73 @@ import { CARD_EDGE, SITE } from '../more/siteLook';
 // ── How many, of which class, and which of them the list shows ───────────────
 export type StudentsFilter = 'all' | 'active' | 'inactive';
 
-const FILTERS: { key: StudentsFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'active', label: 'Active' },
-  { key: 'inactive', label: 'Inactive' },
+// Each one's ink and tint, as Mark Attendance's figures have.
+const FILTERS: { key: StudentsFilter; label: string; ink: string; fill: string }[] = [
+  { key: 'all', label: 'All', ink: SITE.ink, fill: '#f4f7f6' },
+  { key: 'active', label: 'Active', ink: SITE.teal700, fill: SITE.teal100 },
+  { key: 'inactive', label: 'Inactive', ink: '#d02c4c', fill: '#fdeef1' },
 ];
 
-//   7   students                 All · Active · Inactive
-//       Nursery (A)
+//   NURSERY (A)
+//   7 students
+//   ▬▬▬▬▬▬▬▬▬▬▬▬▬▬──
+//   [7 All ^] [6 Active v] [1 Inactive v]
+// The card Mark Attendance has: a figure tapped lists its students below, and
+// tapped again goes back to all.
 export const StudentsSummary = ({
-  count,
+  active,
+  inactive,
   of,
   filter,
   onFilter,
   skeleton,
 }: {
-  /** How many the list shows, of the filter chosen. */
-  count: number;
+  active: number;
+  inactive: number;
   of: string;
   filter: StudentsFilter;
   onFilter: (f: StudentsFilter) => void;
   skeleton?: boolean;
-}) => (
-  <View style={[look.card, s.summary]}>
-    <Words skeleton={skeleton} style={s.total}>{count}</Words>
-    <View style={look.fill}>
-      <Words skeleton={skeleton} style={s.summaryTitle}>{count === 1 ? 'student' : 'students'}</Words>
-      {!!of && <Words skeleton={skeleton} style={s.summarySub}>{of}</Words>}
+}) => {
+  const count = { all: active + inactive, active, inactive };
+  return (
+    <View style={[look.card, s.summary]}>
+      {!!of && <Words skeleton={skeleton} style={s.kicker}>{of.toUpperCase()}</Words>}
+      <View style={s.totalRow}>
+        <Words skeleton={skeleton} style={s.total}>{count[filter]}</Words>
+        <Words skeleton={skeleton} style={s.totalText}>{count[filter] === 1 ? 'student' : 'students'}</Words>
+      </View>
+      {/* The active ones' share of the class */}
+      <View style={s.bar}>
+        {!skeleton && active > 0 && <View style={{ flex: active, backgroundColor: SITE.teal }} />}
+        {!skeleton && inactive > 0 && <View style={{ flex: inactive, backgroundColor: '#f0506e' }} />}
+      </View>
+      <View style={s.tiles}>
+        {FILTERS.map(f => {
+          const open = filter === f.key;
+          return (
+            <TouchableOpacity
+              key={f.key}
+              activeOpacity={0.7}
+              disabled={skeleton}
+              onPress={() => onFilter(open ? 'all' : f.key)}
+              accessibilityRole="button"
+              accessibilityLabel={`${f.label}: ${count[f.key]}`}
+              accessibilityState={{ expanded: open }}
+              style={[s.tile, { backgroundColor: skeleton ? '#f4f7f6' : f.fill }, open && !skeleton && { borderColor: f.key === 'all' ? SITE.teal : f.ink }]}
+            >
+              <Words skeleton={skeleton} style={[s.tileValue, { color: f.ink }]}>{count[f.key]}</Words>
+              <Words skeleton={skeleton} style={s.tileLabel}>{f.label}</Words>
+              <View style={skeleton && s.unseen}>
+                <VectorIcon iconSet="Ionicons" iconName={open ? 'chevron-up' : 'chevron-down'} size={13} color={f.ink} />
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
     </View>
-    <View style={s.filters}>
-      {FILTERS.map((f, i) => (
-        <React.Fragment key={f.key}>
-          {i > 0 && <View style={s.filterDot} />}
-          <TouchableOpacity
-            activeOpacity={0.6}
-            onPress={() => onFilter(f.key)}
-            disabled={skeleton}
-            hitSlop={{ top: 8, bottom: 8 }}
-            style={s.filter}
-            accessibilityRole="button"
-            accessibilityLabel={`${f.label} students`}
-            accessibilityState={{ selected: filter === f.key }}
-          >
-            <Words skeleton={skeleton} style={[s.filterText, filter === f.key && s.filterOn]}>{f.label}</Words>
-          </TouchableOpacity>
-        </React.Fragment>
-      ))}
-    </View>
-  </View>
-);
+  );
+};
 
 /** In the list's place when the filter leaves no one. */
 export const NoStudentsCard = ({ filter }: { filter: StudentsFilter }) => (
@@ -103,7 +121,7 @@ export const StudentHead = ({
 }) => (
   <View style={[look.card, s.head]}>
     {skeleton ? (
-      <Skeleton width={PHOTO + 8} height={PHOTO + 8} radius={PHOTO / 2 + 4} />
+      <Skeleton width={PHOTO + 6} height={PHOTO + 6} radius={PHOTO / 2 + 3} />
     ) : (
       <TouchableOpacity
         style={look.photoRing}
@@ -148,7 +166,7 @@ const ACTIVE = '#16a34a';
 const INACTIVE = '#dc2626';
 
 /** A student's photo on their page and on the form. */
-export const PHOTO = 92;
+export const PHOTO = 68;
 
 export const look = StyleSheet.create({
   fill: { flex: 1 },
@@ -159,29 +177,32 @@ export const look = StyleSheet.create({
     backgroundColor: SITE.white,
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },
-  photoRing: { padding: 4, borderRadius: PHOTO / 2 + 4, backgroundColor: SITE.teal100 },
+  photoRing: { padding: 3, borderRadius: PHOTO / 2 + 3, backgroundColor: SITE.teal100 },
   photo: { width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2, resizeMode: 'cover', overflow: 'hidden' },
   photoEmpty: { alignItems: 'center', justifyContent: 'center', backgroundColor: SITE.teal50 },
 });
 
 const s = StyleSheet.create({
   // How many
-  summary: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingVertical: 12 },
-  total: {
-    fontFamily: FONT_HEADING,
-    fontSize: 36,
-    lineHeight: 44,
-    fontWeight: '800',
-    letterSpacing: -1.2,
-    color: SITE.teal,
+  summary: { padding: 16 },
+  kicker: { fontSize: 11, lineHeight: 15, fontWeight: '600', letterSpacing: 0.8, color: SITE.muted },
+  totalRow: { flexDirection: 'row', alignItems: 'baseline', gap: 7, marginTop: 2, marginBottom: 10 },
+  total: { fontFamily: FONT_HEADING, fontSize: 32, lineHeight: 40, fontWeight: '800', letterSpacing: -1, color: SITE.teal },
+  totalText: { fontSize: 14, lineHeight: 20, fontWeight: '600', color: SITE.ink },
+  bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: SITE.teal100 },
+  tiles: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  tile: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
-  summaryTitle: { fontSize: 14.5, lineHeight: 20, fontWeight: '600', color: SITE.ink },
-  summarySub: { marginTop: 1, fontSize: 12.5, lineHeight: 17, color: SITE.muted },
-  filters: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  filter: { paddingVertical: 4 },
-  filterDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: SITE.teal },
-  filterText: { fontSize: 13, lineHeight: 18, fontWeight: '500', color: SITE.muted },
-  filterOn: { fontWeight: '700', color: SITE.teal700 },
+  tileValue: { fontFamily: FONT_HEADING, fontSize: 19, lineHeight: 24, fontWeight: '800', letterSpacing: -0.4 },
+  tileLabel: { fontSize: 11.5, lineHeight: 16, color: SITE.muted },
+  unseen: { opacity: 0 },
 
   // No one of the filter
   none: { alignItems: 'center', paddingHorizontal: 20, paddingVertical: 34 },
@@ -197,29 +218,29 @@ const s = StyleSheet.create({
   noneText: { marginTop: 4, textAlign: 'center', fontSize: 13, lineHeight: 18, color: SITE.muted },
 
   // Who they are
-  head: { alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingTop: 22, paddingBottom: 18 },
+  head: { alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 13 },
   state: {
     position: 'absolute',
-    right: 6,
-    bottom: 6,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 3,
+    right: 3,
+    bottom: 3,
+    width: 17,
+    height: 17,
+    borderRadius: 8.5,
+    borderWidth: 2.5,
     borderColor: SITE.white,
   },
-  photoInitial: { fontFamily: FONT_HEADING, fontSize: 36, fontWeight: '800', color: SITE.teal700 },
-  headWords: { alignItems: 'center', gap: 3 },
+  photoInitial: { fontFamily: FONT_HEADING, fontSize: 27, fontWeight: '800', color: SITE.teal700 },
+  headWords: { alignItems: 'center', gap: 1 },
   name: {
     textAlign: 'center',
     fontFamily: FONT_HEADING,
-    fontSize: 21,
-    lineHeight: 27,
+    fontSize: 18,
+    lineHeight: 24,
     fontWeight: '800',
     letterSpacing: -0.5,
     color: SITE.ink,
   },
-  line: { textAlign: 'center', fontSize: 13.5, lineHeight: 19, color: SITE.muted },
+  line: { textAlign: 'center', fontSize: 13, lineHeight: 18, color: SITE.muted },
 
   // A block of the form
   form: { paddingHorizontal: 14, paddingTop: 16, paddingBottom: 16 },

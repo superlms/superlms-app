@@ -20,8 +20,8 @@ import { NoStudentsCard, StudentsSummary, type StudentsFilter } from './students
 /**
  * A class teacher's own students, in the More screen — the admin panel's
  * Students module for the class they are class teacher of, in the website's
- * look as Subjects is: how many there are in one card, with All · Active ·
- * Inactive to choose which the list shows, then the class in another, a row per student with their photo, their name and their class and
+ * look as Subjects is: how many there are in the card Mark Attendance
+ * has, with All, Active and Inactive at its foot to list those, then the class in another, a row per student with their photo, their name and their class and
  * admission number, in name order. The header's + adds one; a row
  * opens the student to look at (TeacherStudentDetail), whose Edit opens the
  * form, where they can also be removed. A photo, tapped, opens large, to be
@@ -311,7 +311,14 @@ const TeacherStudentsScreen = ({ navigation }: any) => {
         ListHeaderComponent={
           everyone.length > 0 ? (
             <View style={s.top}>
-              <StudentsSummary count={rows.length} of={of} filter={filter} onFilter={setFilter} skeleton={skeleton} />
+              <StudentsSummary
+                active={everyone.filter(x => x.is_active).length}
+                inactive={everyone.filter(x => !x.is_active).length}
+                of={of}
+                filter={filter}
+                onFilter={setFilter}
+                skeleton={skeleton}
+              />
             </View>
           ) : null
         }

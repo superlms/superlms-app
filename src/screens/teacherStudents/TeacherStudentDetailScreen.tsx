@@ -2,7 +2,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import AppRefreshControl from '../../components/AppRefreshControl';
-import { AppAlert } from '../../components/AppDialog';
+import { AppAlert, AppDialog } from '../../components/AppDialog';
 import { useRefresh } from '../../hooks/useRefresh';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
 import { apiErr } from '../../utils/filePickers';
@@ -12,7 +12,7 @@ import { AttendanceHeader } from '../attendance/attendanceLook';
 import { SitePage } from '../more/siteLook';
 import { FieldCard, type Field } from '../profile/teacherProfileLook';
 import { SubjectsError } from '../subjects/SubjectsScreen';
-import { StudentDetail, StudentRow, getStudent } from '../../api/teacherStudentApi';
+import { StudentDetail, StudentRow, deleteStudent, getStudent } from '../../api/teacherStudentApi';
 import StudentPhotoModal from './StudentPhotoModal';
 import { StudentHead, look } from './studentsLook';
 
@@ -22,8 +22,8 @@ import { StudentHead, look } from './studentsLook';
  * what the school keeps about them. A field with nothing in it is left out,
  * and so is a section with none filled.
  *
- * Edit in the header opens the student's form (where they can also be
- * removed); saved, it comes back here showing what was saved. The photo,
+ * Edit in the header opens the student's form, and the bin beside it removes
+ * them, once asked; saved, it comes back here showing what was saved. The photo,
  * tapped, opens large, to be cropped there (StudentPhotoModal).
  *
  * Route params: id, classes (passed on to the form).
@@ -152,6 +152,23 @@ const TeacherStudentDetailScreen = ({ navigation, route }: any) => {
   const pull = useCallback(() => load(true), [load]);
   const { refreshing, onRefresh } = useRefresh(pull);
 
+  // Remove, asked first; then back to the list, which has one fewer.
+  const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const remove = async () => {
+    if (removing) return;
+    setRemoving(true);
+    try {
+      await deleteStudent(id);
+      setConfirming(false);
+      navigation.navigate('TeacherStudents');
+    } catch (e) {
+      AppAlert.alert('Could not remove', apiErr(e, 'Please try again.'));
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   const edit = () => navigation.navigate('TeacherStudentForm', { id, classes, row: d ?? row });
 
   const header = (
@@ -159,6 +176,7 @@ const TeacherStudentDetailScreen = ({ navigation, route }: any) => {
       title="Student"
       onBack={() => navigation.goBack()}
       right={d ? { icon: 'create-outline', label: 'Edit student', onPress: edit, size: 19 } : undefined}
+      also={d ? { icon: 'trash-outline', label: 'Remove student', onPress: () => setConfirming(true), size: 18 } : undefined}
     />
   );
 
@@ -223,6 +241,17 @@ const TeacherStudentDetailScreen = ({ navigation, route }: any) => {
         onClose={() => setViewing(false)}
         onSaved={(_, image) => setD(prev => (prev ? { ...prev, image, photo_circle: null } : prev))}
         onCircleSaved={(_, photo_circle) => setD(prev => (prev ? { ...prev, photo_circle } : prev))}
+      />
+
+      <AppDialog
+        visible={confirming}
+        title="Remove this student?"
+        message={`${val(d.full_name) || 'This student'} and their login will be deleted. This cannot be undone.`}
+        actions={[
+          { text: 'Cancel', style: 'cancel', onPress: () => setConfirming(false) },
+          { text: 'Remove', style: 'destructive', onPress: remove, loading: removing },
+        ]}
+        onRequestClose={() => setConfirming(false)}
       />
     </SitePage>
   );

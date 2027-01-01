@@ -217,7 +217,7 @@ const FormSkeleton = ({ d }: { d: Partial<StudentDetail> }) => {
   return (
     <ScrollView contentContainerStyle={look.scroll} scrollEnabled={false} showsVerticalScrollIndicator={false}>
       <View style={[look.card, s.photoBlock]}>
-        <Skeleton width={PHOTO + 8} height={PHOTO + 8} radius={PHOTO / 2 + 4} />
+        <Skeleton width={PHOTO + 6} height={PHOTO + 6} radius={PHOTO / 2 + 3} />
         <View style={s.photoLinks}>
           <Skeleton width={90} height={11} radius={5} />
         </View>
@@ -627,11 +627,11 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
                   <Image source={{ uri: shown }} style={look.photo} />
                 ) : (
                   <View style={[look.photo, look.photoEmpty]}>
-                    <VectorIcon iconSet="Ionicons" iconName="person-outline" size={36} color={SITE.teal700} />
+                    <VectorIcon iconSet="Ionicons" iconName="person-outline" size={28} color={SITE.teal700} />
                   </View>
                 )}
                 <View style={s.camera}>
-                  <VectorIcon iconSet="Ionicons" iconName="camera" size={14} color={SITE.white} />
+                  <VectorIcon iconSet="Ionicons" iconName="camera" size={12} color={SITE.white} />
                 </View>
               </TouchableOpacity>
 
@@ -985,35 +985,35 @@ const s = StyleSheet.create({
   cards: { gap: 14 },
 
   // Photo, and the class it belongs to
-  photoBlock: { alignItems: 'center', paddingHorizontal: 18, paddingTop: 20, paddingBottom: 18 },
+  photoBlock: { alignItems: 'center', paddingHorizontal: 18, paddingTop: 13, paddingBottom: 13 },
   camera: {
     position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    right: -2,
+    bottom: -2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: SITE.teal,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: SITE.white,
   },
-  photoLinks: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, minHeight: 18 },
+  photoLinks: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, minHeight: 18 },
   photoText: { fontSize: 13, fontWeight: '600', color: SITE.teal700 },
   photoDot: { fontSize: 13, color: SITE.hint },
   classPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 10,
+    marginTop: 7,
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: 999,
     backgroundColor: SITE.teal50,
   },
   classPillText: { fontSize: 12, fontWeight: '600', color: SITE.teal700 },
-  skPill: { marginTop: 10 },
+  skPill: { marginTop: 7 },
 
   // Save, at the foot
   // (The app's root keeps clear of the phone's own bar below, so no inset here.)
