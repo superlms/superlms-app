@@ -5,22 +5,21 @@ import AppRefreshControl from '../../components/AppRefreshControl';
 import { AppDialog } from '../../components/AppDialog';
 import { useNotifications, type NotificationItem } from '../../notifications';
 import { navigateToScreen } from '../../navigation/navigationRef';
-import { AnalyticsTabs } from '../analytics/analyticsLook';
 import { AttendanceHeader } from '../attendance/attendanceLook';
 import { DocNoData } from '../more/docUi';
 import { SitePage } from '../more/siteLook';
 import { groupByDay, timeLabel } from './inboxUi';
 import {
-  NotificationBar,
   NotificationDay,
   NotificationRow,
   NotificationSkeleton,
+  NotificationTabs,
   notificationStyles as look,
 } from './notificationLook';
 
 /**
  * The inbox every panel's bell opens, in the website's look: All / Unread /
- * Read as rounded tabs, then each day's rows with a line between them.
+ * Read as chips with Mark all read beside them, then each day's rows with a line between them.
  */
 
 const TITLE = 'Notifications';
@@ -70,6 +69,8 @@ const NotificationScreen = ({ navigation }: any) => {
     reloadTimer.current = setTimeout(() => setReloading(false), 600);
   }, []);
 
+  const loading = !ready || reloading;
+
   const selectionMode = selectedIds.length > 0;
   // Selecting everything means everything currently on screen, not the whole
   // inbox — a filter is on screen for a reason.
@@ -115,9 +116,16 @@ const NotificationScreen = ({ navigation }: any) => {
             : undefined
         }
       />
-      <AnalyticsTabs tabs={tabs} active={readFilter} onChange={chooseReadFilter} />
+      <NotificationTabs
+        tabs={tabs}
+        active={readFilter}
+        onChange={chooseReadFilter}
+        {...(selectionMode
+          ? { action: allSelected ? 'Clear all' : 'Select all', onAction: toggleSelectAll }
+          : unreadCount > 0 && !loading && { action: 'Mark all read', onAction: markAllRead })}
+      />
 
-      {!ready || reloading ? (
+      {loading ? (
         // The saved inbox is still being read off the device, or was pulled to refresh
         <NotificationSkeleton />
       ) : (
@@ -129,18 +137,6 @@ const NotificationScreen = ({ navigation }: any) => {
           disabled={!selectionMode}
           onPress={clearSelection}
         >
-          {selectionMode ? (
-            <NotificationBar
-              text={`${selectedIds.length} of ${filtered.length} selected`}
-              action={allSelected ? 'Clear all' : 'Select all'}
-              onAction={toggleSelectAll}
-            />
-          ) : unreadCount > 0 ? (
-            <NotificationBar text={`${unreadCount} unread`} action="Mark all read" onAction={markAllRead} />
-          ) : items.length > 0 ? (
-            <NotificationBar text="All caught up" />
-          ) : null}
-
           <SectionList
             sections={sections}
             keyExtractor={i => i.id}

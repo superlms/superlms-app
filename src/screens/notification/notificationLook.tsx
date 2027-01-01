@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import { FONT_HEADING } from '../../utils/appFont';
@@ -12,21 +12,56 @@ import { SITE } from '../more/siteLook';
 
 export const NotificationDay = ({ title }: { title: string }) => <Text style={s.day}>{title}</Text>;
 
-/** What the list shows on the left, and what applies to all of it on the right. */
-export const NotificationBar = ({
-  text,
+/**
+ * The chips with their totals, and beside them what applies to the whole list.
+ * Closer set than the other pages' tabs, so the two fit on a narrow phone; past
+ * that the chips scroll and the link stays put.
+ */
+export const NotificationTabs = <T extends string>({
+  tabs,
+  active,
+  onChange,
   action,
   onAction,
 }: {
-  text: string;
+  tabs: { key: T; label: string }[];
+  active: T;
+  onChange: (key: T) => void;
   action?: string;
   onAction?: () => void;
 }) => (
   <View style={s.bar}>
-    <Text style={s.barText}>{text}</Text>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={s.fill}
+      contentContainerStyle={s.tabs}
+    >
+      {tabs.map(t => {
+        const on = t.key === active;
+        return (
+          <TouchableOpacity
+            key={t.key}
+            style={[s.tab, on && s.tabOn]}
+            activeOpacity={0.75}
+            onPress={() => onChange(t.key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+          >
+            <Text style={[s.tabText, on && s.tabTextOn]}>{t.label}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
     {!!action && (
-      <TouchableOpacity onPress={onAction} activeOpacity={0.6} hitSlop={10} accessibilityRole="button">
-        <Text style={s.barLink}>{action}</Text>
+      <TouchableOpacity
+        style={s.link}
+        onPress={onAction}
+        activeOpacity={0.6}
+        hitSlop={8}
+        accessibilityRole="button"
+      >
+        <Text style={s.linkText}>{action}</Text>
       </TouchableOpacity>
     )}
   </View>
@@ -116,36 +151,30 @@ export const NotificationRow = ({
 
 const TITLE_W = ['68%', '52%', '76%', '60%'];
 
-/** The line under the tabs, a day and its notifications, while the inbox loads. */
+/** A day and its notifications, while the inbox loads. */
 export const NotificationSkeleton = ({ rows = 7 }: { rows?: number }) => (
-  <View>
-    <View style={s.bar}>
-      <Skeleton width={70} height={12} />
-      <Skeleton width={88} height={12} />
+  <View style={notificationStyles.list}>
+    <View style={s.skDay}>
+      <Skeleton width={62} height={13} />
     </View>
-    <View style={notificationStyles.list}>
-      <View style={s.skDay}>
-        <Skeleton width={62} height={13} />
-      </View>
-      {Array.from({ length: rows }, (_, i) => (
-        <View key={i} style={s.row}>
-          <View style={[s.item, i > 0 && s.line]}>
-            <Skeleton width={42} height={42} radius={21} />
-            <View style={s.fill}>
-              <View style={s.skTitle}>
-                <Skeleton width={TITLE_W[i % TITLE_W.length]} height={14} />
-              </View>
-              <View style={s.skBody}>
-                <Skeleton width="92%" height={11} />
-              </View>
-              <View style={s.foot}>
-                <Skeleton width={110} height={10} />
-              </View>
+    {Array.from({ length: rows }, (_, i) => (
+      <View key={i} style={s.row}>
+        <View style={[s.item, i > 0 && s.line]}>
+          <Skeleton width={42} height={42} radius={21} />
+          <View style={s.fill}>
+            <View style={s.skTitle}>
+              <Skeleton width={TITLE_W[i % TITLE_W.length]} height={14} />
+            </View>
+            <View style={s.skBody}>
+              <Skeleton width="92%" height={11} />
+            </View>
+            <View style={s.foot}>
+              <Skeleton width={110} height={10} />
             </View>
           </View>
         </View>
-      ))}
-    </View>
+      </View>
+    ))}
   </View>
 );
 
@@ -157,17 +186,21 @@ export const notificationStyles = StyleSheet.create({
 const s = StyleSheet.create({
   fill: { flex: 1 },
 
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    minHeight: 32,
-    paddingHorizontal: 20,
-    paddingTop: 14,
+  bar: { flexDirection: 'row', alignItems: 'center', paddingTop: 12 },
+  tabs: { paddingLeft: 16, paddingRight: 8, gap: 6 },
+  tab: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: SITE.edge,
+    backgroundColor: SITE.white,
   },
-  barText: { flexShrink: 1, fontSize: 13, lineHeight: 18, color: SITE.muted },
-  barLink: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: SITE.teal700 },
+  tabOn: { borderColor: SITE.teal, backgroundColor: SITE.teal },
+  tabText: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: SITE.muted },
+  tabTextOn: { color: SITE.white },
+  link: { paddingLeft: 4, paddingRight: 16, paddingVertical: 8 },
+  linkText: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: SITE.teal700 },
 
   day: {
     marginTop: 18,
