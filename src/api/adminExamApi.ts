@@ -25,6 +25,9 @@ export interface AdminExam {
   uses_grading_system: boolean;
   is_published: boolean;
   is_completed?: boolean;
+  /** The classes it is for; null (or absent, from an older server) = every class. */
+  class_ids?: number[] | null;
+  class_names?: string | null;
   status?: AdminExamStatus;
   status_label?: string;
   created_by?: string | null;
@@ -45,9 +48,14 @@ export interface ExamOptions {
   academic_years: string[];
   exam_types: Record<string, string>;
   terms: string[];
+  classes?: { id: number; name: string }[];
+  /** Multi Exam is on for the school: the form asks for the exam's classes first. */
+  multi_exam?: boolean;
 }
 
 export interface ExamFilters {
+  /** Exams for this class, those for every class among them. */
+  standard_id?: number;
   search?: string;
   academic_year?: string;
   exam_type?: string;
@@ -81,6 +89,8 @@ export interface ExamPayload {
   description?: string;
   is_published?: boolean;
   uses_grading_system?: boolean;
+  /** Sent only when the form asked for classes. */
+  class_ids?: number[];
   total_marks?: number | string;
   passing_marks?: number | string;
 }

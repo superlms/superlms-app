@@ -28,8 +28,8 @@ import {
 /**
  * The school's exams, drawn as the student's Exams list is — a search, the
  * statuses as tabs with their counts, and each exam as a row led by the day it
- * starts — with the panel's filters over it: academic year, exam type and
- * term. The list is in the panel's order (earliest start first), and each
+ * starts — with the panel's filters over it: class, academic year, exam type
+ * and term. The list is in the panel's order (earliest start first), and each
  * status is the panel's, worked out from the dates. A row opens the exam; +
  * adds one.
  */
@@ -37,7 +37,7 @@ import {
 const TITLE = 'Exams';
 
 type Tab = 'all' | AdminExamStatus;
-type Sheet = 'year' | 'type' | 'term' | null;
+type Sheet = 'class' | 'year' | 'type' | 'term' | null;
 
 const ALL = '';
 
@@ -50,6 +50,7 @@ const AdminExamListScreen = ({ navigation }: any) => {
 
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<Tab>('all');
+  const [klass, setKlass] = useState(ALL);
   const [year, setYear] = useState(ALL);
   const [type, setType] = useState(ALL);
   const [term, setTerm] = useState(ALL);
@@ -62,6 +63,7 @@ const AdminExamListScreen = ({ navigation }: any) => {
       setError(null);
       try {
         const res = await getExams({
+          standard_id: klass ? Number(klass) : undefined,
           academic_year: year || undefined,
           exam_type: type || undefined,
           term: term || undefined,
@@ -77,7 +79,7 @@ const AdminExamListScreen = ({ navigation }: any) => {
         setLoading(false);
       }
     },
-    [year, type, term],
+    [klass, year, type, term],
   );
 
   // A filter change reloads with the skeleton; coming back to the screen
@@ -126,10 +128,18 @@ const AdminExamListScreen = ({ navigation }: any) => {
   const years = options?.academic_years?.length ? options.academic_years : academicYears();
   const types = options?.exam_types && Object.keys(options.exam_types).length ? options.exam_types : EXAM_TYPES;
   const terms = options?.terms?.length ? options.terms : TERMS;
-  const narrowed = !!(year || type || term);
+  const classes = options?.classes ?? [];
+  const narrowed = !!(klass || year || type || term);
 
   const sheetProps =
-    sheet === 'year'
+    sheet === 'class'
+      ? {
+          title: 'Class',
+          options: [{ key: ALL, label: 'All Classes' }, ...classes.map(c => ({ key: String(c.id), label: c.name }))],
+          selected: [klass],
+          onPick: setKlass,
+        }
+      : sheet === 'year'
       ? {
           title: 'Academic Year',
           options: [{ key: ALL, label: 'All Years' }, ...years.map(y => ({ key: y, label: y }))],
@@ -166,6 +176,7 @@ const AdminExamListScreen = ({ navigation }: any) => {
         onClear={
           narrowed
             ? () => {
+                setKlass(ALL);
                 setYear(ALL);
                 setType(ALL);
                 setTerm(ALL);
@@ -173,6 +184,13 @@ const AdminExamListScreen = ({ navigation }: any) => {
             : undefined
         }
       >
+        {classes.length > 0 && (
+          <FilterChip
+            label={classes.find(c => String(c.id) === klass)?.name ?? 'All Classes'}
+            active={!!klass}
+            onPress={() => setSheet('class')}
+          />
+        )}
         <FilterChip label={year || 'All Years'} active={!!year} onPress={() => setSheet('year')} />
         <FilterChip label={type ? types[type] ?? type : 'All Types'} active={!!type} onPress={() => setSheet('type')} />
         <FilterChip label={term || 'All Terms'} active={!!term} onPress={() => setSheet('term')} />

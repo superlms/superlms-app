@@ -111,6 +111,7 @@ const AdminExamDetailScreen = ({ navigation, route }: any) => {
     ['Academic Year', exam.academic_year],
     ['Term', exam.term ?? ''],
     ['Exam Type', typeLabel(exam)],
+    ['Classes', exam.class_names ?? ''],
     ['Starts', longDay(exam.start_date) || 'Not set'],
     ['Ends', longDay(exam.end_date) || 'Not set'],
     ['Total Marks', grading ? 'N/A (Grading)' : exam.total_marks != null ? String(Number(exam.total_marks)) : ''],

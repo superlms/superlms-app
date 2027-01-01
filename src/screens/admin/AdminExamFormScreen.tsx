@@ -22,13 +22,17 @@ import { EXAM_TYPES, TERMS, academicYears, longDay } from './adminExamUi';
  * academic year and type; start and end dates, which may be left out (the end
  * no earlier than the start); total and passing marks — passing below total —
  * unless it uses a grading system; a description; and whether it is published.
+ * With Multi Exam on for the school (or an exam already for some classes), the
+ * classes it is for come first.
  *
  * Route params: exam – the exam to edit; options – the list's choices.
  */
 
+const ALL_CLASSES = 'all';
+
 const toInt = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v.trim()) : NaN);
 
-type Sheet = 'year' | 'type' | 'start' | 'end' | null;
+type Sheet = 'classes' | 'year' | 'type' | 'start' | 'end' | null;
 
 const AdminExamFormScreen = ({ navigation, route }: any) => {
   const editing: AdminExam | undefined = route.params?.exam;
@@ -38,6 +42,22 @@ const AdminExamFormScreen = ({ navigation, route }: any) => {
   const years = options?.academic_years?.length ? options.academic_years : academicYears();
   const types = options?.exam_types && Object.keys(options.exam_types).length ? options.exam_types : EXAM_TYPES;
   const terms = options?.terms?.length ? options.terms : TERMS;
+
+  const classes = options?.classes ?? [];
+  const asksClasses = classes.length > 0 && (!!options?.multi_exam || !!editing?.class_ids);
+  // An exam for every class opens with all of them ticked.
+  const [classIds, setClassIds] = useState<string[]>(() =>
+    isEdit ? classes.filter(c => !editing!.class_ids || editing!.class_ids.includes(c.id)).map(c => String(c.id)) : [],
+  );
+  const allClasses = classes.length > 0 && classIds.length === classes.length;
+  const classesLabel = allClasses
+    ? 'All classes'
+    : classes.filter(c => classIds.includes(String(c.id))).map(c => c.name).join(', ');
+  const pickClass = (key: string) => {
+    setError('');
+    if (key === ALL_CLASSES) return setClassIds(allClasses ? [] : classes.map(c => String(c.id)));
+    setClassIds(ids => (ids.includes(key) ? ids.filter(i => i !== key) : [...ids, key]));
+  };
 
   const [name, setName] = useState(editing?.exam_name ?? '');
   // A new exam's term is chosen, as on the panel.
@@ -64,6 +84,7 @@ const AdminExamFormScreen = ({ navigation, route }: any) => {
   };
 
   const save = async () => {
+    if (asksClasses && !classIds.length) return setError('Select at least one class.');
     if (!name.trim()) return setError('Enter the exam name.');
     if (!terms.includes(term)) return setError('Select the term.');
     if (!year) return setError('Select the academic year.');
@@ -89,6 +110,7 @@ const AdminExamFormScreen = ({ navigation, route }: any) => {
       uses_grading_system: grading,
       total_marks: grading ? '' : toInt(total),
       passing_marks: grading ? '' : toInt(passing),
+      ...(asksClasses ? { class_ids: classIds.map(Number) } : {}),
     };
 
     setError('');
@@ -110,6 +132,15 @@ const AdminExamFormScreen = ({ navigation, route }: any) => {
 
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+          {asksClasses && (
+            <PickerCard
+              label="Classes"
+              value={classesLabel}
+              placeholder="Select classes"
+              onPress={() => setSheet('classes')}
+            />
+          )}
+
           <FormCard
             label="Exam Name"
             value={name}
@@ -221,6 +252,16 @@ const AdminExamFormScreen = ({ navigation, route }: any) => {
         }
         selected={[sheet === 'year' ? year : type]}
         onPick={k => (sheet === 'year' ? edit(setYear)(k) : edit(setType)(k))}
+        onClose={() => setSheet(null)}
+      />
+
+      <OptionSheet
+        visible={sheet === 'classes'}
+        title="Classes"
+        multi
+        options={[{ key: ALL_CLASSES, label: 'All Classes' }, ...classes.map(c => ({ key: String(c.id), label: c.name }))]}
+        selected={allClasses ? [ALL_CLASSES, ...classIds] : classIds}
+        onPick={pickClass}
         onClose={() => setSheet(null)}
       />
 
