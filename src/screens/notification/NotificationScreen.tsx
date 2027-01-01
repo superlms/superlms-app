@@ -20,7 +20,7 @@ import {
 
 /**
  * The inbox every panel's bell opens, in the website's look: All / Unread /
- * Read as rounded tabs, then a card per day with a line between its rows.
+ * Read as rounded tabs, then each day's rows with a line between them.
  */
 
 const TITLE = 'Notifications';
@@ -174,7 +174,7 @@ const NotificationScreen = ({ navigation }: any) => {
               )
             }
             renderSectionHeader={({ section }) => <NotificationDay title={section.title} />}
-            renderItem={({ item, index, section }) => (
+            renderItem={({ item, index }) => (
               <NotificationRow
                 title={item.title}
                 body={item.body}
@@ -183,7 +183,6 @@ const NotificationScreen = ({ navigation }: any) => {
                 unread={!item.read}
                 opens={!!item.data?.screen}
                 first={index === 0}
-                last={index === section.data.length - 1}
                 selectionMode={selectionMode}
                 selected={selectedIds.includes(item.id)}
                 onPress={() => (selectionMode ? toggleSelect(item.id) : open(item))}

@@ -6,10 +6,8 @@ import { FONT_HEADING } from '../../utils/appFont';
 import { SITE } from '../more/siteLook';
 
 /**
- * Notifications in the website's look: under each day a white card with its
- * notifications in it, a line between them. The card is drawn a row at a time —
- * the first rounds its top, the last its bottom — so that a long inbox still
- * only draws the rows on screen.
+ * Notifications in the website's look: under each day its notifications, straight
+ * on the page with no card, a line between them.
  */
 
 export const NotificationDay = ({ title }: { title: string }) => <Text style={s.day}>{title}</Text>;
@@ -47,7 +45,6 @@ export const NotificationRow = ({
   unread,
   opens,
   first,
-  last,
   selectionMode,
   selected,
   onPress,
@@ -60,15 +57,15 @@ export const NotificationRow = ({
   unread: boolean;
   /** A tap goes on to a page: an arrow at the end. */
   opens: boolean;
+  /** The day's first has no line over it. */
   first: boolean;
-  last: boolean;
   selectionMode: boolean;
   selected: boolean;
   onPress: () => void;
   onLongPress: () => void;
 }) => (
   <TouchableOpacity
-    style={[s.side, first && s.top, last && s.bottom, selected && s.picked]}
+    style={[s.row, selected && s.picked]}
     activeOpacity={0.75}
     onPress={onPress}
     onLongPress={onLongPress}
@@ -131,7 +128,7 @@ export const NotificationSkeleton = ({ rows = 7 }: { rows?: number }) => (
         <Skeleton width={62} height={13} />
       </View>
       {Array.from({ length: rows }, (_, i) => (
-        <View key={i} style={[s.side, i === 0 && s.top, i === rows - 1 && s.bottom]}>
+        <View key={i} style={s.row}>
           <View style={[s.item, i > 0 && s.line]}>
             <Skeleton width={42} height={42} radius={21} />
             <View style={s.fill}>
@@ -154,7 +151,7 @@ export const NotificationSkeleton = ({ rows = 7 }: { rows?: number }) => (
 
 export const notificationStyles = StyleSheet.create({
   // Grows to the full height, so the empty part below it takes taps and a pull.
-  list: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 32 },
+  list: { flexGrow: 1, paddingBottom: 32 },
 });
 
 const s = StyleSheet.create({
@@ -173,9 +170,9 @@ const s = StyleSheet.create({
   barLink: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: SITE.teal700 },
 
   day: {
-    marginTop: 16,
-    marginBottom: 10,
-    marginLeft: 4,
+    marginTop: 18,
+    marginBottom: 2,
+    marginHorizontal: 20,
     fontFamily: FONT_HEADING,
     fontSize: 15,
     lineHeight: 20,
@@ -184,24 +181,16 @@ const s = StyleSheet.create({
     color: SITE.ink,
   },
 
-  // The day's card, a row of it at a time
-  side: {
-    paddingHorizontal: 14,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: SITE.edge,
-    backgroundColor: SITE.white,
-  },
-  top: { borderTopWidth: 1, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
-  bottom: { borderBottomWidth: 1, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
-  picked: { backgroundColor: SITE.teal50 },
+  // Edge to edge, so a picked row is tinted across the whole page.
+  row: { paddingHorizontal: 20 },
+  picked: { backgroundColor: SITE.teal100 },
 
   item: { flexDirection: 'row', gap: 12, paddingVertical: 14 },
-  line: { borderTopWidth: 1, borderTopColor: SITE.edge },
+  line: { borderTopWidth: 1, borderTopColor: SITE.line },
 
   slot: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  disc: { borderRadius: 21, backgroundColor: SITE.teal50 },
-  discRead: { backgroundColor: '#f4f7f6' },
+  disc: { borderRadius: 21, backgroundColor: SITE.teal100 },
+  discRead: { backgroundColor: '#e6ecea' },
   dot: {
     position: 'absolute',
     top: 0,
@@ -239,7 +228,7 @@ const s = StyleSheet.create({
   meta: { flexShrink: 1, fontSize: 12, lineHeight: 17, color: SITE.muted },
 
   // Skeleton boxes, at the heights of the real lines
-  skDay: { height: 20, marginTop: 16, marginBottom: 10, marginLeft: 4, justifyContent: 'center' },
+  skDay: { height: 20, marginTop: 18, marginBottom: 2, marginHorizontal: 20, justifyContent: 'center' },
   skTitle: { height: 20, justifyContent: 'center' },
   skBody: { height: 19, marginTop: 3, justifyContent: 'center' },
 });
