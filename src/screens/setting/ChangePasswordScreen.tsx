@@ -22,8 +22,8 @@ import {
 /**
  * Change Password in the website's look: each box a pill with its name in the
  * border (and an eye to show what was typed), teal once filled, a heading over
- * each part and a line between them, and Change Password at the foot, above the
- * keyboard. A box the save stops at turns red with what is wrong under it, one
+ * each part and a line between them, and Change Password right under the
+ * checklist. A box the save stops at turns red with what is wrong under it, one
  * at a time, until it is typed in again.
  */
 
@@ -173,20 +173,17 @@ const ChangePasswordScreen = () => {
           {/* What the server said that is about none of the boxes */}
           {!!wrong && !wrong.box && <Text style={s.errorText}>{wrong.message}</Text>}
 
-          <View style={s.tail} />
+          <View style={s.save}>
+            <SaveButton
+              state={saveState}
+              icon="lock-closed-outline"
+              label="Change Password"
+              busyLabel="Changing password"
+              doneLabel="Password changed"
+              onPress={handleChange}
+            />
+          </View>
         </ScrollView>
-
-        {/* Change Password stays in reach at the foot */}
-        <View style={s.footer}>
-          <SaveButton
-            state={saveState}
-            icon="lock-closed-outline"
-            label="Change Password"
-            busyLabel="Changing password"
-            doneLabel="Password changed"
-            onPress={handleChange}
-          />
-        </View>
       </Animated.View>
 
       {/* Success acknowledgement */}
@@ -214,7 +211,7 @@ export default ChangePasswordScreen;
 const s = StyleSheet.create({
   flex: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 16 },
-  tail: { height: 24 },
+  save: { marginTop: 24, marginBottom: 32 },
 
   heading: {
     fontFamily: FONT_HEADING,
@@ -235,14 +232,4 @@ const s = StyleSheet.create({
 
   // Error
   errorText: { marginTop: 16, fontSize: 13, lineHeight: 18, color: SITE.red },
-
-  // Save, at the foot (the app's root keeps clear of the phone's own bar below)
-  footer: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 12,
-    borderTopWidth: 1,
-    borderTopColor: SITE.edge,
-    backgroundColor: SITE.white,
-  },
 });

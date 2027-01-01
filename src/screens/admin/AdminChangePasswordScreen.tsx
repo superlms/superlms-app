@@ -5,7 +5,6 @@ import { AppAlert } from '../../components/AppDialog';
 import { useKeyboardLiftStyle } from '../../hooks/useKeyboardLift';
 import { updateAdminPassword } from '../../api/adminProfileApi';
 import { MorePage, MoreSection, moreStyles } from '../more/moreLook';
-import { SITE } from '../more/siteLook';
 import {
   OutlinedPasswordField,
   PasswordBox,
@@ -25,7 +24,7 @@ import { PASSWORD_RULES, PasswordRules, useRevealFocused } from './adminProfileU
  * differs from the current one and meets the rules, and a matching
  * confirmation — and the server checks the current password. A box the save
  * stops at turns red with what is wrong under it, until it is typed in again;
- * Update Password stays at the foot, above the keyboard.
+ * Update Password is right under the checklist.
  */
 
 const AdminChangePasswordScreen = ({ navigation }: any) => {
@@ -139,20 +138,17 @@ const AdminChangePasswordScreen = ({ navigation }: any) => {
           {/* What the server said that is about none of the boxes */}
           {!!wrong && !wrong.box && <Text style={moreStyles.error}>{wrong.message}</Text>}
 
-          <View style={s.tail} />
+          <View style={s.save}>
+            <SaveButton
+              state={saveState}
+              icon="lock-closed-outline"
+              label="Update Password"
+              busyLabel="Updating password"
+              doneLabel="Password updated"
+              onPress={save}
+            />
+          </View>
         </ScrollView>
-
-        {/* Update Password stays in reach at the foot */}
-        <View style={s.footer}>
-          <SaveButton
-            state={saveState}
-            icon="lock-closed-outline"
-            label="Update Password"
-            busyLabel="Updating password"
-            doneLabel="Password updated"
-            onPress={save}
-          />
-        </View>
       </Animated.View>
     </MorePage>
   );
@@ -162,15 +158,5 @@ export default AdminChangePasswordScreen;
 
 const s = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingTop: 16 },
-  tail: { height: 24 },
-
-  // Save, at the foot (the app's root keeps clear of the phone's own bar below)
-  footer: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 12,
-    borderTopWidth: 1,
-    borderTopColor: SITE.edge,
-    backgroundColor: SITE.white,
-  },
+  save: { marginTop: 24, marginBottom: 32 },
 });
