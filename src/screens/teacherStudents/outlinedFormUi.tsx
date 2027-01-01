@@ -10,6 +10,7 @@ import VectorIcon from '../../components/VectorIcon';
 import { Skeleton, SkeletonText } from '../../components/Skeleton';
 import SavingButton, { type SaveState } from '../../components/SavingButton';
 import { theme, onThemeChange } from '../../utils/theme';
+import { SITE, useSiteLook } from '../more/siteLook';
 
 /**
  * The teacher's student form, drawn the outlined way: each field a thin
@@ -19,6 +20,10 @@ import { theme, onThemeChange } from '../../utils/theme';
  *
  * The name in the border sits on the page's own white (theme card), so these
  * belong on a card-coloured screen.
+ *
+ * On a page in the website's look (SitePage) the typed field, the card that
+ * ticks and Save take that look: pill fields, teal once filled, as the sign-in
+ * screens have them. Everywhere else they are as they were.
  */
 
 // ── A block's heading ────────────────────────────────────────────────────────
@@ -47,36 +52,42 @@ export const SkeletonField = ({
   value?: string | null;
   half?: boolean;
   multiline?: boolean;
-}) => (
-  <View style={[s.field, half && s.half]}>
-    <View style={[s.box, s.skBox, multiline && s.skBoxMultiline]}>
-      {!!value && (
-        <SkeletonText style={s.input} numberOfLines={multiline ? 2 : 1}>
-          {value}
-        </SkeletonText>
-      )}
-    </View>
-    <View style={s.labelWrap} pointerEvents="none">
-      <View style={s.skLabel}>
-        <SkeletonText style={s.label} numberOfLines={1}>
-          {label}
-        </SkeletonText>
+}) => {
+  const web = useSiteLook();
+  return (
+    <View style={[s.field, half && s.half]}>
+      <View style={[s.box, s.skBox, multiline && s.skBoxMultiline, web && w.box, web && multiline && w.boxTall]}>
+        {!!value && (
+          <SkeletonText style={[s.input, web && w.input]} numberOfLines={multiline ? 2 : 1}>
+            {value}
+          </SkeletonText>
+        )}
+      </View>
+      <View style={[s.labelWrap, web && w.labelWrap]} pointerEvents="none">
+        <View style={[s.skLabel, web && w.skLabel]}>
+          <SkeletonText style={[s.label, web && w.label]} numberOfLines={1}>
+            {label}
+          </SkeletonText>
+        </View>
       </View>
     </View>
-  </View>
-);
+  );
+};
 
 // A yes-or-no card as a skeleton.
-export const SkeletonCheck = ({ label, note }: { label: string; note?: string }) => (
-  <View style={s.check}>
-    <Skeleton width={34} height={34} radius={10} />
-    <View style={s.checkBody}>
-      <SkeletonText style={s.checkLabel}>{label}</SkeletonText>
-      {!!note && <SkeletonText style={s.checkNote}>{note}</SkeletonText>}
+export const SkeletonCheck = ({ label, note }: { label: string; note?: string }) => {
+  const web = useSiteLook();
+  return (
+    <View style={[s.check, web && w.check]}>
+      <Skeleton width={web ? 40 : 34} height={web ? 40 : 34} radius={web ? 20 : 10} />
+      <View style={s.checkBody}>
+        <SkeletonText style={s.checkLabel}>{label}</SkeletonText>
+        {!!note && <SkeletonText style={s.checkNote}>{note}</SkeletonText>}
+      </View>
+      <Skeleton width={22} height={22} radius={web ? 11 : 7} />
     </View>
-    <Skeleton width={22} height={22} radius={7} />
-  </View>
-);
+  );
+};
 
 // ── Save, and how it is going ────────────────────────────────────────────────
 //   idle     [ +  Add student ]
@@ -93,7 +104,10 @@ export const SaveButton = (props: {
   busyLabel: string;
   doneLabel: string;
   onPress: () => void;
-}) => <SavingButton {...props} />;
+}) => {
+  const web = useSiteLook();
+  return <SavingButton {...props} style={web && w.save} textStyle={web && w.saveText} />;
+};
 
 // ── A field with its name in the border ─────────────────────────────────────
 //   ╭─ Full Name * ─────────────────╮
@@ -115,14 +129,27 @@ export const OutlinedField = forwardRef<TextInput, {
   [key: string]: any;
 }>(({ label, required, hint, error, multiline, half, ...props }, ref) => {
   const [focused, setFocused] = useState(false);
+  const web = useSiteLook();
+  const filled = !!String(props.value ?? '').trim();
 
   return (
     <View style={[s.field, half && s.half]}>
-      <View style={[s.box, focused && s.boxFocused, !!error && s.boxError]}>
+      <View
+        style={[
+          s.box,
+          web && w.box,
+          web && multiline && w.boxTall,
+          web && filled && w.boxOn,
+          focused && (web ? w.boxOn : s.boxFocused),
+          !!error && (web ? w.boxError : s.boxError),
+        ]}
+      >
         <TextInput
           ref={ref}
-          style={[s.input, multiline && s.inputMultiline]}
-          placeholderTextColor={theme.colors.textMuted + 'B3'}
+          style={[s.input, multiline && s.inputMultiline, web && w.input, web && multiline && w.inputTall]}
+          placeholderTextColor={web ? SITE.hint : theme.colors.textMuted + 'B3'}
+          selectionColor={web ? SITE.teal : undefined}
+          cursorColor={web ? SITE.teal : undefined}
           multiline={multiline}
           {...props}
           onFocus={(e: any) => {
@@ -135,8 +162,12 @@ export const OutlinedField = forwardRef<TextInput, {
           }}
         />
       </View>
-      <BorderLabel text={label} required={required} focused={focused} error={!!error} />
-      {error ? <Text style={s.error}>{error}</Text> : !!hint && <Text style={s.hint}>{hint}</Text>}
+      <BorderLabel text={label} required={required} focused={focused} filled={filled} error={!!error} />
+      {error ? (
+        <Text style={[s.error, web && w.error]}>{error}</Text>
+      ) : (
+        !!hint && <Text style={[s.hint, web && w.hint]}>{hint}</Text>
+      )}
     </View>
   );
 });
@@ -230,20 +261,35 @@ export const BorderLabel = ({
   text,
   required,
   focused,
+  filled,
   error,
 }: {
   text: string;
   required?: boolean;
   focused?: boolean;
+  /** The field holds something: teal too, in the website's look. */
+  filled?: boolean;
   error?: boolean;
-}) => (
-  <View style={s.labelWrap} pointerEvents="none">
-    <Text style={[s.label, focused && s.labelFocused, error && s.labelError]} numberOfLines={1}>
-      {text}
-      {required && <Text style={s.star}> *</Text>}
-    </Text>
-  </View>
-);
+}) => {
+  const web = useSiteLook();
+  return (
+    <View style={[s.labelWrap, web && w.labelWrap]} pointerEvents="none">
+      <Text
+        style={[
+          s.label,
+          web && w.label,
+          web && filled && w.labelOn,
+          focused && (web ? w.labelOn : s.labelFocused),
+          error && (web ? w.labelError : s.labelError),
+        ]}
+        numberOfLines={1}
+      >
+        {text}
+        {required && <Text style={web ? w.star : s.star}> *</Text>}
+      </Text>
+    </View>
+  );
+};
 
 // ── A field that opens a picker (a date, say) ───────────────────────────────
 //   ╭─ Issued Date * ───────────────╮
@@ -335,27 +381,33 @@ export const CheckCard = ({
   note?: string;
   value: boolean;
   onValueChange: (v: boolean) => void;
-}) => (
-  <TouchableOpacity
-    style={[s.check, value && s.checkOn]}
-    activeOpacity={0.75}
-    onPress={() => onValueChange(!value)}
-    accessibilityRole="checkbox"
-    accessibilityState={{ checked: value }}
-    accessibilityLabel={label}
-  >
-    <View style={[s.checkIcon, value && s.checkIconOn]}>
-      <VectorIcon iconSet="Ionicons" iconName={icon} size={18} color={value ? theme.colors.primary : theme.colors.textMuted} />
-    </View>
-    <View style={s.checkBody}>
-      <Text style={s.checkLabel}>{label}</Text>
-      {!!note && <Text style={s.checkNote}>{note}</Text>}
-    </View>
-    <View style={[s.tick, value && s.tickOn]}>
-      {value && <VectorIcon iconSet="Ionicons" iconName="checkmark" size={15} color={theme.colors.white} />}
-    </View>
-  </TouchableOpacity>
-);
+}) => {
+  const web = useSiteLook();
+  const iconColor = web
+    ? value ? SITE.teal700 : SITE.muted
+    : value ? theme.colors.primary : theme.colors.textMuted;
+  return (
+    <TouchableOpacity
+      style={[s.check, value && s.checkOn, web && w.check, web && value && w.checkOn]}
+      activeOpacity={0.75}
+      onPress={() => onValueChange(!value)}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: value }}
+      accessibilityLabel={label}
+    >
+      <View style={[s.checkIcon, value && s.checkIconOn, web && w.checkIcon, web && value && w.checkIconOn]}>
+        <VectorIcon iconSet="Ionicons" iconName={icon} size={18} color={iconColor} />
+      </View>
+      <View style={s.checkBody}>
+        <Text style={[s.checkLabel, web && w.checkLabel]}>{label}</Text>
+        {!!note && <Text style={[s.checkNote, web && w.checkNote]}>{note}</Text>}
+      </View>
+      <View style={[s.tick, value && s.tickOn, web && w.tick, web && value && w.tickOn]}>
+        {value && <VectorIcon iconSet="Ionicons" iconName="checkmark" size={15} color={theme.colors.white} />}
+      </View>
+    </TouchableOpacity>
+  );
+};
 
 const __mk_s = () => StyleSheet.create({
   // Heading
@@ -457,3 +509,40 @@ const __mk_s = () => StyleSheet.create({
 // Themed stylesheets — rebuilt on light/dark toggle.
 let s = __mk_s();
 onThemeChange(() => { s = __mk_s(); });
+
+// The website's look, over the styles above.
+const w = StyleSheet.create({
+  box: { borderWidth: 1.5, borderColor: SITE.line, borderRadius: 25, paddingHorizontal: 16, backgroundColor: SITE.white },
+  boxTall: { borderRadius: 22 },
+  boxOn: { borderColor: SITE.teal },
+  boxError: { borderColor: SITE.red },
+  input: { minHeight: 47, fontSize: 14.5, color: SITE.ink },
+  inputTall: { minHeight: 84, paddingTop: 15, lineHeight: 21 },
+  labelWrap: { left: 12, right: 12 },
+  label: { backgroundColor: SITE.white, fontWeight: '600', color: SITE.label },
+  labelOn: { color: SITE.teal700 },
+  labelError: { color: SITE.red },
+  skLabel: { backgroundColor: SITE.white },
+  star: { color: SITE.red },
+  hint: { marginLeft: 17, color: SITE.muted },
+  error: { marginLeft: 17, color: SITE.red },
+
+  check: {
+    marginTop: 12,
+    padding: 11,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: SITE.line,
+    backgroundColor: SITE.white,
+  },
+  checkOn: { borderColor: SITE.teal },
+  checkIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#f4f7f6' },
+  checkIconOn: { backgroundColor: SITE.teal50 },
+  checkLabel: { color: SITE.ink },
+  checkNote: { color: SITE.muted },
+  tick: { borderRadius: 11, borderColor: SITE.line },
+  tickOn: { borderColor: SITE.teal, backgroundColor: SITE.teal },
+
+  save: { height: 52, borderRadius: 26, backgroundColor: SITE.teal },
+  saveText: { fontSize: 16, fontWeight: '600' },
+});

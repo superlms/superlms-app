@@ -4,6 +4,7 @@ import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import { UploadStatus } from '../../components/TransferToast';
 import { FONT_HEADING } from '../../utils/appFont';
+import { Glyph, Words } from '../homework/homeworkUi';
 import { SITE } from '../more/siteLook';
 
 /**
@@ -97,8 +98,11 @@ const toLines = (fields: Field[]) => {
   return lines;
 };
 
-/** A section's card; nothing at all when the school has filled none of it. */
-export const FieldCard = ({ title, fields }: { title: string; fields: Field[] }) =>
+/**
+ * A section's card; nothing at all when the school has filled none of it. As a
+ * skeleton, each icon, name and value is a grey bar in its own place.
+ */
+export const FieldCard = ({ title, fields, skeleton }: { title: string; fields: Field[]; skeleton?: boolean }) =>
   fields.length ? (
     <View style={[s.card, s.section]}>
       <Text style={s.title}>{title}</Text>
@@ -106,12 +110,16 @@ export const FieldCard = ({ title, fields }: { title: string; fields: Field[] })
         <View key={line[0].label} style={[s.line, i > 0 && s.lineRule]}>
           {line.map(f => (
             <View key={f.label} style={s.field}>
-              <VectorIcon iconSet="Ionicons" iconName={f.icon} size={ICON} color={SITE.teal} />
+              <Glyph skeleton={skeleton} iconName={f.icon} size={ICON} color={SITE.teal} />
               <View style={s.words}>
-                <Text style={s.label}>{f.label}</Text>
-                <Text style={s.value} selectable>
-                  {f.value}
-                </Text>
+                <Words skeleton={skeleton} style={s.label}>{f.label}</Words>
+                {skeleton ? (
+                  <Words skeleton style={s.value}>{f.value}</Words>
+                ) : (
+                  <Text style={s.value} selectable>
+                    {f.value}
+                  </Text>
+                )}
               </View>
             </View>
           ))}

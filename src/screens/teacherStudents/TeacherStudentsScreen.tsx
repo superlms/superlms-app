@@ -1,24 +1,28 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
-import { HeaderIconButton } from '../../components/Header';
 import { Skeleton, SkeletonIcon, SkeletonText } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { AppAlert } from '../../components/AppDialog';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
-import { theme, onThemeChange } from '../../utils/theme';
+import { FONT_HEADING } from '../../utils/appFont';
 import { apiErr } from '../../utils/filePickers';
 import { quietCaps } from '../../utils/quietCaps';
-import { DocHeader, DocNoData } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { DocNoData } from '../more/docUi';
+import { SITE, SitePage } from '../more/siteLook';
+import { SubjectsError } from '../subjects/SubjectsScreen';
 import { StudentRow, TeacherClass, getMyClasses, getStudents } from '../../api/teacherStudentApi';
 import StudentPhotoModal from './StudentPhotoModal';
+import { StudentsSummary } from './studentsLook';
 
 /**
  * A class teacher's own students, in the More screen — the admin panel's
- * Students module for the class they are class teacher of, drawn as Subjects
- * is: a count, then a row per student with their photo, their name and their
- * class and admission number, in name order. The header's + adds one; a row
+ * Students module for the class they are class teacher of, in the website's
+ * look as Subjects is: how many there are in one card, then the class in
+ * another, a row per student with their photo, their name and their class and
+ * admission number, in name order. The header's + adds one; a row
  * opens the student to look at (TeacherStudentDetail), whose Edit opens the
  * form, where they can also be removed. A photo, tapped, opens large, to be
  * cropped and saved there (StudentPhotoModal).
@@ -31,8 +35,6 @@ import StudentPhotoModal from './StudentPhotoModal';
  */
 
 const TITLE = 'Students';
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // The class a row belongs to, with the last letter of its section in brackets:
 // "Class 5 (A)" — "Section A" is A, and so is a section named just "A".
@@ -129,6 +131,7 @@ const Row = ({
   meta,
   onOpen,
   onPhoto,
+  isFirst,
   isLast,
   skeleton,
 }: {
@@ -137,13 +140,16 @@ const Row = ({
   onOpen: () => void;
   /** The photo tapped: shown large. */
   onPhoto: () => void;
+  isFirst: boolean;
   isLast: boolean;
   /** Drawn as a skeleton: bars where the name and the numbers will be. */
   skeleton?: boolean;
-}) =>
-  skeleton ? (
-    <View style={[s.row, !isLast && s.rowDivider]}>
-      <Skeleton width={34} height={34} radius={17} />
+}) => {
+  // The rows together are one card: its top on the first, its foot on the last.
+  const box = [s.row, isFirst ? s.rowFirst : s.rowDivider, isLast && s.rowLast];
+  return skeleton ? (
+    <View style={box}>
+      <Skeleton width={42} height={42} radius={21} />
       <View style={s.body}>
         <SkeletonText style={s.name} numberOfLines={1}>
           {student.full_name}
@@ -154,11 +160,11 @@ const Row = ({
           </SkeletonText>
         )}
       </View>
-      {!student.is_active && <SkeletonText style={s.off}>OFF</SkeletonText>}
-      <SkeletonIcon iconName="chevron-forward" size={13} />
+      {!student.is_active && <SkeletonText style={s.offText}>OFF</SkeletonText>}
+      <SkeletonIcon iconName="chevron-forward" size={16} />
     </View>
   ) : (
-    <TouchableOpacity style={[s.row, !isLast && s.rowDivider]} activeOpacity={0.6} onPress={onOpen}>
+    <TouchableOpacity style={box} activeOpacity={0.6} onPress={onOpen} accessibilityRole="button">
       {student.image ? (
         <TouchableOpacity onPress={onPhoto} activeOpacity={0.7} hitSlop={6}>
           <Avatar uri={student.image} name={student.full_name} circle={student.photo_circle} />
@@ -178,11 +184,16 @@ const Row = ({
         )}
       </View>
 
-      {!student.is_active && <Text style={s.off}>OFF</Text>}
+      {!student.is_active && (
+        <View style={s.off}>
+          <Text style={s.offText}>OFF</Text>
+        </View>
+      )}
 
-      <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={13} color={theme.colors.textMuted} />
+      <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={16} color={SITE.hint} />
     </TouchableOpacity>
   );
+};
 
 // ── What the list keeps for its skeleton ─────────────────────────────────────
 // The last list loaded on this phone — the classes and, for each student, what
@@ -279,8 +290,13 @@ const TeacherStudentsScreen = ({ navigation }: any) => {
 
   // The list, as rows — the real one, or the last one kept drawn as a skeleton.
   const list = (rows: StudentRow[], own: TeacherClass[] | null, skeleton: boolean) => {
-    // With one class every row says the same thing, so the count line names it.
-    const single = (own?.length ?? 0) === 1;
+    // With one class every row says the same thing, so the card on top names it.
+    const of =
+      own?.length === 1
+        ? classOf({ class: own[0].class, section: own[0].section })
+        : own && own.length > 1
+        ? `in ${own.length} classes`
+        : '';
     return (
       <FlatList
         data={rows}
@@ -291,17 +307,9 @@ const TeacherStudentsScreen = ({ navigation }: any) => {
         refreshControl={skeleton ? undefined : <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListHeaderComponent={
           rows.length > 0 ? (
-            skeleton ? (
-              <SkeletonText style={s.count}>
-                {plural(rows.length, 'student')}
-                {single && own?.[0] ? ` · ${classOf({ class: own[0].class, section: own[0].section })}` : ''}
-              </SkeletonText>
-            ) : (
-              <Text style={s.count}>
-                {plural(rows.length, 'student')}
-                {single && own?.[0] ? ` · ${classOf({ class: own[0].class, section: own[0].section })}` : ''}
-              </Text>
-            )
+            <View style={s.top}>
+              <StudentsSummary count={rows.length} of={of} skeleton={skeleton} />
+            </View>
           ) : null
         }
         ListEmptyComponent={
@@ -319,6 +327,7 @@ const TeacherStudentsScreen = ({ navigation }: any) => {
             meta={[classOf(item), item.admission_no].filter(Boolean).join(' · ')}
             onOpen={() => navigation.navigate('TeacherStudentDetail', { id: item.id, classes, row: item })}
             onPhoto={() => setViewing(item)}
+            isFirst={index === 0}
             isLast={index === rows.length - 1}
             skeleton={skeleton}
           />
@@ -335,15 +344,7 @@ const TeacherStudentsScreen = ({ navigation }: any) => {
     }
 
     if (!loaded) {
-      return (
-        <View style={s.centered}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error ?? 'Could not load your students.'}</Text>
-          <TouchableOpacity onPress={retry} hitSlop={10}>
-            <Text style={s.link}>Try again</Text>
-          </TouchableOpacity>
-        </View>
-      );
+      return <SubjectsError message={error ?? 'Could not load your students.'} onRetry={retry} />;
     }
 
     // Said only once the school has answered with no class for them.
@@ -366,11 +367,11 @@ const TeacherStudentsScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={s.root}>
-      <DocHeader
+    <SitePage>
+      <AttendanceHeader
         title={TITLE}
-        onBackPress={() => navigation.goBack()}
-        rightSlot={isClassTeacher ? <HeaderIconButton icon="add" onPress={add} /> : undefined}
+        onBack={() => navigation.goBack()}
+        right={isClassTeacher ? { icon: 'add', label: 'Add student', onPress: add, size: 22 } : undefined}
       />
       {body()}
 
@@ -386,38 +387,41 @@ const TeacherStudentsScreen = ({ navigation }: any) => {
           setStudents(prev => prev?.map(x => (x.id === id ? { ...x, photo_circle: circle } : x)) ?? prev)
         }
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default TeacherStudentsScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-
+const s = StyleSheet.create({
   // List
-  list: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40 },
+  list: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 40 },
   listEmpty: { flexGrow: 1 },
-  count: { fontSize: 12, color: theme.colors.textMuted, paddingTop: 12, paddingBottom: 2 },
+  top: { marginBottom: 14 },
 
   // Row — the photo, the name and the numbers under it
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  photo: { width: 34, height: 34, borderRadius: 17, backgroundColor: theme.colors.background },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderLeftColor: SITE.edge,
+    borderRightColor: SITE.edge,
+    backgroundColor: SITE.white,
+  },
+  rowFirst: { borderTopWidth: 1, borderTopColor: SITE.edge, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  rowLast: { borderBottomWidth: 1, borderBottomColor: SITE.edge, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
+  rowDivider: { borderTopWidth: 1, borderTopColor: '#eef2f0' },
+  photo: { width: 42, height: 42, borderRadius: 21, backgroundColor: SITE.teal50 },
   photoClip: { overflow: 'hidden' },
   initialBox: { alignItems: 'center', justifyContent: 'center' },
-  initial: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
-  body: { flex: 1, gap: 3 },
-  name: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  meta: { fontSize: 13, color: theme.colors.textSecondary },
-  off: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: theme.colors.textMuted },
-
-  // Error
-  centered: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  link: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+  initial: { fontFamily: FONT_HEADING, fontSize: 17, fontWeight: '800', color: SITE.teal700 },
+  body: { flex: 1, gap: 2 },
+  name: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: SITE.ink },
+  meta: { fontSize: 12.5, lineHeight: 17, color: SITE.muted },
+  off: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: '#f4f7f6' },
+  offText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: SITE.muted },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

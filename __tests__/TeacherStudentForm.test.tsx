@@ -3,7 +3,7 @@ import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Text, TextInput, TouchableOpacity } from 'react-native';
 import Select from '../src/components/Select';
 import { AppAlert, AppDialog } from '../src/components/AppDialog';
-import PhotoEditor from '../src/components/PhotoEditor';
+import PassportPhoto from '../src/components/PassportPhoto';
 import CroppedPhoto from '../src/components/CroppedPhoto';
 import * as pickers from '../src/utils/filePickers';
 import * as api from '../src/api/teacherStudentApi';
@@ -15,15 +15,21 @@ jest.mock('../src/utils/theme', () => ({
   onThemeChange: () => {},
 }));
 jest.mock('../src/components/VectorIcon', () => () => null);
-jest.mock('../src/components/Header', () => ({ HeaderIconButton: () => null }));
-jest.mock('../src/screens/more/docUi', () => ({ DocHeader: () => null }));
+// Native modules Jest has none of; the photo screens that use them are not tried here.
+jest.mock('react-native-gesture-handler', () => ({}));
+jest.mock('react-native-reanimated', () => ({}));
+// The page's look: its fields are drawn in it, the glow behind them is not.
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('../src/components/statusStrip', () => ({ useStatusStrip: () => {} }));
+jest.mock('react-native-linear-gradient', () => () => null);
+jest.mock('../src/screens/homework/homeworkUi', () => ({}));
 jest.mock('../src/hooks/useLastLoaded', () => ({ useLastLoaded: () => [null, () => {}] }));
 jest.mock('../src/components/AppDialog', () => ({
   AppAlert: { alert: jest.fn() },
   AppDialog: () => null,
 }));
-// The photo editor is stood in for: its props are what the form gives it.
-jest.mock('../src/components/PhotoEditor', () => () => null);
+// The passport-photo editor is stood in for: its props are what the form gives it.
+jest.mock('../src/components/PassportPhoto', () => () => null);
 jest.mock('../src/utils/filePickers', () => ({
   apiErr: (_e: any, fallback: string) => fallback,
   pickImage: jest.fn(),
@@ -322,7 +328,7 @@ describe('TeacherStudentFormScreen — the photo fitted in its circle', () => {
   const square = { x: 0.1, y: 0.2, w: 0.5, h: 0.6 };
   const circle = { x: 0.1, y: 0.25, w: 0.5, h: 0.5 };
   const edit = { crop: square, circle };
-  const cropper = (r: Renderer) => r.root.findByType(PhotoEditor);
+  const cropper = (r: Renderer) => r.root.findByType(PassportPhoto);
   const fromGallery = async (r: Renderer) => {
     const dialog = r.root.findAllByType(AppDialog).find(d => d.props.title === 'Student photo')!;
     await act(async () => dialog.props.actions.find((a: any) => a.text === 'Gallery').onPress());

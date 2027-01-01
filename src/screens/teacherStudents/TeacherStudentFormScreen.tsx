@@ -11,30 +11,29 @@ import {
   View,
 } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
-import { HeaderIconButton } from '../../components/Header';
 import Select from '../../components/Select';
 import { AppAlert, AppDialog } from '../../components/AppDialog';
 import { Skeleton } from '../../components/Skeleton';
 import type { PhotoEdit } from '../../components/PhotoEditor';
 import PassportPhoto from '../../components/PassportPhoto';
 import CroppedPhoto from '../../components/CroppedPhoto';
-import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr, pickImage, takePhoto } from '../../utils/filePickers';
 import { fromApiDate, toApiDate, typeDate } from '../../utils/dayMonthYear';
 import { quietCaps } from '../../utils/quietCaps';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
 import { PickedFile } from '../../api/adminProfileApi';
-import { DocHeader } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SITE, SitePage } from '../more/siteLook';
 import {
   CheckCard,
   FieldPair,
-  FormHeading,
   OutlinedField,
   SaveButton,
   SaveState,
   SkeletonCheck,
   SkeletonField,
 } from './outlinedFormUi';
+import { FormCard, PHOTO, look } from './studentsLook';
 import {
   StudentDetail,
   StudentLookups,
@@ -51,8 +50,9 @@ import {
 
 /**
  * Adding or editing one student of the class a teacher is class teacher of —
- * the admin panel's Students form, field for field, in blocks: the photo, the
- * student, their family, the school's numbers, where they live and the bus.
+ * the admin panel's Students form, field for field, in the website's look, a
+ * card per block: the photo, the student, their family, the school's numbers,
+ * where they live and the bus.
  *
  * The class is not asked for. A class teacher has one, and the student goes
  * into it; the line under the photo says which. A class teacher of two or
@@ -93,9 +93,6 @@ const emptyForm: StudentPayload = {
 // A photo is picked no bigger than this on its longest side (as the profile
 // photo is); the square cut from it is at most 512.
 const PHOTO_SIDE = 1600;
-
-// The photo's circle on the form.
-const PHOTO = 92;
 
 // How long the green "added" stays on the button before the form closes.
 const DONE_HOLD = 750;
@@ -214,11 +211,9 @@ const FormSkeleton = ({ d }: { d: Partial<StudentDetail> }) => {
   const v = (x?: string | null) => (x ?? '').trim();
   const gender = v(d.gender);
   return (
-    <ScrollView contentContainerStyle={s.scroll} scrollEnabled={false} showsVerticalScrollIndicator={false}>
-      <View style={s.photoBlock}>
-        <View style={s.photoRing}>
-          <Skeleton width={PHOTO} height={PHOTO} radius={PHOTO / 2} />
-        </View>
+    <ScrollView contentContainerStyle={look.scroll} scrollEnabled={false} showsVerticalScrollIndicator={false}>
+      <View style={[look.card, s.photoBlock]}>
+        <Skeleton width={PHOTO + 8} height={PHOTO + 8} radius={PHOTO / 2 + 4} />
         <View style={s.photoLinks}>
           <Skeleton width={90} height={11} radius={5} />
         </View>
@@ -229,47 +224,51 @@ const FormSkeleton = ({ d }: { d: Partial<StudentDetail> }) => {
         )}
       </View>
 
-      <FormHeading title="Student" first skeleton />
-      <SkeletonField label="Full Name *" value={v(d.full_name)} />
-      <SkeletonField label="Email *" value={v(d.email)} />
-      <FieldPair>
-        <SkeletonField half label="Mobile *" value={v(d.phone)} />
-        <SkeletonField half label="Date of Birth *" value={fromApiDate(d.dob)} />
-      </FieldPair>
-      <SkeletonField label="Gender *" value={gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : ''} />
+      <FormCard title="Student">
+        <SkeletonField label="Full Name *" value={v(d.full_name)} />
+        <SkeletonField label="Email *" value={v(d.email)} />
+        <FieldPair>
+          <SkeletonField half label="Mobile *" value={v(d.phone)} />
+          <SkeletonField half label="Date of Birth *" value={fromApiDate(d.dob)} />
+        </FieldPair>
+        <SkeletonField label="Gender *" value={gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : ''} />
+      </FormCard>
 
-      <FormHeading title="Family" skeleton />
-      <SkeletonField label="Father’s Name *" value={v(d.father_name)} />
-      <SkeletonField label="Mother’s Name" value={v(d.mother_name)} />
+      <FormCard title="Family">
+        <SkeletonField label="Father’s Name *" value={v(d.father_name)} />
+        <SkeletonField label="Mother’s Name" value={v(d.mother_name)} />
+      </FormCard>
 
-      <FormHeading title="School" skeleton />
-      <SkeletonField label="Date of Admission" value={fromApiDate(d.date_of_admission)} />
-      <FieldPair>
-        <SkeletonField half label="Religion" value={v(d.religion)} />
-        <SkeletonField half label="Aadhaar No." value={v(d.aadhar_no)} />
-      </FieldPair>
-      <FieldPair>
-        <SkeletonField half label="Apaar ID" value={v(d.appar_id)} />
-        <SkeletonField half label="Registration No." value={v(d.registration_number)} />
-      </FieldPair>
+      <FormCard title="School">
+        <SkeletonField label="Date of Admission" value={fromApiDate(d.date_of_admission)} />
+        <FieldPair>
+          <SkeletonField half label="Religion" value={v(d.religion)} />
+          <SkeletonField half label="Aadhaar No." value={v(d.aadhar_no)} />
+        </FieldPair>
+        <FieldPair>
+          <SkeletonField half label="Apaar ID" value={v(d.appar_id)} />
+          <SkeletonField half label="Registration No." value={v(d.registration_number)} />
+        </FieldPair>
+      </FormCard>
 
-      <FormHeading title="Address" skeleton />
-      <FieldPair>
-        <SkeletonField half label="City" value={v(d.city)} />
-        <SkeletonField half label="State" value={v(d.state)} />
-      </FieldPair>
-      <SkeletonField label="Pincode" value={v(d.pincode)} />
-      <SkeletonField label="Local Address" value={v(d.local_address)} multiline />
-      <SkeletonField label="Permanent Address" value={v(d.permanent_address)} multiline />
+      <FormCard title="Address">
+        <FieldPair>
+          <SkeletonField half label="City" value={v(d.city)} />
+          <SkeletonField half label="State" value={v(d.state)} />
+        </FieldPair>
+        <SkeletonField label="Pincode" value={v(d.pincode)} />
+        <SkeletonField label="Local Address" value={v(d.local_address)} multiline />
+        <SkeletonField label="Permanent Address" value={v(d.permanent_address)} multiline />
+      </FormCard>
 
-      <FormHeading title="Transport & Access" skeleton />
-      <SkeletonCheck
-        label="Takes the bus"
-        note={d.transportation_required ? 'Transport fee on the route below' : 'No transport fee'}
-      />
-      {!!d.transportation_required && <SkeletonField label="Route" value={v(d.route_name)} />}
-      <SkeletonCheck label="App login active" note={d.is_active === false ? 'Can’t sign in to the app' : 'Can sign in to the app'} />
-      <View style={s.tail} />
+      <FormCard title="Transport & Access">
+        <SkeletonCheck
+          label="Takes the bus"
+          note={d.transportation_required ? 'Transport fee on the route below' : 'No transport fee'}
+        />
+        {!!d.transportation_required && <SkeletonField label="Route" value={v(d.route_name)} />}
+        <SkeletonCheck label="App login active" note={d.is_active === false ? 'Can’t sign in to the app' : 'Can sign in to the app'} />
+      </FormCard>
     </ScrollView>
   );
 };
@@ -577,10 +576,10 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
 
   if (loading) {
     return (
-      <View style={s.root}>
-        <DocHeader title="Edit Student" onBackPress={() => navigation.goBack()} />
+      <SitePage>
+        <AttendanceHeader title="Edit Student" onBack={() => navigation.goBack()} />
         <FormSkeleton d={openedWith ?? lastHere ?? {}} />
-      </View>
+      </SitePage>
     );
   }
 
@@ -600,34 +599,34 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
       );
 
   return (
-    <View style={s.root}>
-      <DocHeader
+    <SitePage>
+      <AttendanceHeader
         title={editId ? 'Edit Student' : 'Add Student'}
-        onBackPress={() => navigation.goBack()}
-        rightSlot={editId ? <HeaderIconButton icon="trash-outline" onPress={() => setConfirming(true)} /> : undefined}
+        onBack={() => navigation.goBack()}
+        right={editId ? { icon: 'trash-outline', label: 'Remove student', onPress: () => setConfirming(true), size: 18 } : undefined}
       />
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={look.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={s.scroll}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View ref={contentRef} collapsable={false}>
+          <View ref={contentRef} collapsable={false} style={s.cards}>
             {/* The photo, and the class the student goes into */}
-            <View style={s.photoBlock}>
-              <TouchableOpacity activeOpacity={0.8} onPress={() => setAsking(true)} style={s.photoRing}>
+            <View style={[look.card, s.photoBlock]}>
+              <TouchableOpacity activeOpacity={0.85} onPress={() => setAsking(true)} style={look.photoRing}>
                 {shown && crop ? (
-                  <CroppedPhoto uri={shown} crop={crop.circle} size={PHOTO} style={s.photo} />
+                  <CroppedPhoto uri={shown} crop={crop.circle} size={PHOTO} style={look.photo} />
                 ) : shown ? (
-                  <Image source={{ uri: shown }} style={s.photo} />
+                  <Image source={{ uri: shown }} style={look.photo} />
                 ) : (
-                  <View style={[s.photo, s.photoEmpty]}>
-                    <VectorIcon iconSet="Ionicons" iconName="person-outline" size={36} color={theme.colors.textMuted} />
+                  <View style={[look.photo, look.photoEmpty]}>
+                    <VectorIcon iconSet="Ionicons" iconName="person-outline" size={36} color={SITE.teal700} />
                   </View>
                 )}
                 <View style={s.camera}>
-                  <VectorIcon iconSet="Ionicons" iconName="camera" size={14} color={theme.colors.white} />
+                  <VectorIcon iconSet="Ionicons" iconName="camera" size={14} color={SITE.white} />
                 </View>
               </TouchableOpacity>
 
@@ -646,86 +645,86 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
               </View>
               {!!inClass && (
                 <View style={s.classPill}>
-                  <VectorIcon iconSet="Ionicons" iconName="school-outline" size={13} color={theme.colors.textSecondary} />
+                  <VectorIcon iconSet="Ionicons" iconName="school-outline" size={13} color={SITE.teal700} />
                   <Text style={s.classPillText}>{inClass}</Text>
                 </View>
               )}
             </View>
 
-            <FormHeading title="Student" first />
-            <View ref={spot('name')} collapsable={false}>
-              <OutlinedField
-                ref={input('name')}
-                required
-                label="Full Name"
-                value={form.name}
-                onChangeText={(v: string) => set('name', v)}
-                placeholder="As in school records"
-                error={errorOf('name')}
-              />
-            </View>
-            <View ref={spot('email')} collapsable={false}>
-              <OutlinedField
-                ref={input('email')}
-                required
-                label="Email"
-                value={form.email}
-                onChangeText={(v: string) => set('email', v)}
-                placeholder="name@example.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                hint="Their login is emailed here."
-                error={errorOf('email')}
-              />
-            </View>
-            <View ref={spot('mobile')} collapsable={false}>
-              {/* The pair shares one spot: mobile and date of birth are on one line */}
-              <View ref={spot('dob')} collapsable={false}>
-                <FieldPair>
-                  <OutlinedField
-                    ref={input('mobile')}
-                    required
-                    half
-                    label="Mobile"
-                    value={form.mobile}
-                    onChangeText={(v: string) => set('mobile', v)}
-                    placeholder="10 digits"
-                    keyboardType="number-pad"
-                    maxLength={10}
-                    error={errorOf('mobile')}
-                  />
-                  <OutlinedField
-                    ref={input('dob')}
-                    required
-                    half
-                    label="Date of Birth"
-                    value={form.dob}
-                    onChangeText={(v: string) => set('dob', typeDate(v, form.dob))}
-                    placeholder="DD/MM/YYYY"
-                    keyboardType="number-pad"
-                    maxLength={10}
-                    error={errorOf('dob')}
-                  />
-                </FieldPair>
+            <FormCard title="Student">
+              <View ref={spot('name')} collapsable={false}>
+                <OutlinedField
+                  ref={input('name')}
+                  required
+                  label="Full Name"
+                  value={form.name}
+                  onChangeText={(v: string) => set('name', v)}
+                  placeholder="As in school records"
+                  error={errorOf('name')}
+                />
               </View>
-            </View>
-            <View ref={spot('gender')} collapsable={false}>
-              <Select
-                notched
-                required
-                label="Gender"
-                placeholder="Select"
-                value={form.gender || null}
-                options={GENDERS}
-                onChange={v => set('gender', v)}
-                error={errorOf('gender')}
-              />
-            </View>
+              <View ref={spot('email')} collapsable={false}>
+                <OutlinedField
+                  ref={input('email')}
+                  required
+                  label="Email"
+                  value={form.email}
+                  onChangeText={(v: string) => set('email', v)}
+                  placeholder="name@example.com"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  hint="Their login is emailed here."
+                  error={errorOf('email')}
+                />
+              </View>
+              <View ref={spot('mobile')} collapsable={false}>
+                {/* The pair shares one spot: mobile and date of birth are on one line */}
+                <View ref={spot('dob')} collapsable={false}>
+                  <FieldPair>
+                    <OutlinedField
+                      ref={input('mobile')}
+                      required
+                      half
+                      label="Mobile"
+                      value={form.mobile}
+                      onChangeText={(v: string) => set('mobile', v)}
+                      placeholder="10 digits"
+                      keyboardType="number-pad"
+                      maxLength={10}
+                      error={errorOf('mobile')}
+                    />
+                    <OutlinedField
+                      ref={input('dob')}
+                      required
+                      half
+                      label="Date of Birth"
+                      value={form.dob}
+                      onChangeText={(v: string) => set('dob', typeDate(v, form.dob))}
+                      placeholder="DD/MM/YYYY"
+                      keyboardType="number-pad"
+                      maxLength={10}
+                      error={errorOf('dob')}
+                    />
+                  </FieldPair>
+                </View>
+              </View>
+              <View ref={spot('gender')} collapsable={false}>
+                <Select
+                  notched
+                  required
+                  label="Gender"
+                  placeholder="Select"
+                  value={form.gender || null}
+                  options={GENDERS}
+                  onChange={v => set('gender', v)}
+                  error={errorOf('gender')}
+                />
+              </View>
+            </FormCard>
 
             {/* Class teacher of two or more sections: which one the student goes into */}
             {asksSection && (
-              <>
-                <FormHeading title="Class" />
+              <FormCard title="Class">
                 <View ref={spot('section')} collapsable={false}>
                   <Select
                     notched
@@ -741,181 +740,183 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
                     error={errorOf('section')}
                   />
                 </View>
-              </>
+              </FormCard>
             )}
 
-            <FormHeading title="Family" />
-            <View ref={spot('father_name')} collapsable={false}>
-              <OutlinedField
-                ref={input('father_name')}
-                required
-                label="Father’s Name"
-                value={form.father_name}
-                onChangeText={(v: string) => set('father_name', v)}
-                error={errorOf('father_name')}
-              />
-            </View>
-            <View ref={spot('mother_name')} collapsable={false}>
-              <OutlinedField
-                ref={input('mother_name')}
-                label="Mother’s Name"
-                value={form.mother_name}
-                onChangeText={(v: string) => set('mother_name', v)}
-                error={errorOf('mother_name')}
-              />
-            </View>
-
-            <FormHeading title="School" />
-            <View ref={spot('date_of_admission')} collapsable={false}>
-              <OutlinedField
-                ref={input('date_of_admission')}
-                label="Date of Admission"
-                value={form.date_of_admission}
-                onChangeText={(v: string) => set('date_of_admission', typeDate(v, form.date_of_admission ?? ''))}
-                placeholder="DD/MM/YYYY"
-                keyboardType="number-pad"
-                maxLength={10}
-                error={errorOf('date_of_admission')}
-              />
-            </View>
-            <View ref={spot('religion')} collapsable={false}>
-              <View ref={spot('aadhar_no')} collapsable={false}>
-                <FieldPair>
-                  <OutlinedField
-                    ref={input('religion')}
-                    half
-                    label="Religion"
-                    value={form.religion}
-                    onChangeText={(v: string) => set('religion', v)}
-                    error={errorOf('religion')}
-                  />
-                  <OutlinedField
-                    ref={input('aadhar_no')}
-                    half
-                    label="Aadhaar No."
-                    value={form.aadhar_no}
-                    onChangeText={(v: string) => set('aadhar_no', v)}
-                    placeholder="12 digits"
-                    keyboardType="number-pad"
-                    maxLength={12}
-                    error={errorOf('aadhar_no')}
-                  />
-                </FieldPair>
-              </View>
-            </View>
-            <View ref={spot('appar_id')} collapsable={false}>
-              <View ref={spot('registration_number')} collapsable={false}>
-                <FieldPair>
-                  <OutlinedField
-                    ref={input('appar_id')}
-                    half
-                    label="Apaar ID"
-                    value={form.appar_id}
-                    onChangeText={(v: string) => set('appar_id', v)}
-                    error={errorOf('appar_id')}
-                  />
-                  <OutlinedField
-                    ref={input('registration_number')}
-                    half
-                    label="Registration No."
-                    value={form.registration_number}
-                    onChangeText={(v: string) => set('registration_number', v)}
-                    error={errorOf('registration_number')}
-                  />
-                </FieldPair>
-              </View>
-            </View>
-
-            <FormHeading title="Address" />
-            <View ref={spot('city')} collapsable={false}>
-              <View ref={spot('state')} collapsable={false}>
-                <FieldPair>
-                  <OutlinedField
-                    ref={input('city')}
-                    half
-                    label="City"
-                    value={form.city}
-                    onChangeText={(v: string) => set('city', v)}
-                    error={errorOf('city')}
-                  />
-                  <OutlinedField
-                    ref={input('state')}
-                    half
-                    label="State"
-                    value={form.state}
-                    onChangeText={(v: string) => set('state', v)}
-                    error={errorOf('state')}
-                  />
-                </FieldPair>
-              </View>
-            </View>
-            <View ref={spot('pincode')} collapsable={false}>
-              <OutlinedField
-                ref={input('pincode')}
-                label="Pincode"
-                value={form.pincode}
-                onChangeText={(v: string) => set('pincode', v)}
-                placeholder="6 digits"
-                keyboardType="number-pad"
-                maxLength={6}
-                error={errorOf('pincode')}
-              />
-            </View>
-            <View ref={spot('local_address')} collapsable={false}>
-              <OutlinedField
-                ref={input('local_address')}
-                label="Local Address"
-                value={form.local_address}
-                onChangeText={(v: string) => set('local_address', v)}
-                multiline
-                error={errorOf('local_address')}
-              />
-            </View>
-            <View ref={spot('permanent_address')} collapsable={false}>
-              <OutlinedField
-                ref={input('permanent_address')}
-                label="Permanent Address"
-                value={form.permanent_address}
-                onChangeText={(v: string) => set('permanent_address', v)}
-                multiline
-                error={errorOf('permanent_address')}
-              />
-            </View>
-
-            <FormHeading title="Transport & Access" />
-            <CheckCard
-              icon="bus-outline"
-              label="Takes the bus"
-              note={form.transportation_required ? 'Transport fee on the route below' : 'No transport fee'}
-              value={!!form.transportation_required}
-              onValueChange={(v: boolean) => {
-                set('transportation_required', v);
-                if (!v) setWrong(w => (w?.field === 'route_id' ? null : w));
-              }}
-            />
-            {form.transportation_required && (
-              <View ref={spot('route_id')} collapsable={false}>
-                <Select
-                  notched
+            <FormCard title="Family">
+              <View ref={spot('father_name')} collapsable={false}>
+                <OutlinedField
+                  ref={input('father_name')}
                   required
-                  label="Route"
-                  placeholder="Select route"
-                  value={form.route_id ?? null}
-                  options={(lookups?.routes ?? []).map(rt => ({ label: rt.route_name, value: rt.id }))}
-                  onChange={v => set('route_id', Number(v))}
-                  error={errorOf('route_id')}
+                  label="Father’s Name"
+                  value={form.father_name}
+                  onChangeText={(v: string) => set('father_name', v)}
+                  error={errorOf('father_name')}
                 />
               </View>
-            )}
-            <CheckCard
-              icon="phone-portrait-outline"
-              label="App login active"
-              note={form.is_active ? 'Can sign in to the app' : 'Can’t sign in to the app'}
-              value={!!form.is_active}
-              onValueChange={(v: boolean) => set('is_active', v)}
-            />
+              <View ref={spot('mother_name')} collapsable={false}>
+                <OutlinedField
+                  ref={input('mother_name')}
+                  label="Mother’s Name"
+                  value={form.mother_name}
+                  onChangeText={(v: string) => set('mother_name', v)}
+                  error={errorOf('mother_name')}
+                />
+              </View>
+            </FormCard>
 
-            <View style={s.tail} />
+            <FormCard title="School">
+              <View ref={spot('date_of_admission')} collapsable={false}>
+                <OutlinedField
+                  ref={input('date_of_admission')}
+                  label="Date of Admission"
+                  value={form.date_of_admission}
+                  onChangeText={(v: string) => set('date_of_admission', typeDate(v, form.date_of_admission ?? ''))}
+                  placeholder="DD/MM/YYYY"
+                  keyboardType="number-pad"
+                  maxLength={10}
+                  error={errorOf('date_of_admission')}
+                />
+              </View>
+              <View ref={spot('religion')} collapsable={false}>
+                <View ref={spot('aadhar_no')} collapsable={false}>
+                  <FieldPair>
+                    <OutlinedField
+                      ref={input('religion')}
+                      half
+                      label="Religion"
+                      value={form.religion}
+                      onChangeText={(v: string) => set('religion', v)}
+                      error={errorOf('religion')}
+                    />
+                    <OutlinedField
+                      ref={input('aadhar_no')}
+                      half
+                      label="Aadhaar No."
+                      value={form.aadhar_no}
+                      onChangeText={(v: string) => set('aadhar_no', v)}
+                      placeholder="12 digits"
+                      keyboardType="number-pad"
+                      maxLength={12}
+                      error={errorOf('aadhar_no')}
+                    />
+                  </FieldPair>
+                </View>
+              </View>
+              <View ref={spot('appar_id')} collapsable={false}>
+                <View ref={spot('registration_number')} collapsable={false}>
+                  <FieldPair>
+                    <OutlinedField
+                      ref={input('appar_id')}
+                      half
+                      label="Apaar ID"
+                      value={form.appar_id}
+                      onChangeText={(v: string) => set('appar_id', v)}
+                      error={errorOf('appar_id')}
+                    />
+                    <OutlinedField
+                      ref={input('registration_number')}
+                      half
+                      label="Registration No."
+                      value={form.registration_number}
+                      onChangeText={(v: string) => set('registration_number', v)}
+                      error={errorOf('registration_number')}
+                    />
+                  </FieldPair>
+                </View>
+              </View>
+            </FormCard>
+
+            <FormCard title="Address">
+              <View ref={spot('city')} collapsable={false}>
+                <View ref={spot('state')} collapsable={false}>
+                  <FieldPair>
+                    <OutlinedField
+                      ref={input('city')}
+                      half
+                      label="City"
+                      value={form.city}
+                      onChangeText={(v: string) => set('city', v)}
+                      error={errorOf('city')}
+                    />
+                    <OutlinedField
+                      ref={input('state')}
+                      half
+                      label="State"
+                      value={form.state}
+                      onChangeText={(v: string) => set('state', v)}
+                      error={errorOf('state')}
+                    />
+                  </FieldPair>
+                </View>
+              </View>
+              <View ref={spot('pincode')} collapsable={false}>
+                <OutlinedField
+                  ref={input('pincode')}
+                  label="Pincode"
+                  value={form.pincode}
+                  onChangeText={(v: string) => set('pincode', v)}
+                  placeholder="6 digits"
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  error={errorOf('pincode')}
+                />
+              </View>
+              <View ref={spot('local_address')} collapsable={false}>
+                <OutlinedField
+                  ref={input('local_address')}
+                  label="Local Address"
+                  value={form.local_address}
+                  onChangeText={(v: string) => set('local_address', v)}
+                  multiline
+                  error={errorOf('local_address')}
+                />
+              </View>
+              <View ref={spot('permanent_address')} collapsable={false}>
+                <OutlinedField
+                  ref={input('permanent_address')}
+                  label="Permanent Address"
+                  value={form.permanent_address}
+                  onChangeText={(v: string) => set('permanent_address', v)}
+                  multiline
+                  error={errorOf('permanent_address')}
+                />
+              </View>
+            </FormCard>
+
+            <FormCard title="Transport & Access">
+              <CheckCard
+                icon="bus-outline"
+                label="Takes the bus"
+                note={form.transportation_required ? 'Transport fee on the route below' : 'No transport fee'}
+                value={!!form.transportation_required}
+                onValueChange={(v: boolean) => {
+                  set('transportation_required', v);
+                  if (!v) setWrong(w => (w?.field === 'route_id' ? null : w));
+                }}
+              />
+              {form.transportation_required && (
+                <View ref={spot('route_id')} collapsable={false}>
+                  <Select
+                    notched
+                    required
+                    label="Route"
+                    placeholder="Select route"
+                    value={form.route_id ?? null}
+                    options={(lookups?.routes ?? []).map(rt => ({ label: rt.route_name, value: rt.id }))}
+                    onChange={v => set('route_id', Number(v))}
+                    error={errorOf('route_id')}
+                  />
+                </View>
+              )}
+              <CheckCard
+                icon="phone-portrait-outline"
+                label="App login active"
+                note={form.is_active ? 'Can sign in to the app' : 'Can’t sign in to the app'}
+                value={!!form.is_active}
+                onValueChange={(v: boolean) => set('is_active', v)}
+              />
+            </FormCard>
           </View>
         </ScrollView>
 
@@ -957,29 +958,18 @@ const TeacherStudentFormScreen = ({ navigation, route }: any) => {
         ]}
         onRequestClose={() => setConfirming(false)}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default TeacherStudentFormScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  flex: { flex: 1 },
-  scroll: { paddingHorizontal: 20, paddingTop: 8 },
-  tail: { height: 24 },
+const s = StyleSheet.create({
+  scroll: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24 },
+  cards: { gap: 14 },
 
   // Photo, and the class it belongs to
-  photoBlock: { alignItems: 'center', paddingTop: 16, paddingBottom: 4 },
-  // A soft ring a few points out from the photo.
-  photoRing: {
-    padding: 4,
-    borderRadius: PHOTO / 2 + 6,
-    borderWidth: 1.5,
-    borderColor: theme.colors.primary + '33',
-  },
-  photo: { width: PHOTO, height: PHOTO, borderRadius: PHOTO / 2, overflow: 'hidden', backgroundColor: theme.colors.background },
-  photoEmpty: { alignItems: 'center', justifyContent: 'center' },
+  photoBlock: { alignItems: 'center', paddingHorizontal: 18, paddingTop: 20, paddingBottom: 18 },
   camera: {
     position: 'absolute',
     right: 0,
@@ -987,15 +977,15 @@ const __mk_s = () => StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: SITE.teal,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2.5,
-    borderColor: theme.colors.card,
+    borderWidth: 2,
+    borderColor: SITE.white,
   },
   photoLinks: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, minHeight: 18 },
-  photoText: { fontSize: 13, fontWeight: '600', color: theme.colors.primary },
-  photoDot: { fontSize: 13, color: theme.colors.textMuted },
+  photoText: { fontSize: 13, fontWeight: '600', color: SITE.teal700 },
+  photoDot: { fontSize: 13, color: SITE.hint },
   classPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1004,23 +994,19 @@ const __mk_s = () => StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: theme.colors.background,
+    backgroundColor: SITE.teal50,
   },
-  classPillText: { fontSize: 12, fontWeight: '500', color: theme.colors.textSecondary },
+  classPillText: { fontSize: 12, fontWeight: '600', color: SITE.teal700 },
   skPill: { marginTop: 10 },
 
   // Save, at the foot
   // (The app's root keeps clear of the phone's own bar below, so no inset here.)
   footer: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
+    borderTopWidth: 1,
+    borderTopColor: SITE.edge,
+    backgroundColor: SITE.white,
   },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

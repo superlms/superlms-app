@@ -1,25 +1,26 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { HeaderIconButton } from '../../components/Header';
-import CroppedPhoto from '../../components/CroppedPhoto';
 import AppRefreshControl from '../../components/AppRefreshControl';
-import { Skeleton, SkeletonText } from '../../components/Skeleton';
 import { AppAlert } from '../../components/AppDialog';
 import { useRefresh } from '../../hooks/useRefresh';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
-import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr } from '../../utils/filePickers';
 import { fromApiDate } from '../../utils/dayMonthYear';
-import { DocHeader, DocError } from '../more/docUi';
+import { quietCaps } from '../../utils/quietCaps';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { SitePage } from '../more/siteLook';
+import { FieldCard, type Field } from '../profile/teacherProfileLook';
+import { SubjectsError } from '../subjects/SubjectsScreen';
 import { StudentDetail, StudentRow, getStudent } from '../../api/teacherStudentApi';
 import StudentPhotoModal from './StudentPhotoModal';
+import { StudentHead, look } from './studentsLook';
 
 /**
  * One of a class teacher's students, laid out as the teacher's own Profile is:
- * the photo, the name and the email in the middle, then a line for each thing
- * the school keeps about them — label on the left, value from the middle. A
- * field with nothing in it is left out.
+ * the photo, the name and the class in one card, then a card per section of
+ * what the school keeps about them. A field with nothing in it is left out,
+ * and so is a section with none filled.
  *
  * Edit in the header opens the student's form (where they can also be
  * removed); saved, it comes back here showing what was saved. The photo,
@@ -40,59 +41,67 @@ const dayMonthYear = (v?: string | null) => fromApiDate(v) || val(v);
 
 const capitalize = (v?: string | null) => (val(v) ? val(v).charAt(0).toUpperCase() + val(v).slice(1) : '');
 
-// Every field, in page order: their numbers at school, then who they are and
-// their family, then where they live and the bus.
-const rowsOf = (d: StudentDetail): [string, string][] =>
-  (
-    [
-      ['Admission No', val(d.admission_no)],
-      ['Roll No', val(d.roll_no)],
-      ['Class', val(d.class)],
-      ['Section', val(d.section)],
-      ['Mobile', val(d.phone)],
-      ['DOB', dayMonthYear(d.dob)],
-      ['Gender', capitalize(d.gender)],
-      ['Father’s Name', val(d.father_name)],
-      ['Mother’s Name', val(d.mother_name)],
-      ['Religion', val(d.religion)],
-      ['Aadhaar No', val(d.aadhar_no)],
-      ['Date of Admission', dayMonthYear(d.date_of_admission)],
-      ['Registration No', val(d.registration_number)],
-      ['Apaar ID', val(d.appar_id)],
-      ['Board', val(d.board)],
-      ['Address', val(d.local_address)],
-      ['Permanent Address', val(d.permanent_address) === val(d.local_address) ? '' : val(d.permanent_address)],
-      ['City', val(d.city)],
-      ['State', val(d.state)],
-      ['Pincode', val(d.pincode)],
-      ['Transport', d.transportation_required ? val(d.route_name) || 'Yes' : ''],
-      ['App login', d.is_active ? 'Active' : 'Inactive'],
-    ] as [string, string][]
-  ).filter(([, v]) => v !== '');
+// "Class 6 · Section A", for under the name.
+const classLine = (d: StudentDetail) => [quietCaps(val(d.class)), quietCaps(val(d.section))].filter(Boolean).join(' · ');
 
-const InfoRow = ({
-  label,
-  value,
-  last,
-  skeleton,
-}: {
-  label: string;
-  value: string;
-  last?: boolean;
-  skeleton?: boolean;
-}) => {
-  const T = skeleton ? SkeletonText : Text;
-  return (
-    <View style={[s.infoRow, !last && s.infoRowBorder]}>
-      <View style={s.infoLabelCol}>
-        <T style={s.infoLabel}>{label}</T>
-      </View>
-      <View style={s.infoValueCol}>
-        <T style={s.infoValue}>{value}</T>
-      </View>
-    </View>
-  );
-};
+// Every field, in page order: their numbers at school, then who they are and
+// their family, then where they live, the bus and the app. Short ones that
+// follow each other share a line.
+const sectionsOf = (d: StudentDetail): { title: string; fields: Field[] }[] =>
+  [
+    {
+      title: 'School',
+      fields: [
+        { label: 'Admission No', icon: 'card-outline', value: val(d.admission_no), half: true },
+        { label: 'Roll No', icon: 'list-outline', value: val(d.roll_no), half: true },
+        { label: 'Class', icon: 'school-outline', value: val(d.class), half: true },
+        { label: 'Section', icon: 'albums-outline', value: val(d.section), half: true },
+        { label: 'Date of Admission', icon: 'calendar-outline', value: dayMonthYear(d.date_of_admission), half: true },
+        { label: 'Board', icon: 'ribbon-outline', value: val(d.board), half: true },
+        { label: 'Registration No', icon: 'document-text-outline', value: val(d.registration_number) },
+        { label: 'Apaar ID', icon: 'finger-print-outline', value: val(d.appar_id) },
+      ],
+    },
+    {
+      title: 'Personal',
+      fields: [
+        { label: 'Email', icon: 'mail-outline', value: val(d.email) },
+        { label: 'Mobile', icon: 'call-outline', value: val(d.phone) },
+        { label: 'DOB', icon: 'calendar-outline', value: dayMonthYear(d.dob), half: true },
+        { label: 'Gender', icon: 'male-female-outline', value: capitalize(d.gender), half: true },
+        { label: 'Religion', icon: 'flower-outline', value: val(d.religion) },
+        { label: 'Aadhaar No', icon: 'id-card-outline', value: val(d.aadhar_no) },
+      ],
+    },
+    {
+      title: 'Family',
+      fields: [
+        { label: 'Father’s Name', icon: 'person-outline', value: val(d.father_name) },
+        { label: 'Mother’s Name', icon: 'person-outline', value: val(d.mother_name) },
+      ],
+    },
+    {
+      title: 'Address',
+      fields: [
+        { label: 'Address', icon: 'home-outline', value: val(d.local_address) },
+        {
+          label: 'Permanent Address',
+          icon: 'home-outline',
+          value: val(d.permanent_address) === val(d.local_address) ? '' : val(d.permanent_address),
+        },
+        { label: 'City', icon: 'location-outline', value: val(d.city), half: true },
+        { label: 'State', icon: 'map-outline', value: val(d.state), half: true },
+        { label: 'Pincode', icon: 'navigate-outline', value: val(d.pincode) },
+      ],
+    },
+    {
+      title: 'Transport & Access',
+      fields: [
+        { label: 'Transport', icon: 'bus-outline', value: d.transportation_required ? val(d.route_name) || 'Yes' : '' },
+        { label: 'App login', icon: 'phone-portrait-outline', value: d.is_active ? 'Active' : 'Inactive' },
+      ],
+    },
+  ].map(sec => ({ ...sec, fields: sec.fields.filter(f => f.value !== '') }));
 
 // A student never opened on this phone: an ordinary one, with what the list
 // already said about them (name, class, numbers) in its place.
@@ -163,93 +172,67 @@ const TeacherStudentDetailScreen = ({ navigation, route }: any) => {
 
   const edit = () => navigation.navigate('TeacherStudentForm', { id, classes, row: d ?? row });
 
-  if (error && !d) {
-    return (
-      <DocError
-        title="Student"
-        message={error}
-        onRetry={() => {
-          setError(null);
-          load();
-        }}
-      />
-    );
-  }
-
   const header = (
-    <DocHeader
+    <AttendanceHeader
       title="Student"
-      onBackPress={() => navigation.goBack()}
-      rightSlot={d ? <HeaderIconButton icon="create-outline" onPress={edit} /> : undefined}
+      onBack={() => navigation.goBack()}
+      right={d ? { icon: 'create-outline', label: 'Edit student', onPress: edit, size: 19 } : undefined}
     />
   );
+
+  if (error && !d) {
+    return (
+      <SitePage>
+        {header}
+        <SubjectsError
+          message={error}
+          onRetry={() => {
+            setError(null);
+            load();
+          }}
+        />
+      </SitePage>
+    );
+  }
 
   if (!d) {
     // The page drawn as a skeleton from this student: what was shown the last
     // time they were opened here, else what the list said about them.
     const kept = last ?? sampleOf(row);
-    const keptRows = rowsOf(kept);
     return (
-      <View style={s.root}>
+      <SitePage>
         {header}
-        <ScrollView scrollEnabled={false} contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-          <View style={s.head}>
-            <Skeleton width={96} height={96} radius={48} />
-            <View style={s.skName}>
-              <SkeletonText style={s.name}>{val(kept.full_name) || 'Student'}</SkeletonText>
-            </View>
-            {!!val(kept.email) && (
-              <View style={s.skName}>
-                <SkeletonText style={s.email}>{val(kept.email)}</SkeletonText>
-              </View>
-            )}
-          </View>
-          <View style={s.divider} />
-          <View style={s.body}>
-            {keptRows.map(([label, value], i) => (
-              <InfoRow key={label} label={label} value={value} last={i === keptRows.length - 1} skeleton />
-            ))}
-          </View>
+        <ScrollView scrollEnabled={false} contentContainerStyle={look.scroll} showsVerticalScrollIndicator={false}>
+          <StudentHead name={val(kept.full_name) || 'Student'} line={classLine(kept)} skeleton />
+          {sectionsOf(kept).map(sec => (
+            <FieldCard key={sec.title} title={sec.title} fields={sec.fields} skeleton />
+          ))}
         </ScrollView>
-      </View>
+      </SitePage>
     );
   }
 
-  const rows = rowsOf(d);
   const circle = d.photo_circle && d.photo_circle.w > 0 && d.photo_circle.h > 0 ? d.photo_circle : null;
 
   return (
-    <View style={s.root}>
+    <SitePage>
       {header}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={s.scroll}
+        contentContainerStyle={look.scroll}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {/* Photo (tap to see it large), name, email — centred */}
-        <View style={s.head}>
-          <TouchableOpacity activeOpacity={0.8} onPress={() => setViewing(true)} disabled={!d.image}>
-            {d.image && circle ? (
-              <CroppedPhoto uri={d.image} crop={circle} size={96} style={s.avatar} />
-            ) : d.image ? (
-              <Image source={{ uri: d.image }} style={s.avatar} />
-            ) : (
-              <View style={[s.avatar, s.avatarFallback]}>
-                <Text style={s.avatarInitial}>{(d.full_name?.charAt(0) ?? 'S').toUpperCase()}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-          <Text style={s.name}>{val(d.full_name) || 'Student'}</Text>
-          {!!val(d.email) && <Text style={s.email}>{val(d.email)}</Text>}
-        </View>
-
-        <View style={s.divider} />
-
-        <View style={s.body}>
-          {rows.map(([label, value], i) => (
-            <InfoRow key={label} label={label} value={value} last={i === rows.length - 1} />
-          ))}
-        </View>
+        {/* The photo, tapped, opens large */}
+        <StudentHead
+          name={val(d.full_name) || 'Student'}
+          line={classLine(d)}
+          image={d.image}
+          circle={circle}
+          onPhotoPress={() => setViewing(true)}
+        />
+        {sectionsOf(d).map(sec => (
+          <FieldCard key={sec.title} title={sec.title} fields={sec.fields} />
+        ))}
       </ScrollView>
 
       <StudentPhotoModal
@@ -258,49 +241,8 @@ const TeacherStudentDetailScreen = ({ navigation, route }: any) => {
         onSaved={(_, image) => setD(prev => (prev ? { ...prev, image, photo_circle: null } : prev))}
         onCircleSaved={(_, photo_circle) => setD(prev => (prev ? { ...prev, photo_circle } : prev))}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default TeacherStudentDetailScreen;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  scroll: { paddingBottom: 40 },
-  // A centred line of the skeleton's head: the bar sits in the middle.
-  skName: { alignSelf: 'stretch', alignItems: 'center' },
-
-  // Head — as the teacher's Profile
-  head: { alignItems: 'center', paddingTop: 28, paddingBottom: 24, paddingHorizontal: 20 },
-  avatar: { width: 96, height: 96, borderRadius: 48, resizeMode: 'cover', overflow: 'hidden' },
-  avatarFallback: {
-    backgroundColor: theme.colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: { fontSize: 36, fontWeight: '600', color: theme.colors.textSecondary },
-  name: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: theme.colors.textPrimary,
-    textAlign: 'center',
-    marginTop: 14,
-  },
-  email: { fontSize: 13, color: theme.colors.textMuted, marginTop: 4, textAlign: 'center' },
-
-  divider: { height: 1, backgroundColor: theme.colors.divider },
-
-  body: { paddingHorizontal: 20, paddingTop: 4 },
-
-  // Label in the left half, value from the middle — as the teacher's Profile.
-  infoRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 14 },
-  infoRowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  infoLabelCol: { width: '50%', paddingRight: 12 },
-  infoValueCol: { flex: 1 },
-  infoLabel: { fontSize: 14, color: theme.colors.textSecondary },
-  infoValue: { fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

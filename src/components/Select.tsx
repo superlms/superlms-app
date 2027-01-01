@@ -13,6 +13,7 @@ import { POP, POP_COLORS } from './popLook';
 import { theme, onThemeChange } from '../utils/theme';
 import VectorIcon from './VectorIcon';
 import { OptionRow } from './OptionRow';
+import { SITE, useSiteLook } from '../screens/more/siteLook';
 
 export interface SelectOption {
   label: string;
@@ -57,6 +58,9 @@ const Select = ({
   usePopBlur(open);
   const selected = options.find(o => o.value === value);
   const wrong = notched && !!error;
+  // A notched box on a page in the website's look: a pill, as the fields around it.
+  const web = useSiteLook() && !!notched;
+  const on = web && (open || !!selected);
 
   return (
     <View style={notched ? styles.notchedWrap : styles.wrap}>
@@ -68,26 +72,39 @@ const Select = ({
           notched && styles.boxNotched,
           (markChosen && !!selected) || (notched && open) ? styles.boxChosen : null,
           wrong && styles.boxError,
+          web && look.box,
+          on && look.boxOn,
+          web && wrong && look.boxError,
           disabled && styles.boxDisabled,
         ]}
         activeOpacity={0.7}
         disabled={disabled}
         onPress={() => setOpen(true)}
       >
-        <Text style={[styles.value, notched && styles.valueNotched, !selected && styles.placeholder]} numberOfLines={1}>
+        <Text style={[styles.value, notched && styles.valueNotched, !selected && styles.placeholder, web && look.value, web && !selected && look.placeholder]} numberOfLines={1}>
           {selected ? selected.label : placeholder}
         </Text>
-        <VectorIcon iconSet="Ionicons" iconName="chevron-down" size={notched ? 16 : 18} color={theme.colors.textMuted} />
+        <VectorIcon iconSet="Ionicons" iconName="chevron-down" size={notched ? 16 : 18} color={web ? (selected ? SITE.teal700 : SITE.hint) : theme.colors.textMuted} />
       </TouchableOpacity>
       {!!label && notched && (
-        <View style={styles.notchLabelWrap} pointerEvents="none">
-          <Text style={[styles.notchLabel, open && styles.notchLabelOpen, wrong && styles.notchLabelError]} numberOfLines={1}>
+        <View style={[styles.notchLabelWrap, web && look.labelWrap]} pointerEvents="none">
+          <Text
+            style={[
+              styles.notchLabel,
+              open && styles.notchLabelOpen,
+              wrong && styles.notchLabelError,
+              web && look.label,
+              on && look.labelOn,
+              web && wrong && look.labelError,
+            ]}
+            numberOfLines={1}
+          >
             {label}
             {required && <Text style={styles.star}> *</Text>}
           </Text>
         </View>
       )}
-      {wrong && <Text style={styles.error}>{error}</Text>}
+      {wrong && <Text style={[styles.error, web && look.error]}>{error}</Text>}
 
       {/* The choices, on the app's centred card: the name, a line, then the rows */}
       <Modal transparent visible={open} animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(false)}>
@@ -187,4 +204,18 @@ const __mk_styles = () =>
 let styles = __mk_styles();
 onThemeChange(() => {
   styles = __mk_styles();
+});
+
+// The website's look for a notched box, over the styles above.
+const look = StyleSheet.create({
+  box: { minHeight: 50, paddingHorizontal: 16, borderWidth: 1.5, borderRadius: 25, borderColor: SITE.line, backgroundColor: SITE.white },
+  boxOn: { borderColor: SITE.teal },
+  boxError: { borderColor: SITE.red },
+  value: { fontSize: 14.5, color: SITE.ink },
+  placeholder: { color: SITE.hint },
+  labelWrap: { left: 12, right: 12 },
+  label: { backgroundColor: SITE.white, fontWeight: '600', color: SITE.label },
+  labelOn: { color: SITE.teal700 },
+  labelError: { color: SITE.red },
+  error: { marginLeft: 17, color: SITE.red },
 });
