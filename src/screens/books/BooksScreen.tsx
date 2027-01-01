@@ -7,7 +7,7 @@ import { AnalyticsTabs } from '../analytics/analyticsLook';
 import { AttendanceHeader } from '../attendance/attendanceLook';
 import { DocNoData } from '../more/docUi';
 import { SitePage } from '../more/siteLook';
-import { SubjectsError, subjectStyles as look } from '../subjects/SubjectsScreen';
+import { SubjectsError, subjectStyles as look, useCardsInRow, useCardWidth } from '../subjects/SubjectsScreen';
 import BookCard, { BookCardSkeleton } from './BookCard';
 import { resolveFileUrl } from './bookData';
 import { getAllBooks, type ApiBook } from '../../api/booksApi';
@@ -16,7 +16,7 @@ import { AppAlert } from '../../components/AppDialog';
 
 /**
  * A student's and a teacher's books, in the website's look as Subjects is: a
- * card per book, and for a teacher of more than one subject a row of subjects
+ * card per book, two in a row, and for a teacher of more than one subject a row of subjects
  * over them.
  */
 
@@ -115,6 +115,8 @@ const BooksScreen = ({ navigation, route }: any) => {
   );
 
   const isTeacher = role === 'teacher';
+  const inRow = useCardsInRow();
+  const cardWidth = useCardWidth();
 
   const content = () => {
     if (loading) {
@@ -127,9 +129,9 @@ const BooksScreen = ({ navigation, route }: any) => {
               ))}
             </View>
           )}
-          <View style={s.list}>
+          <View style={[s.list, look.grid]}>
             {[0, 1, 2, 3, 4, 5].map(i => (
-              <BookCardSkeleton key={i} showClass={isTeacher} />
+              <BookCardSkeleton key={i} width={cardWidth} showClass={isTeacher} />
             ))}
           </View>
         </>
@@ -154,12 +156,18 @@ const BooksScreen = ({ navigation, route }: any) => {
         )}
 
         <FlatList
+          // The number in a row cannot change on a list already drawn.
+          key={inRow}
+          numColumns={inRow}
+          columnWrapperStyle={s.row}
           data={filtered}
           keyExtractor={item => String(item.id)}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[s.list, filtered.length === 0 && look.scrollEmpty]}
           refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          renderItem={({ item }) => <BookCard item={item} showClass={isTeacher} onViewPress={openBook} />}
+          renderItem={({ item }) => (
+            <BookCard item={item} width={cardWidth} showClass={isTeacher} onViewPress={openBook} />
+          )}
           ListEmptyComponent={
             <DocNoData
               icon="book-outline"
@@ -189,5 +197,6 @@ export default BooksScreen;
 
 const s = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32, gap: 12 },
+  row: { gap: 12 },
   skTabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 },
 });

@@ -9,17 +9,18 @@ import type { ApiBook } from '../../api/booksApi';
 
 interface Props {
   item: ApiBook;
+  width: number;
   showClass?: boolean; // a teacher's cards say the class and section
   onViewPress: (book: ApiBook) => void;
 }
 
 /**
- * One book in its own white card, as a subject is on Subjects: its subject's
- * icon in front, then the title, and under it the subject's name exactly as the
- * school saved it — and for a teacher the class it is for. Every card opens: the
+ * One book as a subject's card is on Subjects: its subject's icon on top, then
+ * the title, and at the foot the subject's name exactly as the school saved it —
+ * for a teacher the class under it — with the arrow. Every card opens: the
  * book's PDF, or a popup saying none has been added yet.
  */
-const BookCard = ({ item, showClass, onViewPress }: Props) => {
+const BookCard = ({ item, width, showClass, onViewPress }: Props) => {
   const subject = item.subject?.name || null;
   const classLine =
     showClass && item.standard?.name
@@ -28,43 +29,46 @@ const BookCard = ({ item, showClass, onViewPress }: Props) => {
 
   return (
     <TouchableOpacity
-      style={[look.card, s.row]}
+      style={[look.card, look.subject, { width }]}
       onPress={() => onViewPress(item)}
       activeOpacity={0.75}
       accessibilityRole="button"
       accessibilityLabel={[item.title, subject, classLine].filter(Boolean).join(', ')}
     >
       <SubjectIcon image={item.subject?.image} size={42} />
-
-      <View style={s.body}>
-        <Text style={look.name} numberOfLines={2}>
-          {item.title}
-        </Text>
-        {!!subject && (
-          <Text style={s.subject} numberOfLines={1}>
-            {subject}
-          </Text>
-        )}
-        {!!classLine && (
-          <Text style={look.meta} numberOfLines={1}>
-            {classLine}
-          </Text>
-        )}
+      <Text style={look.name} numberOfLines={2}>
+        {item.title}
+      </Text>
+      {/* At the bottom, so those of a row line up. */}
+      <View style={look.barBox}>
+        <View style={s.foot}>
+          <View style={look.fill}>
+            {!!subject && (
+              <Text style={s.subject} numberOfLines={1}>
+                {subject}
+              </Text>
+            )}
+            {!!classLine && (
+              <Text style={look.meta} numberOfLines={1}>
+                {classLine}
+              </Text>
+            )}
+          </View>
+          <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={16} color={SITE.hint} />
+        </View>
       </View>
-
-      <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={16} color={SITE.hint} />
     </TouchableOpacity>
   );
 };
 
 /** The card while the books load. */
-export const BookCardSkeleton = ({ showClass }: { showClass?: boolean }) => (
-  <View style={[look.card, s.row]}>
+export const BookCardSkeleton = ({ width, showClass }: { width: number; showClass?: boolean }) => (
+  <View style={[look.card, look.subject, { width }]}>
     <Skeleton width={42} height={42} radius={9} />
-    <View style={[s.body, s.skBody]}>
-      <Skeleton width="75%" height={16} />
-      <Skeleton width="40%" height={13} />
-      {showClass && <Skeleton width="30%" height={12} />}
+    <Skeleton width="80%" height={16} />
+    <View style={s.skFoot}>
+      <Skeleton width="55%" height={13} />
+      {showClass && <Skeleton width="35%" height={12} />}
     </View>
   </View>
 );
@@ -72,8 +76,7 @@ export const BookCardSkeleton = ({ showClass }: { showClass?: boolean }) => (
 export default BookCard;
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
-  body: { flex: 1, gap: 2 },
-  skBody: { gap: 8 },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  skFoot: { gap: 6 },
   subject: { fontSize: 13.5, lineHeight: 18, fontWeight: '500', color: SITE.text },
 });
