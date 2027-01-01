@@ -122,7 +122,7 @@ const TeacherHomeworkScreen = ({ navigation }: any) => {
       ? navigation.navigate('AddHomework', { homework: hw })
       : AppAlert.alert('Editing has closed', 'Homework can only be edited on the day it was set.');
 
-  // A card held for two seconds.
+  // A card held for a second.
   const askChange = (hw: HomeworkItem) =>
     AppAlert.alert(
       hw.title,

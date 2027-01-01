@@ -21,7 +21,7 @@ import { Glyph, Words, dayKey, dayTitle, openFile, recentDays, todayKey } from '
 
 const ROW_LINE = '#edf2f0';
 // How long a teacher holds a card for its edit and delete.
-const HOLD_MS = 2000;
+const HOLD_MS = 1000;
 
 // ── Days ─────────────────────────────────────────────────────────────────────
 // The chosen day is filled teal; today, when it is not the chosen one, is ringed.
@@ -120,7 +120,7 @@ export const HomeworkSection = ({ title, skeleton }: { title: string; skeleton?:
 //  ─────────────────────────────────────────────────────────────
 //                                                 [ ✓ Mark complete ]
 // Its file is a small icon under the time. A teacher's has nothing at its foot:
-// holding the card for two seconds asks whether to edit or delete it.
+// holding the card for a second asks whether to edit or delete it.
 export const HomeworkCard = ({
   hw,
   who,
@@ -139,7 +139,7 @@ export const HomeworkCard = ({
   done?: boolean;
   /** At the foot, on the right. */
   actions?: React.ReactNode;
-  /** The card held for two seconds. */
+  /** The card held for a second. */
   onHold?: () => void;
   onPreviewImage: (url: string) => void;
   skeleton?: boolean;

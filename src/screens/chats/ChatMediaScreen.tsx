@@ -164,8 +164,8 @@ export default ChatMediaScreen;
 
 const __mk_s = () => StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.card },
-  // Photos on black, under the app's own header
-  stage: { flex: 1, backgroundColor: '#000', overflow: 'hidden' },
+  // Photos on white, as every preview of the app, under its own header
+  stage: { flex: 1, backgroundColor: theme.colors.white, overflow: 'hidden' },
   fill: { flex: 1, width: '100%' },
 
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 },

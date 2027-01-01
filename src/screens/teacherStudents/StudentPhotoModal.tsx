@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import VectorIcon from '../../components/VectorIcon';
+import { POP_COLORS } from '../../components/popLook';
 import { AppAlert } from '../../components/AppDialog';
 import type { PhotoEdit } from '../../components/PhotoEditor';
 import { PassportPhotoView } from '../../components/PassportPhoto';
@@ -100,7 +101,7 @@ const StudentPhotoModal = ({
             </Text>
             {!!image && (
               <TouchableOpacity style={s.btn} onPress={() => setCropping(true)} hitSlop={8} activeOpacity={0.7}>
-                <VectorIcon iconSet="Ionicons" iconName="crop-outline" size={20} color="#fff" />
+                <VectorIcon iconSet="Ionicons" iconName="crop-outline" size={20} color={POP_COLORS.ink} />
               </TouchableOpacity>
             )}
             {!!image && (
@@ -111,11 +112,11 @@ const StudentPhotoModal = ({
                 activeOpacity={0.7}
                 accessibilityLabel="Profile photo"
               >
-                <VectorIcon iconSet="Ionicons" iconName="person-circle-outline" size={22} color="#fff" />
+                <VectorIcon iconSet="Ionicons" iconName="person-circle-outline" size={22} color={POP_COLORS.ink} />
               </TouchableOpacity>
             )}
             <TouchableOpacity style={s.btn} onPress={onClose} hitSlop={8} activeOpacity={0.7}>
-              <VectorIcon iconSet="Ionicons" iconName="close" size={22} color="#fff" />
+              <VectorIcon iconSet="Ionicons" iconName="close" size={22} color={POP_COLORS.ink} />
             </TouchableOpacity>
           </View>
 
@@ -130,18 +131,18 @@ const StudentPhotoModal = ({
 
 export default StudentPhotoModal;
 
-// Always dark, as the photo editor.
+// White, as every photo preview of the app is; only the crop tools are dark.
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000' },
+  root: { flex: 1, backgroundColor: POP_COLORS.white },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 8 },
-  name: { flex: 1, fontSize: 16, fontWeight: '600', color: '#fff' },
+  name: { flex: 1, fontSize: 16, fontWeight: '600', color: POP_COLORS.ink },
   btn: {
     width: 40,
     height: 40,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    backgroundColor: '#f4f7f6',
   },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 12 },
   photo: { width: '100%', height: '100%' },
