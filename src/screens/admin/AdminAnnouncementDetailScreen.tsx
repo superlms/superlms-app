@@ -1,27 +1,36 @@
 import React, { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import moment from 'moment';
-import { HeaderIconButton } from '../../components/Header';
+import VectorIcon from '../../components/VectorIcon';
+import { BarSpace } from '../../components/FloatingBar';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { AppAlert } from '../../components/AppDialog';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
 import { apiErr } from '../../utils/filePickers';
 import {
   AdminAnnouncement,
   deleteAnnouncement,
   getAdminAnnouncements,
 } from '../../api/adminContentApi';
-import { DocHeader, DocSection, DocBody, docStyles } from '../more/docUi';
-import { AttachmentChips, INK, QUIET } from '../notification/inboxUi';
-import { DetailRow } from '../calendar/calendarUi';
-import { QuietAction, confirmDestructive } from './adminFormUi';
+import {
+  AnnouncementFact,
+  AnnouncementFiles,
+  AnnouncementHead,
+  AnnouncementPoster,
+  AnnouncementSection,
+  AnnouncementText,
+  announcementStyles as look,
+} from '../announcement/announcementLook';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { DocNoData } from '../more/docUi';
+import { SITE, SitePage } from '../more/siteLook';
+import { confirmDestructive } from './adminFormUi';
 
 /**
- * One announcement, as a student's View Announcement page draws it — when it
- * was posted, the title, the description with its files, and who posted it —
- * with what the admin panel's view adds: who it went to. The pencil opens it
- * to edit; Delete removes it, and its files, for everyone.
+ * One announcement, as a student's View Announcement page draws it — the title
+ * and when it was posted, the description with its files, and who posted it, in
+ * a card each — with what the admin panel's view adds: who it went to. The
+ * pencil opens it to edit; Delete removes it, and its files, for everyone.
  */
 
 const TITLE = 'View Announcement';
@@ -73,106 +82,92 @@ const AdminAnnouncementDetailScreen = ({ navigation, route }: any) => {
 
   if (!item) {
     return (
-      <View style={docStyles.root}>
-        <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
-        <View style={s.centeredBox}>
-          <Text style={s.mutedText}>Announcement not found</Text>
-        </View>
-      </View>
+      <SitePage>
+        <AttendanceHeader title={TITLE} onBack={() => navigation.goBack()} />
+        <DocNoData icon="megaphone-outline" title="Announcement not found" />
+      </SitePage>
     );
   }
 
   const dateLabel = item.created_at ? moment(item.created_at).format('DD MMM YYYY, hh:mm A') : '';
-  const poster = item.creator_name || 'Admin';
 
   return (
-    <View style={docStyles.root}>
-      <DocHeader
+    <SitePage>
+      <AttendanceHeader
         title={TITLE}
-        onBackPress={() => navigation.goBack()}
-        rightSlot={
-          <HeaderIconButton
-            icon="create-outline"
-            onPress={() => navigation.navigate('AdminAnnouncementForm', { item })}
-          />
-        }
+        onBack={() => navigation.goBack()}
+        right={{
+          icon: 'create-outline',
+          size: 19,
+          label: 'Edit announcement',
+          onPress: () => navigation.navigate('AdminAnnouncementForm', { item }),
+        }}
       />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={docStyles.scroll}
+        contentContainerStyle={look.page}
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {/* When it was posted, then the title */}
-        <View>
-          {!!dateLabel && <Text style={s.dateText}>{dateLabel}</Text>}
-          <Text style={s.title}>{item.announcement_name}</Text>
-        </View>
+        <AnnouncementHead title={item.announcement_name} date={dateLabel} />
 
-        {/* Description, with any attachments right under it */}
-        <DocSection title="Description">
-          <DocBody>{item.announcement_content || 'No description available'}</DocBody>
-          <AttachmentChips
-            // A tap saves the file to Downloads, named after the announcement
-            downloadAs={item.announcement_name}
-            items={[
-              { url: item.image_url, kind: 'image' },
-              { url: item.pdf_url, kind: 'pdf' },
-            ]}
+        <AnnouncementSection title="Description">
+          <AnnouncementText>{item.announcement_content || 'No description available'}</AnnouncementText>
+          <AnnouncementFiles
+            title={item.announcement_name}
+            imageUrl={item.image_url}
+            pdfUrl={item.pdf_url}
           />
-        </DocSection>
+        </AnnouncementSection>
 
-        {/* Who it went to */}
-        <DocSection title="Audience">
-          <DetailRow label="Sent to" value={SENT_TO[item.type] ?? SENT_TO.all} last={item.type !== 'user'} />
+        <AnnouncementSection title="Audience">
+          <AnnouncementFact first label="Sent to" value={SENT_TO[item.type] ?? SENT_TO.all} />
           {item.type === 'user' && (
-            <DetailRow label="Class" value={item.standard_name || 'All classes'} last />
+            <AnnouncementFact label="Class" value={item.standard_name || 'All classes'} />
           )}
-        </DocSection>
+        </AnnouncementSection>
 
-        {/* Posted by */}
-        <View style={s.divider} />
-        <DocSection title="Posted By">
-          <View style={s.creatorRow}>
-            <View style={[s.creatorAvatar, s.creatorAvatarFallback]}>
-              <Text style={s.creatorInitial}>{poster.charAt(0).toUpperCase()}</Text>
-            </View>
-            <View style={s.creatorInfo}>
-              <Text style={s.creatorName}>{poster}</Text>
-              {!!dateLabel && <Text style={s.creatorSub}>Posted {dateLabel}</Text>}
-            </View>
-          </View>
-        </DocSection>
+        <AnnouncementSection title="Posted by">
+          <AnnouncementPoster
+            name={item.creator_name || 'Admin'}
+            line={dateLabel ? `Posted ${dateLabel}` : undefined}
+          />
+        </AnnouncementSection>
 
-        <View style={s.divider} />
-        <QuietAction icon="trash-2" label="Delete announcement" danger busy={deleting} onPress={remove} />
+        <TouchableOpacity
+          style={s.remove}
+          activeOpacity={0.75}
+          disabled={deleting}
+          onPress={remove}
+          accessibilityRole="button"
+        >
+          {deleting ? (
+            <ActivityIndicator size="small" color={SITE.red} />
+          ) : (
+            <VectorIcon iconSet="Ionicons" iconName="trash-outline" size={17} color={SITE.red} />
+          )}
+          <Text style={s.removeText}>Delete announcement</Text>
+        </TouchableOpacity>
+        <BarSpace />
       </ScrollView>
-    </View>
+    </SitePage>
   );
 };
 
 export default AdminAnnouncementDetailScreen;
 
-const __mk_s = () => StyleSheet.create({
-  centeredBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  mutedText: { fontSize: 14, color: theme.colors.textMuted },
-
-  // Date + title
-  dateText: { fontSize: 12, color: QUIET, marginBottom: 6 },
-  title: { fontSize: 20, fontWeight: '700', color: INK, lineHeight: 27 },
-
-  divider: { height: 1, backgroundColor: theme.colors.border },
-
-  // Creator
-  creatorRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  creatorAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.background },
-  creatorAvatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  creatorInitial: { fontSize: 15, fontWeight: '600', color: theme.colors.textSecondary },
-  creatorInfo: { flex: 1 },
-  creatorName: { fontSize: 15, fontWeight: '500', color: INK },
-  creatorSub: { fontSize: 13, color: QUIET, marginTop: 2 },
+const s = StyleSheet.create({
+  remove: {
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 4,
+    borderRadius: 25,
+    borderWidth: 1.5,
+    borderColor: '#f3c9cc',
+    backgroundColor: SITE.white,
+  },
+  removeText: { fontSize: 15, fontWeight: '600', color: SITE.red },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

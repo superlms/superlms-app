@@ -1,26 +1,33 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SectionList } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import moment from 'moment';
-import VectorIcon from '../../components/VectorIcon';
 import AppRefreshControl from '../../components/AppRefreshControl';
+import { BarSpace } from '../../components/FloatingBar';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
 import apiClient from '../../api/apiClient';
 import { FILTERS, mapApiItem } from './announcementData';
 import type { Announcement, FilterKey } from './announcementData';
 import { syncAnnouncementReads, useAnnouncementReads } from './announcementReads';
-import { DocHeader, DocNoData } from '../more/docUi';
 import {
-  BODY,
-  DayHeading,
-  FilterPills,
-  InboxRow,
-  InboxSkeleton,
-  groupByDay,
-  inboxStyles as ui,
-  timeLabel,
-} from '../notification/inboxUi';
+  AnnouncementCard,
+  AnnouncementDay,
+  AnnouncementListSkeleton,
+  announcementStyles as look,
+} from './announcementLook';
+import { AnalyticsTabs } from '../analytics/analyticsLook';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { DocNoData } from '../more/docUi';
+import { SitePage } from '../more/siteLook';
+import { groupByDay, timeLabel } from '../notification/inboxUi';
+import { SubjectsError } from '../subjects/SubjectsScreen';
+
+/**
+ * The student's and teacher's announcements in the website's look: the period
+ * as rounded tabs, then a card per announcement under its day.
+ */
+
+const TABS = FILTERS.map(f => ({ key: f.label, label: f.label }));
 
 // ── Role → allowed tags ───────────────────────────────────────────────────────
 const ROLE_TAGS: Record<string, Array<Announcement['tag']>> = {
@@ -54,8 +61,10 @@ const AnnouncementScreen = ({ navigation }: any) => {
   // The skeleton shows on the first load, on a pull to refresh and on "Try
   // again"; coming back from an announcement updates the list in place.
   const fetchAnnouncements = useCallback(async (showSkeleton = !loadedOnce.current) => {
-    if (showSkeleton) setLoading(true);
-    setError(null);
+    if (showSkeleton) {
+      setLoading(true);
+      setError(null);
+    }
 
     try {
       const { data } = await apiClient.post('/announcement', {
@@ -66,11 +75,13 @@ const AnnouncementScreen = ({ navigation }: any) => {
       const list: Announcement[] = items.map(mapApiItem);
       setAnnouncements(list);
       syncAnnouncementReads(list);
+      setError(null);
       loadedOnce.current = true;
     } catch (err: any) {
       console.error('[Announcement] ❌', err?.response?.data);
       const msg = err?.response?.data?.message ?? err?.message ?? 'Something went wrong';
-      setError(msg);
+      // Coming back to the list with no connection leaves what is already on it.
+      if (showSkeleton || !loadedOnce.current) setError(msg);
     } finally {
       setLoading(false);
     }
@@ -95,81 +106,49 @@ const AnnouncementScreen = ({ navigation }: any) => {
 
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
-    <View style={s.root}>
-      <DocHeader title="Announcement" onBackPress={() => navigation.goBack()} />
+    <SitePage>
+      <AttendanceHeader title="Announcement" onBack={() => navigation.goBack()} />
+      <AnalyticsTabs tabs={TABS} active={activeFilter} onChange={setActiveFilter} />
 
       {loading ? (
-        <InboxSkeleton pillWidths={[50, 56, 62, 62]} metaWidth={60} />
+        <AnnouncementListSkeleton />
       ) : error ? (
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => fetchAnnouncements(true)} hitSlop={10}>
-            <Text style={ui.linkText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
+        <SubjectsError message={error} onRetry={() => fetchAnnouncements(true)} />
       ) : (
-        <>
-          {/* Date window */}
-          <View style={ui.metaBar}>
-            <FilterPills
-              compact
-              options={FILTERS.map(f => ({ key: f.label, label: f.label }))}
-              active={activeFilter}
-              onChange={setActiveFilter}
+        <SectionList
+          sections={sections}
+          keyExtractor={a => a.id}
+          stickySectionHeadersEnabled={false}
+          contentContainerStyle={look.list}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          ListEmptyComponent={
+            <DocNoData
+              icon="megaphone-outline"
+              title="No announcements"
+              subtitle="Nothing posted in this period."
             />
-          </View>
-          <View style={ui.fullDivider} />
-
-          <SectionList
-            sections={sections}
-            keyExtractor={a => a.id}
-            stickySectionHeadersEnabled={false}
-            contentContainerStyle={ui.list}
-            showsVerticalScrollIndicator={false}
-            refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-            ListEmptyComponent={
-              <DocNoData
-                icon="megaphone-outline"
-                title="No announcements"
-                subtitle="Nothing posted in this period."
+          }
+          ListFooterComponent={<BarSpace />}
+          renderSectionHeader={({ section }) => <AnnouncementDay title={section.title} />}
+          renderItem={({ item }) => {
+            const at = postedAt(item);
+            return (
+              <AnnouncementCard
+                title={item.title}
+                body={item.content}
+                time={at ? timeLabel(at) : undefined}
+                // A green dot marks one not yet opened.
+                unread={!!reads && !item.isRead && !reads.has(item.id)}
+                attachment={item.hasImage || item.hasPdf}
+                onPress={() => navigation.navigate('ViewAnnouncement', { item })}
               />
-            }
-            renderSectionHeader={({ section }) => <DayHeading title={section.title} />}
-            renderItem={({ item, index, section }) => {
-              const at = postedAt(item);
-              // Every row looks alike; a green dot on the icon marks one not
-              // yet opened. Attachments show on the announcement itself.
-              return (
-                <InboxRow
-                  icon="megaphone"
-                  title={item.title}
-                  body={item.content}
-                  time={at ? timeLabel(at) : undefined}
-                  tinted
-                  dot={!!reads && !item.isRead && !reads.has(item.id)}
-                  isLast={index === section.data.length - 1}
-                  onPress={() => navigation.navigate('ViewAnnouncement', { item })}
-                />
-              );
-            }}
-          />
-        </>
+            );
+          }}
+        />
       )}
-    </View>
+    </SitePage>
   );
 };
 
 export default AnnouncementScreen;
-
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-
-  // Error
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: BODY, textAlign: 'center', lineHeight: 20 },
-});
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });

@@ -1,22 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Image,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ScrollView } from 'react-native';
 import moment from 'moment';
-import { Skeleton } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
+import { BarSpace } from '../../components/FloatingBar';
 import { useRefresh } from '../../hooks/useRefresh';
-import { theme, onThemeChange } from '../../utils/theme';
 import { mapApiItem, type Announcement } from './announcementData';
 import { markAnnouncementRead } from './announcementReads';
 import apiClient from '../../api/apiClient';
 import constant from '../../utils/constant';
-import { DocHeader, DocSection, DocBody, docStyles } from '../more/docUi';
-import { AttachmentChips, INK, QUIET } from '../notification/inboxUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { DocNoData } from '../more/docUi';
+import { SitePage } from '../more/siteLook';
+import { SubjectsError } from '../subjects/SubjectsScreen';
+import {
+  AnnouncementFiles,
+  AnnouncementHead,
+  AnnouncementPageSkeleton,
+  AnnouncementPoster,
+  AnnouncementSection,
+  AnnouncementText,
+  announcementStyles as look,
+} from './announcementLook';
+
+/**
+ * One announcement in the website's look: its title and when it was posted, the
+ * description with its files, and who posted it, in a card each.
+ */
 
 const TITLE = 'View Announcement';
 
@@ -29,55 +38,6 @@ const resolveFileUrl = (url?: string): string | undefined => {
   return `${FILE_ORIGIN}/${url.replace(/^\/+/, '')}`;
 };
 
-// ── Loading ──────────────────────────────────────────────────────────────────
-// The page line for line: the date, the title, the Description heading and its
-// text, the rule, then Posted By with its avatar row — each box at the height of
-// the text it stands in for, so nothing moves when the announcement arrives.
-const BODY_W = ['100%', '94%', '97%', '58%'];
-
-const DetailSkeleton = () => (
-  <View style={docStyles.scroll}>
-    <View>
-      <View style={[s.skLine, s.skDate]}>
-        <Skeleton width={132} height={10} />
-      </View>
-      <View style={[s.skLine, s.skTitle]}>
-        <Skeleton width="72%" height={18} />
-      </View>
-    </View>
-
-    <View>
-      <View style={[s.skLine, s.skSection]}>
-        <Skeleton width={100} height={14} />
-      </View>
-      {BODY_W.map((w, i) => (
-        <View key={i} style={[s.skLine, s.skBody]}>
-          <Skeleton width={w} height={12} />
-        </View>
-      ))}
-    </View>
-
-    <View style={s.divider} />
-
-    <View>
-      <View style={[s.skLine, s.skSection]}>
-        <Skeleton width={84} height={14} />
-      </View>
-      <View style={s.creatorRow}>
-        <Skeleton width={40} height={40} radius={20} />
-        <View style={s.creatorInfo}>
-          <View style={[s.skLine, s.skName]}>
-            <Skeleton width={56} height={12} />
-          </View>
-          <View style={[s.skLine, s.skEmail]}>
-            <Skeleton width={150} height={10} />
-          </View>
-        </View>
-      </View>
-    </View>
-  </View>
-);
-
 const ViewAnnouncementScreen = ({ navigation, route }: any) => {
   // From the list the announcement arrives whole and shows at once. Opened by
   // id alone (a notification, a link) it is fetched, with the skeleton meanwhile.
@@ -87,6 +47,8 @@ const ViewAnnouncementScreen = ({ navigation, route }: any) => {
 
   const [item, setItem] = useState<Announcement | undefined>(passed?.title ? passed : undefined);
   const [loading, setLoading] = useState(!passed?.title && !!id);
+  // The load failed for some reason other than the announcement being gone.
+  const [failed, setFailed] = useState(false);
 
   const dateLabel = item?.date
     ? moment(item.date).format('DD MMM YYYY, hh:mm A')
@@ -104,6 +66,7 @@ const ViewAnnouncementScreen = ({ navigation, route }: any) => {
       return;
     }
 
+    setFailed(false);
     try {
       const response = await apiClient.get(`/announcement/${id}`);
       const d = response.data?.data || response.data;
@@ -132,6 +95,7 @@ const ViewAnnouncementScreen = ({ navigation, route }: any) => {
     } catch (err: any) {
       // Fall back to the item passed via navigation, if any
       console.log('[ViewAnnouncement] Fetch failed:', err?.response?.status ?? err?.message);
+      setFailed(err?.response?.status !== 404);
     } finally {
       setLoading(false);
     }
@@ -150,120 +114,58 @@ const ViewAnnouncementScreen = ({ navigation, route }: any) => {
     await fetchAnnouncementDetails();
   });
 
-  if (loading) {
-    return (
-      <View style={docStyles.root}>
-        <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
-        <DetailSkeleton />
-      </View>
-    );
-  }
+  const page = (content: React.ReactNode) => (
+    <SitePage>
+      <AttendanceHeader title={TITLE} onBack={() => navigation.goBack()} />
+      {content}
+    </SitePage>
+  );
+
+  if (loading) return page(<AnnouncementPageSkeleton />);
 
   if (!item) {
-    return (
-      <View style={docStyles.root}>
-        <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
-        <View style={s.centeredBox}>
-          <Text style={s.mutedText}>Announcement not found</Text>
-        </View>
-      </View>
+    return page(
+      failed ? (
+        <SubjectsError
+          message="Could not load this announcement."
+          onRetry={() => {
+            setLoading(true);
+            fetchAnnouncementDetails();
+          }}
+        />
+      ) : (
+        <DocNoData icon="megaphone-outline" title="Announcement not found" />
+      ),
     );
   }
 
-  return (
-    <View style={docStyles.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
+  return page(
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={look.page}
+      refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
+      <AnnouncementHead title={item.title} date={dateLabel} />
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={docStyles.scroll}
-        refreshControl={
-          <AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
-        {/* When it was posted, then the title */}
-        <View>
-          {!!dateLabel && <Text style={s.dateText}>{dateLabel}</Text>}
-          <Text style={s.title}>{item.title}</Text>
-        </View>
+      <AnnouncementSection title="Description">
+        <AnnouncementText>{item.content || 'No description available'}</AnnouncementText>
+        <AnnouncementFiles title={item.title} imageUrl={imageUrl} pdfUrl={pdfUrl} />
+      </AnnouncementSection>
 
-        {/* Description, with any attachments right under it */}
-        <DocSection title="Description">
-          <DocBody>{item.content || 'No description available'}</DocBody>
-          <AttachmentChips
-            // A tap saves the file to Downloads, named after the announcement
-            downloadAs={item.title}
-            items={[
-              { url: imageUrl, kind: 'image' },
-              { url: pdfUrl, kind: 'pdf' },
-            ]}
+      {/* "Admin", with the school's name under it. Older servers send no school
+          name; the admin account's own name is the school's there. */}
+      {!!item.creatorName && (
+        <AnnouncementSection title="Posted by">
+          <AnnouncementPoster
+            name="Admin"
+            line={item.organizationName || item.creatorName}
+            avatar={creatorAvatar}
           />
-        </DocSection>
-
-        {/* Posted by — "Admin", with the school's name under it */}
-        {!!item.creatorName && (
-          <>
-            <View style={s.divider} />
-            <DocSection title="Posted By">
-              <View style={s.creatorRow}>
-                {creatorAvatar ? (
-                  <Image source={{ uri: creatorAvatar }} style={s.creatorAvatar} />
-                ) : (
-                  <View style={[s.creatorAvatar, s.creatorAvatarFallback]}>
-                    <Text style={s.creatorInitial}>A</Text>
-                  </View>
-                )}
-                <View style={s.creatorInfo}>
-                  <Text style={s.creatorName}>Admin</Text>
-                  {/* Older servers send no school name; the admin account's
-                      own name is the school's there. */}
-                  {!!(item.organizationName || item.creatorName) && (
-                    <Text style={s.creatorEmail}>{item.organizationName || item.creatorName}</Text>
-                  )}
-                </View>
-              </View>
-            </DocSection>
-          </>
-        )}
-      </ScrollView>
-    </View>
+        </AnnouncementSection>
+      )}
+      <BarSpace />
+    </ScrollView>,
   );
 };
 
 export default ViewAnnouncementScreen;
-
-const __mk_s = () => StyleSheet.create({
-  centeredBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  mutedText: { fontSize: 14, color: theme.colors.textMuted },
-
-  // Date + title
-  dateText: { fontSize: 12, color: QUIET, marginBottom: 6 },
-  title: { fontSize: 20, fontWeight: '700', color: INK, lineHeight: 27 },
-
-  // Line between the description and who posted it
-  divider: { height: 1, backgroundColor: theme.colors.border },
-
-  // Creator
-  creatorRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  creatorAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.background },
-  creatorAvatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  creatorInitial: { fontSize: 15, fontWeight: '600', color: theme.colors.textSecondary },
-  creatorInfo: { flex: 1 },
-  creatorName: { fontSize: 15, fontWeight: '500', color: INK },
-  creatorEmail: { fontSize: 13, color: QUIET, marginTop: 2 },
-
-  // Skeleton boxes, at the heights of the real lines: date 12px, title 20/27,
-  // section heading 17px, body 15/24, name 15px, school 13px.
-  skLine: { justifyContent: 'center' },
-  skDate: { height: 16, marginBottom: 6 },
-  skTitle: { height: 27 },
-  skSection: { height: 23, marginBottom: 8 },
-  skBody: { height: 24 },
-  skName: { height: 20 },
-  skEmail: { height: 18, marginTop: 2 },
-});
-
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
