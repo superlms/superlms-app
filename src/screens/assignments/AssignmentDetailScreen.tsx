@@ -1,16 +1,20 @@
 import React, { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
 import { AppAlert } from '../../components/AppDialog';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { useLastLoaded } from '../../hooks/useLastLoaded';
-import { theme, onThemeChange } from '../../utils/theme';
 import { pickDocument, pickImage } from '../../utils/filePickers';
-import { DocHeader } from '../more/docUi';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { ROW_LINE } from '../fees/feesLook';
+import { FormField, HomeworkSection } from '../homework/homeworkLook';
+import { SITE, SitePage } from '../more/siteLook';
+import { SubjectsError, subjectStyles as look } from '../subjects/SubjectsScreen';
 import { SubjectIcon } from '../subjects/subjectIcon';
-import { FormCard, OptionSheet, QuietAction, SubmitButton, Hint } from '../admin/adminFormUi';
+import { MarksBar, MarksFigures, type MarksFigure } from '../teacherUpload/marksLook';
+import { OptionSheet } from '../admin/adminFormUi';
 import {
   getAssignment,
   getTeacherAssignment,
@@ -22,11 +26,24 @@ import {
   type RosterRow,
 } from '../../api/assignmentApi';
 import {
-  Fact,
-  FileChip,
+  AttachBox,
+  CLOSED,
+  Facts,
+  FileBox,
+  HIDDEN,
+  Initials,
+  MainButton,
   OptionRow,
+  Part,
+  Passage,
+  QuestionCard,
   STATUS,
+  SoftButton,
+  StandingPill,
+  TO_SUBMIT,
+  UPCOMING,
   Words,
+  assignmentStyles as words,
   classLabel,
   kindLabel,
   num,
@@ -36,7 +53,8 @@ import {
 } from './assignmentUi';
 
 /**
- * One assignment, opened from the list.
+ * One assignment, opened from the list, in the website's look: a white card for
+ * what it is, and one for each part under it.
  *
  * Its subject, title and class; when it opens and is due, its marks and kind;
  * the instructions and the teacher's file. A student then answers it — the
@@ -100,14 +118,6 @@ const SAMPLE: Assignment = {
   question_count: 0,
   submission: null,
 };
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(w => w[0]?.toUpperCase())
-    .join('');
 
 // How an option reads on a sent MCQ: chosen and right, chosen and wrong, the right one, or plain.
 const reviewState = (q: AssignmentQuestion, optionId: number, correct: boolean | null): OptionState => {
@@ -246,46 +256,62 @@ const AssignmentDetailScreen = ({ navigation, route }: any) => {
   };
 
   // ── Parts ──────────────────────────────────────────────────────────────────
-  const renderHead = (a: Assignment) => (
-    <View style={s.head}>
-      {skeleton ? <Skeleton width={44} height={44} radius={9} /> : <SubjectIcon image={a.subject_image} size={44} />}
-      <View style={s.headBody}>
-        <Words skeleton={skeleton} style={s.title}>
-          {a.title}
-        </Words>
-        <Words skeleton={skeleton} style={s.sub}>
-          {[a.subject, classLabel(a)].filter(Boolean).join(' · ')}
-        </Words>
-      </View>
-    </View>
-  );
-
-  const renderFacts = (a: Assignment) => (
-    <View>
-      {!!a.start_date && <Fact label="Opens" value={whenLabel(a.start_date)} skeleton={skeleton} />}
-      {!!a.end_date && <Fact label="Due" value={whenLabel(a.end_date)} skeleton={skeleton} />}
-      <Fact label="Marks" value={a.total_marks > 0 ? num(a.total_marks) : '—'} skeleton={skeleton} />
-      <Fact label="Type" value={kindLabel(a)} skeleton={skeleton} />
-      {teacher && !!a.created_by && <Fact label="Set by" value={a.created_by} skeleton={skeleton} />}
-      {teacher && a.is_active === false && <Fact label="Students" value="Hidden from students" skeleton={skeleton} />}
-    </View>
-  );
-
-  const renderInstructions = (a: Assignment) => (
-    <>
-      {!!a.description && (
-        <View style={s.block}>
-          <Words skeleton={skeleton} style={s.sectionTitle}>
-            Instructions
-          </Words>
-          <Words skeleton={skeleton} style={s.body}>
-            {a.description}
-          </Words>
+  // What it is, its dates and marks, and where it stands.
+  const renderHead = (a: Assignment) => {
+    const standing = teacher
+      ? a.is_active === false
+        ? HIDDEN
+        : a.window_status === 'upcoming'
+        ? UPCOMING
+        : a.window_status === 'closed'
+        ? CLOSED
+        : null
+      : a.submission
+      ? null // said on their submission, below
+      : a.window_status === 'upcoming'
+      ? UPCOMING
+      : a.window_status === 'closed'
+      ? CLOSED
+      : TO_SUBMIT;
+    const sub = [a.subject, classLabel(a)].filter(Boolean).join(' · ');
+    return (
+      <Part skeleton={skeleton}>
+        <View style={s.head}>
+          {skeleton ? <Skeleton width={46} height={46} radius={9} /> : <SubjectIcon image={a.subject_image} size={46} />}
+          <View style={s.headBody}>
+            <Words skeleton={skeleton} style={words.title}>
+              {a.title}
+            </Words>
+            {!!sub && (
+              <Words skeleton={skeleton} style={words.meta}>
+                {sub}
+              </Words>
+            )}
+          </View>
         </View>
-      )}
-      {!!a.file && <FileChip name={a.file} onPress={() => openFile(a.file)} skeleton={skeleton} />}
-    </>
-  );
+        {standing && <StandingPill standing={standing} skeleton={skeleton} />}
+        <Facts
+          skeleton={skeleton}
+          rows={[
+            ['Opens', whenLabel(a.start_date)],
+            ['Due', whenLabel(a.end_date)],
+            ['Marks', a.total_marks > 0 ? num(a.total_marks) : '—'],
+            ['Type', kindLabel(a)],
+            ['Set by', teacher ? a.created_by : null],
+            ['Students', teacher && a.is_active === false ? 'Hidden from students' : null],
+          ]}
+        />
+      </Part>
+    );
+  };
+
+  const renderInstructions = (a: Assignment) =>
+    (!!a.description || !!a.file) && (
+      <Part title={a.description ? 'Instructions' : 'Attachment'} skeleton={skeleton}>
+        {!!a.description && <Passage text={a.description} skeleton={skeleton} />}
+        {!!a.file && <FileBox name={a.file} sub="Tap to open" onPress={() => openFile(a.file)} skeleton={skeleton} />}
+      </Part>
+    );
 
   // A question, its options as `stateOf` reads them, and a tap when answering.
   const renderQuestion = (
@@ -295,100 +321,82 @@ const AssignmentDetailScreen = ({ navigation, route }: any) => {
     onPick?: (optionId: number) => void,
     note?: string | null,
   ) => (
-    <View key={q.id} style={s.question}>
-      <View style={s.qHead}>
-        <Words skeleton={skeleton} style={s.qNo}>
-          {`Q${i + 1}`}
-        </Words>
-        <Words skeleton={skeleton} style={s.qMarks}>
-          {`${q.marks} mark${q.marks === 1 ? '' : 's'}`}
-        </Words>
-      </View>
-      <Words skeleton={skeleton} style={s.qText}>
-        {q.question_text}
-      </Words>
-      <View style={s.options}>
-        {q.options.map((o, j) => (
-          <OptionRow
-            key={o.id}
-            index={j}
-            text={o.text}
-            state={stateOf(o.id, o.is_correct)}
-            onPress={onPick ? () => onPick(o.id) : undefined}
-            skeleton={skeleton}
-          />
-        ))}
-      </View>
-      {!!note && (
-        <Words skeleton={skeleton} style={s.note}>
-          {note}
-        </Words>
-      )}
-    </View>
+    <QuestionCard
+      key={q.id}
+      no={i + 1}
+      worth={`${q.marks} mark${q.marks === 1 ? '' : 's'}`}
+      text={q.question_text}
+      note={note}
+      skeleton={skeleton}
+    >
+      {q.options.map((o, j) => (
+        <OptionRow
+          key={o.id}
+          index={j}
+          text={o.text}
+          state={stateOf(o.id, o.is_correct)}
+          onPress={onPick ? () => onPick(o.id) : undefined}
+          skeleton={skeleton}
+        />
+      ))}
+    </QuestionCard>
   );
 
   // A student's sent answer.
   const renderSubmission = (a: Assignment) => {
     const sub = a.submission!;
-    const status = STATUS[sub.status];
     const canEdit = a.type === 'written' && sub.status === 'submitted' && a.window_status === 'open';
     return (
-      <View style={s.section}>
-        <Words skeleton={skeleton} style={s.sectionTitle}>
-          Your submission
-        </Words>
-        <View style={s.statusLine}>
-          {skeleton ? (
-            <Skeleton width={8} height={8} radius={4} />
-          ) : (
-            <View style={[s.dot, { backgroundColor: status.color }]} />
+      <>
+        <Part
+          title="Your submission"
+          end={<StandingPill standing={STATUS[sub.status]} skeleton={skeleton} />}
+          skeleton={skeleton}
+        >
+          <Facts
+            skeleton={skeleton}
+            rows={[
+              ['Sent', whenLabel(sub.submitted_at)],
+              ['Score', a.type === 'mcq' && sub.mcq_score != null ? `${sub.mcq_score}/${a.total_marks}` : null],
+              [
+                'Marks',
+                sub.marks != null ? `${num(sub.marks)}${a.total_marks > 0 ? `/${num(a.total_marks)}` : ''}` : null,
+              ],
+            ]}
+          />
+          {!!sub.remarks && <Passage label="Teacher's remark" text={sub.remarks} skeleton={skeleton} />}
+          {a.type === 'written' && (
+            <>
+              {!!sub.answer_text && <Passage label="Your answer" text={sub.answer_text} skeleton={skeleton} />}
+              {!!sub.file && (
+                <FileBox
+                  name={sub.file_name || sub.file}
+                  sub="Tap to open"
+                  onPress={() => openFile(sub.file)}
+                  skeleton={skeleton}
+                />
+              )}
+              {canEdit && !skeleton && (
+                <SoftButton icon="create-outline" label="Edit your answer" onPress={() => startEditing(a)} />
+              )}
+            </>
           )}
-          <Words skeleton={skeleton} style={[s.statusText, !skeleton && { color: status.color }]}>
-            {status.label}
-          </Words>
-          {!!sub.submitted_at && (
-            <Words skeleton={skeleton} style={s.statusWhen}>
-              {`· ${whenLabel(sub.submitted_at)}`}
-            </Words>
-          )}
-        </View>
-
-        <View>
-          {a.type === 'mcq' && sub.mcq_score != null && (
-            <Fact label="Score" value={`${sub.mcq_score}/${a.total_marks}`} skeleton={skeleton} />
-          )}
-          {sub.marks != null && (
-            <Fact label="Marks" value={`${num(sub.marks)}${a.total_marks > 0 ? `/${num(a.total_marks)}` : ''}`} skeleton={skeleton} />
-          )}
-          {!!sub.remarks && <Fact label="Remark" value={sub.remarks} skeleton={skeleton} />}
-        </View>
-
-        {a.type === 'written' ? (
+        </Part>
+        {a.type === 'mcq' && (a.questions ?? []).length > 0 && (
           <>
-            {!!sub.answer_text && (
-              <Words skeleton={skeleton} style={s.body}>
-                {sub.answer_text}
-              </Words>
-            )}
-            {!!sub.file && (
-              <FileChip name={sub.file_name || sub.file} onPress={() => openFile(sub.file)} skeleton={skeleton} />
-            )}
-            {canEdit && !skeleton && (
-              <QuietAction icon="edit-2" label="Edit your answer" onPress={() => startEditing(a)} />
+            <HomeworkSection title="Your answers" skeleton={skeleton} />
+            {(a.questions ?? []).map((q, i) =>
+              renderQuestion(
+                q,
+                i,
+                (oid, correct) => reviewState(q, oid, correct),
+                undefined,
+                q.chosen_option_id == null ? 'Not answered' : null,
+              ),
             )}
           </>
-        ) : (
-          (a.questions ?? []).map((q, i) =>
-            renderQuestion(
-              q,
-              i,
-              (oid, correct) => reviewState(q, oid, correct),
-              undefined,
-              q.chosen_option_id == null ? 'Not answered' : null,
-            ),
-          )
         )}
-      </View>
+      </>
     );
   };
 
@@ -397,10 +405,8 @@ const AssignmentDetailScreen = ({ navigation, route }: any) => {
     if (a.type === 'mcq') {
       const qs = a.questions ?? [];
       return (
-        <View style={s.section}>
-          <Words skeleton={skeleton} style={s.sectionTitle}>
-            Questions
-          </Words>
+        <>
+          <HomeworkSection title="Questions" skeleton={skeleton} />
           {qs.map((q, i) =>
             renderQuestion(
               q,
@@ -410,80 +416,146 @@ const AssignmentDetailScreen = ({ navigation, route }: any) => {
             ),
           )}
           {skeleton ? (
-            <Skeleton width="100%" height={48} radius={theme.radius.md} />
+            <Skeleton width="100%" height={52} radius={26} />
           ) : (
-            <SubmitButton label="Submit answers" busy={sending} onPress={() => submitMcq(a)} />
+            <MainButton label="Submit answers" busy={sending} onPress={() => submitMcq(a)} />
           )}
-        </View>
+        </>
       );
     }
 
     const mode = a.submission_mode || 'both';
     const keptFile = editing ? a.submission?.file : null;
     return (
-      <View style={s.section}>
-        <Words skeleton={skeleton} style={s.sectionTitle}>
-          {editing ? 'Edit your answer' : 'Your answer'}
-        </Words>
+      <>
+        <Part title={editing ? 'Edit your answer' : 'Your answer'} skeleton={skeleton}>
+          {skeleton ? (
+            <>
+              {mode !== 'file' && <Skeleton width="100%" height={140} radius={24} />}
+              {mode !== 'text' && <Skeleton width="100%" height={66} radius={20} />}
+            </>
+          ) : (
+            <>
+              {mode !== 'file' && (
+                <FormField
+                  label={mode === 'both' ? 'Answer (optional with a file)' : 'Answer'}
+                  tall
+                  value={answer}
+                  onChangeText={setAnswer}
+                  placeholder="Write your answer here"
+                />
+              )}
+              {mode !== 'text' &&
+                (file ? (
+                  <FileBox name={file.name} type={file.type} sub="Ready to send" onRemove={() => setFile(null)} />
+                ) : (
+                  <>
+                    {!!keptFile && (
+                      <FileBox
+                        name={a.submission?.file_name || keptFile}
+                        sub="Sent before · Tap to open"
+                        onPress={() => openFile(keptFile)}
+                      />
+                    )}
+                    <AttachBox
+                      title={keptFile ? 'Replace the file' : 'Attach a file'}
+                      sub="Photo, PDF or document, up to 10 MB"
+                      onPress={() => setAttachOpen(true)}
+                    />
+                  </>
+                ))}
+              <Text style={words.note}>
+                {mode === 'text'
+                  ? 'Answer this one in text.'
+                  : mode === 'file'
+                  ? 'Answer this one with a file.'
+                  : 'Write your answer, attach a file, or both.'}
+              </Text>
+            </>
+          )}
+        </Part>
         {skeleton ? (
-          <Skeleton width="100%" height={mode === 'file' ? 48 : 160} radius={theme.radius.md} />
+          <Skeleton width="100%" height={52} radius={26} />
         ) : (
           <>
-            {mode !== 'file' && (
-              <FormCard
-                label={mode === 'both' ? 'Answer (optional with a file)' : 'Answer'}
-                value={answer}
-                onChangeText={setAnswer}
-                placeholder="Write your answer here"
-                multiline
-                minHeight={140}
-              />
-            )}
-            {mode !== 'text' &&
-              (file ? (
-                <FileChip name={file.name} type={file.type} onRemove={() => setFile(null)} />
-              ) : keptFile ? (
-                <View style={s.keptRow}>
-                  <FileChip name={a.submission?.file_name || keptFile} onPress={() => openFile(keptFile)} />
-                  <QuietAction icon="paperclip" label="Replace file" onPress={() => setAttachOpen(true)} />
-                </View>
-              ) : (
-                <QuietAction icon="paperclip" label="Attach a file" onPress={() => setAttachOpen(true)} />
-              ))}
-            <Hint>
-              {mode === 'text'
-                ? 'Answer this one in text.'
-                : mode === 'file'
-                ? 'Answer this one with a file — a photo, PDF or document up to 10 MB.'
-                : 'Write your answer, attach a file (up to 10 MB), or both.'}
-            </Hint>
-            <View style={s.actions}>
-              <SubmitButton label={editing ? 'Send again' : 'Submit'} busy={sending} onPress={() => submitWritten(a)} />
-              {editing && <QuietAction icon="x" label="Cancel" onPress={() => setEditing(false)} />}
-            </View>
+            <MainButton label={editing ? 'Send again' : 'Submit'} busy={sending} onPress={() => submitWritten(a)} />
+            {editing && !sending && <SoftButton icon="close" label="Cancel" onPress={() => setEditing(false)} />}
           </>
         )}
-      </View>
+      </>
     );
   };
+
+  const renderNotice = (text: string) => (
+    <Part skeleton={skeleton}>
+      <Words skeleton={skeleton} style={words.note}>
+        {text}
+      </Words>
+    </Part>
+  );
 
   const renderStudentPart = (a: Assignment) => {
     if (a.submission && !editing) return renderSubmission(a);
     if (a.window_status === 'upcoming') {
-      return (
-        <Words skeleton={skeleton} style={s.notice}>
-          {`This assignment opens ${whenLabel(a.start_date)}. You can answer it then.`}
-        </Words>
-      );
+      return renderNotice(`This assignment opens ${whenLabel(a.start_date)}. You can answer it then.`);
     }
-    if (a.window_status === 'closed') {
-      return (
-        <Words skeleton={skeleton} style={s.notice}>
-          This assignment is closed.
-        </Words>
-      );
-    }
+    if (a.window_status === 'closed') return renderNotice('This assignment is closed.');
     return renderAttempt(a);
+  };
+
+  // One of the class: who, when they sent it, and how it stands.
+  const renderPerson = (a: Assignment, r: RosterRow, i: number) => {
+    const status = STATUS[r.status];
+    const score =
+      r.marks != null
+        ? `${num(r.marks)}/${num(a.total_marks)}`
+        : a.type === 'mcq' && r.mcq_score != null
+        ? `${r.mcq_score}/${a.total_marks}`
+        : null;
+    const opens = !!r.submission_id && !skeleton;
+    return (
+      <TouchableOpacity
+        key={r.student_detail_id}
+        style={[s.person, i > 0 && s.personLine]}
+        activeOpacity={0.6}
+        disabled={!opens}
+        accessibilityRole={opens ? 'button' : undefined}
+        onPress={() =>
+          navigation.navigate('AssignmentSubmission', {
+            assignmentId: a.id,
+            submissionId: r.submission_id,
+            assignment: a,
+            row: r,
+          })
+        }
+      >
+        <Initials name={r.name} size={38} skeleton={skeleton} />
+        <View style={s.personBody}>
+          <Words skeleton={skeleton} style={s.personName} numberOfLines={1}>
+            {r.name}
+          </Words>
+          <Words skeleton={skeleton} style={words.meta} numberOfLines={2}>
+            {[r.roll_no ? `Roll ${r.roll_no}` : null, r.submitted_at ? whenLabel(r.submitted_at) : status.label]
+              .filter(Boolean)
+              .join(' · ')}
+          </Words>
+        </View>
+        {score ? (
+          <Words skeleton={skeleton} style={s.score}>
+            {score}
+          </Words>
+        ) : r.status === 'pending' ? (
+          <Words skeleton={skeleton} style={words.meta}>
+            —
+          </Words>
+        ) : (
+          <View>
+            <StandingPill standing={status} skeleton={skeleton} />
+          </View>
+        )}
+        {opens && <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={15} color={SITE.hint} />}
+      </TouchableOpacity>
+    );
   };
 
   // A teacher's view: the questions with their answers, then the class.
@@ -495,106 +567,59 @@ const AssignmentDetailScreen = ({ navigation, route }: any) => {
       pending: 0,
       reviewed: 0,
     };
+    const figures: MarksFigure[] = [
+      { label: 'Submitted', value: String(stats.submitted), tone: 'teal' },
+      { label: 'Left', value: String(Math.max(0, stats.total - stats.submitted)) },
+      { label: 'Checked', value: String(stats.reviewed) },
+    ];
     return (
       <>
         {a.type === 'mcq' && (a.questions ?? []).length > 0 && (
-          <View style={s.section}>
-            <Words skeleton={skeleton} style={s.sectionTitle}>
-              Questions
-            </Words>
+          <>
+            <HomeworkSection title="Questions" skeleton={skeleton} />
             {(a.questions ?? []).map((q, i) => renderQuestion(q, i, (_oid, correct) => (correct ? 'answer' : 'idle')))}
-          </View>
+          </>
         )}
 
-        <View style={s.block}>
-          <Words skeleton={skeleton} style={s.sectionTitle}>
-            Submissions
-          </Words>
-          <Words skeleton={skeleton} style={s.summary}>
-            {`${stats.submitted} of ${stats.total} submitted` + (stats.reviewed ? ` · ${stats.reviewed} checked` : '')}
-          </Words>
-          {roster.length === 0 && !skeleton && <Text style={s.note}>No students in this class yet.</Text>}
-          {roster.map((r, i) => {
-            const status = STATUS[r.status];
-            const score =
-              r.marks != null
-                ? `${num(r.marks)}/${num(a.total_marks)}`
-                : a.type === 'mcq' && r.mcq_score != null
-                ? `${r.mcq_score}/${a.total_marks}`
-                : null;
-            const opens = !!r.submission_id && !skeleton;
-            const Row: any = opens ? TouchableOpacity : View;
-            return (
-              <Row
-                key={r.student_detail_id}
-                style={[s.person, i < roster.length - 1 && s.personDivider]}
-                {...(opens
-                  ? {
-                      activeOpacity: 0.6,
-                      onPress: () =>
-                        navigation.navigate('AssignmentSubmission', {
-                          assignmentId: a.id,
-                          submissionId: r.submission_id,
-                          assignment: a,
-                          row: r,
-                        }),
-                    }
-                  : {})}
-              >
-                {skeleton ? (
-                  <Skeleton width={34} height={34} radius={17} />
-                ) : (
-                  <View style={s.avatar}>
-                    <Text style={s.avatarText}>{initials(r.name)}</Text>
-                  </View>
-                )}
-                <View style={s.personBody}>
-                  <Words skeleton={skeleton} style={s.personName} numberOfLines={1}>
-                    {r.name}
-                  </Words>
-                  <Words skeleton={skeleton} style={s.personSub} numberOfLines={1}>
-                    {[r.roll_no ? `Roll ${r.roll_no}` : null, r.submitted_at ? whenLabel(r.submitted_at) : status.label]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Words>
-                </View>
-                <Words skeleton={skeleton} style={[s.personTag, !skeleton && { color: score ? theme.colors.textPrimary : status.color }]}>
-                  {score ?? (r.status === 'pending' ? '—' : status.label)}
-                </Words>
-                {opens && (
-                  <VectorIcon iconSet="Ionicons" iconName="chevron-forward" size={13} color={theme.colors.textMuted} />
-                )}
-              </Row>
-            );
-          })}
-        </View>
+        <Part
+          title="Submissions"
+          end={
+            <Words skeleton={skeleton} style={words.meta}>
+              {`${stats.submitted} of ${stats.total}`}
+            </Words>
+          }
+          skeleton={skeleton}
+        >
+          {skeleton ? (
+            <Skeleton width="100%" height={8} radius={4} />
+          ) : (
+            <MarksBar part={stats.submitted} of={stats.total} thick />
+          )}
+          <MarksFigures items={figures} skeleton={skeleton} />
+          {roster.length === 0 && !skeleton ? (
+            <Text style={words.note}>No students in this class yet.</Text>
+          ) : (
+            <View style={s.people}>{roster.map((r, i) => renderPerson(a, r, i))}</View>
+          )}
+        </Part>
       </>
     );
   };
 
   const renderBody = () => {
-    if (error && !detail && !skeleton) {
-      return (
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => load(true)} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
+    if (error && !detail && !skeleton) return <SubjectsError message={error} onRetry={() => load(true)} />;
     if (!shown) return null;
     return (
       <ScrollView
-        contentContainerStyle={s.page}
+        style={look.fill}
+        contentContainerStyle={look.scroll}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        // The skeleton stands in for the spinner.
+        refreshControl={<AppRefreshControl refreshing={false} onRefresh={onRefresh} />}
       >
-        <View pointerEvents={skeleton ? 'none' : 'auto'} style={s.pageInner}>
+        <View pointerEvents={skeleton ? 'none' : 'auto'} style={s.page}>
           {renderHead(shown)}
-          {renderFacts(shown)}
           {renderInstructions(shown)}
           {teacher ? renderTeacherPart(shown) : renderStudentPart(shown)}
         </View>
@@ -603,14 +628,24 @@ const AssignmentDetailScreen = ({ navigation, route }: any) => {
   };
 
   return (
-    <View style={s.root}>
-      <DocHeader
-        title="Assignment"
-        onBackPress={() => navigation.goBack()}
-        rightIcon={teacher && detail ? 'create-outline' : undefined}
-        onRightPress={teacher && detail ? () => navigation.navigate('AssignmentForm', { assignment: detail }) : undefined}
-      />
-      {renderBody()}
+    <SitePage>
+      <KeyboardAvoidingView style={look.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <AttendanceHeader
+          title="Assignment"
+          onBack={() => navigation.goBack()}
+          right={
+            teacher && detail
+              ? {
+                  icon: 'create-outline',
+                  size: 18,
+                  label: 'Edit assignment',
+                  onPress: () => navigation.navigate('AssignmentForm', { assignment: detail }),
+                }
+              : undefined
+          }
+        />
+        {renderBody()}
+      </KeyboardAvoidingView>
       <OptionSheet
         visible={attachOpen}
         title="Attach"
@@ -622,67 +657,23 @@ const AssignmentDetailScreen = ({ navigation, route }: any) => {
         onPick={attach}
         onClose={() => setAttachOpen(false)}
       />
-    </View>
+    </SitePage>
   );
 };
 
 export default AssignmentDetailScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-  page: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40 },
-  pageInner: { gap: 22 },
+const s = StyleSheet.create({
+  page: { gap: 14 },
 
-  head: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  headBody: { flex: 1, gap: 3 },
-  title: { fontSize: 18, fontWeight: '600', color: theme.colors.textPrimary, lineHeight: 24 },
-  sub: { fontSize: 13, color: theme.colors.textSecondary },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 13 },
+  headBody: { flex: 1, gap: 2 },
 
-  section: { gap: 12 },
-  block: { gap: 8 },
-  sectionTitle: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary },
-  body: { fontSize: 15, color: theme.colors.textPrimary, lineHeight: 22 },
-  notice: { fontSize: 14, color: theme.colors.textSecondary, lineHeight: 20 },
-  note: { fontSize: 12, color: theme.colors.textMuted },
-  summary: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 4 },
-
-  statusLine: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  statusText: { fontSize: 14, fontWeight: '600' },
-  statusWhen: { fontSize: 13, color: theme.colors.textMuted },
-
-  question: { gap: 8 },
-  qHead: { flexDirection: 'row', justifyContent: 'space-between' },
-  qNo: { fontSize: 12, fontWeight: '600', color: theme.colors.textMuted },
-  qMarks: { fontSize: 12, color: theme.colors.textMuted },
-  qText: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary, lineHeight: 22 },
-  options: { gap: 8, marginTop: 2 },
-
-  keptRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  actions: { gap: 14 },
-
-  // The class, student by student
+  // The class, student by student; the card's own padding stands under the last.
+  people: { marginVertical: -4 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
-  personDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: theme.colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { fontSize: 12, fontWeight: '600', color: theme.colors.primary },
+  personLine: { borderTopWidth: 1, borderTopColor: ROW_LINE },
   personBody: { flex: 1, gap: 2 },
-  personName: { fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary },
-  personSub: { fontSize: 12, color: theme.colors.textSecondary },
-  personTag: { fontSize: 13, fontWeight: '500', color: theme.colors.textMuted },
-
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+  personName: { fontSize: 14.5, lineHeight: 20, fontWeight: '600', color: SITE.ink },
+  score: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: SITE.teal700 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
