@@ -35,6 +35,7 @@ export interface BooksPageMeta {
 }
 
 export interface GetBooksParams {
+  page?:        number;
   per_page?:    number;
   standard_id?: number;
   section_id?:  number;
@@ -77,6 +78,20 @@ export const getBooks = async (
 
   console.log('[getBooks] count:', items.length);
   return { items, meta };
+};
+
+/** Every book the caller may see: the list comes in pages, read one after the other. */
+export const getAllBooks = async (): Promise<ApiBook[]> => {
+  const byId = new Map<number, ApiBook>();
+  let page = 1;
+  let last = 1;
+  do {
+    const { items, meta } = await getBooks({ per_page: 50, page });
+    items.forEach(b => byId.set(b.id, b));
+    last = meta?.last_page ?? 1;
+    page += 1;
+  } while (page <= last);
+  return Array.from(byId.values());
 };
 
 export const getBook = async (id: number): Promise<ApiBook | null> => {

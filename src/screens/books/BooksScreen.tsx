@@ -1,25 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  FlatList,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import VectorIcon from '../../components/VectorIcon';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { Skeleton } from '../../components/Skeleton';
 import AppRefreshControl from '../../components/AppRefreshControl';
-import { theme, onThemeChange } from '../../utils/theme';
-import BookCard from './BookCard';
+import { BarSpace } from '../../components/FloatingBar';
+import { AnalyticsTabs } from '../analytics/analyticsLook';
+import { AttendanceHeader } from '../attendance/attendanceLook';
+import { DocNoData } from '../more/docUi';
+import { SitePage } from '../more/siteLook';
+import { SubjectsError, subjectStyles as look } from '../subjects/SubjectsScreen';
+import BookCard, { BookCardSkeleton } from './BookCard';
 import { resolveFileUrl } from './bookData';
-import { DocHeader, DocNoData } from '../more/docUi';
-import { getBooks, type ApiBook } from '../../api/booksApi';
+import { getAllBooks, type ApiBook } from '../../api/booksApi';
 import { getStoredRole } from '../../api/authApi';
 import { AppAlert } from '../../components/AppDialog';
 
+/**
+ * A student's and a teacher's books, in the website's look as Subjects is: a
+ * card per book, and for a teacher of more than one subject a row of subjects
+ * over them.
+ */
+
 const TITLE = 'Books';
-const ALL = 'All';
+// Not a name a subject can have.
+const ALL_KEY = '';
 
 const BooksScreen = ({ navigation, route }: any) => {
   // Prefer role from navigation params, fall back to AsyncStorage. The API
@@ -32,7 +35,7 @@ const BooksScreen = ({ navigation, route }: any) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string>('');
-  const [activeSubject, setActiveSubject] = useState<string>(ALL);
+  const [activeSubject, setActiveSubject] = useState<string>(ALL_KEY);
 
   // The tabs are built from the books we actually got back — every subject the
   // caller is entitled to see, named as the school saved it, with how many
@@ -43,8 +46,8 @@ const BooksScreen = ({ navigation, route }: any) => {
       const name = b.subject?.name;
       if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
     });
-    return Array.from(counts, ([name, count]) => ({ name, label: name, count })).sort(
-      (a, b) => a.label.localeCompare(b.label),
+    return Array.from(counts, ([name, count]) => ({ name, count })).sort((a, b) =>
+      a.name.localeCompare(b.name),
     );
   }, [books]);
 
@@ -54,10 +57,10 @@ const BooksScreen = ({ navigation, route }: any) => {
 
   // A refresh can take away the subject being looked at; fall back to All.
   const current =
-    showTabs && subjects.some(sub => sub.name === activeSubject) ? activeSubject : ALL;
+    showTabs && subjects.some(sub => sub.name === activeSubject) ? activeSubject : ALL_KEY;
 
   const filtered = useMemo(
-    () => (current === ALL ? books : books.filter(b => b.subject?.name === current)),
+    () => (current === ALL_KEY ? books : books.filter(b => b.subject?.name === current)),
     [current, books],
   );
 
@@ -71,11 +74,13 @@ const BooksScreen = ({ navigation, route }: any) => {
           const stored = await getStoredRole();
           if (stored === 'teacher' || stored === 'student') setRole(stored);
         }
-        const { items } = await getBooks({ per_page: 50 });
-        setBooks(Array.isArray(items) ? items : []);
+        setBooks(await getAllBooks());
       } catch (e: any) {
         console.log('[BooksScreen] ❌', e?.response?.data ?? e?.message);
-        setError(e?.response?.data?.message ?? 'Failed to load books.');
+        const message = e?.response?.data?.message ?? 'Failed to load books.';
+        // A refresh that fails leaves the books already on the page.
+        if (opts?.silent) AppAlert.alert(message);
+        else setError(message);
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -109,137 +114,80 @@ const BooksScreen = ({ navigation, route }: any) => {
     [navigation],
   );
 
-  if (loading) {
-    return (
-      <View style={s.root}>
-        <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
-        <View style={s.list}>
-          {[0, 1, 2, 3, 4].map(i => (
-            <View key={i} style={[s.skeletonRow, i < 4 && s.rowDivider]}>
-              <Skeleton width={30} height={30} radius={6} />
-              <View style={s.skeletonBody}>
-                <Skeleton width="70%" height={14} />
-                <Skeleton width="45%" height={12} />
-              </View>
-            </View>
-          ))}
-        </View>
-      </View>
-    );
-  }
+  const isTeacher = role === 'teacher';
 
-  if (error) {
-    return (
-      <View style={s.root}>
-        <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
-        <View style={s.centeredBox}>
-          <VectorIcon iconSet="Ionicons" iconName="cloud-offline-outline" size={32} color={theme.colors.textMuted} />
-          <Text style={s.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => fetchBooks()} hitSlop={10}>
-            <Text style={s.linkText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  }
-
-  const tabs = [{ name: ALL, label: ALL, count: books.length }, ...subjects];
-
-  return (
-    <View style={s.root}>
-      <DocHeader title={TITLE} onBackPress={() => navigation.goBack()} />
-
-      {showTabs && (
+  const content = () => {
+    if (loading) {
+      return (
         <>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={s.tabsBar}
-            contentContainerStyle={s.tabs}
-          >
-            {tabs.map(tab => {
-              const active = current === tab.name;
-              return (
-                <TouchableOpacity
-                  key={tab.name}
-                  activeOpacity={0.6}
-                  onPress={() => setActiveSubject(tab.name)}
-                  style={[s.tab, active && s.tabActive]}
-                >
-                  <Text style={[s.tabText, active && s.tabTextActive]}>
-                    {tab.label}
-                    <Text style={s.tabCount}>{`  ${tab.count}`}</Text>
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-          <View style={s.fullDivider} />
+          {isTeacher && (
+            <View style={s.skTabs}>
+              {[52, 84, 76].map(w => (
+                <Skeleton key={w} width={w} height={36} radius={18} />
+              ))}
+            </View>
+          )}
+          <View style={s.list}>
+            {[0, 1, 2, 3, 4, 5].map(i => (
+              <BookCardSkeleton key={i} showClass={isTeacher} />
+            ))}
+          </View>
         </>
-      )}
+      );
+    }
 
-      <FlatList
-        data={filtered}
-        keyExtractor={item => String(item.id)}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[s.list, filtered.length === 0 && s.listEmpty]}
-        refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        renderItem={({ item, index }) => (
-          <BookCard
-            item={item}
-            showClass={role === 'teacher'}
-            isLast={index === filtered.length - 1}
-            onViewPress={openBook}
+    if (error) {
+      return <SubjectsError message={error} onRetry={() => fetchBooks()} />;
+    }
+
+    return (
+      <>
+        {showTabs && (
+          <AnalyticsTabs
+            tabs={[
+              { key: ALL_KEY, label: `All  ${books.length}` },
+              ...subjects.map(sub => ({ key: sub.name, label: `${sub.name}  ${sub.count}` })),
+            ]}
+            active={current}
+            onChange={setActiveSubject}
           />
         )}
-        ListEmptyComponent={
-          <DocNoData
-            icon="book-outline"
-            title="No books found"
-            subtitle={
-              role === 'teacher'
-                ? 'No books for the classes and subjects you teach.'
-                : 'No books have been added for your class yet.'
-            }
-          />
-        }
-      />
-    </View>
+
+        <FlatList
+          data={filtered}
+          keyExtractor={item => String(item.id)}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[s.list, filtered.length === 0 && look.scrollEmpty]}
+          refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          renderItem={({ item }) => <BookCard item={item} showClass={isTeacher} onViewPress={openBook} />}
+          ListEmptyComponent={
+            <DocNoData
+              icon="book-outline"
+              title="No books found"
+              subtitle={
+                isTeacher
+                  ? 'No books for the classes and subjects you teach.'
+                  : 'No books have been added for your class yet.'
+              }
+            />
+          }
+          ListFooterComponent={<BarSpace />}
+        />
+      </>
+    );
+  };
+
+  return (
+    <SitePage>
+      <AttendanceHeader title={TITLE} onBack={() => navigation.goBack()} />
+      {content()}
+    </SitePage>
   );
 };
 
 export default BooksScreen;
 
-const __mk_s = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.card },
-
-  // Subject tabs. A horizontal ScrollView grows to fill a column by default,
-  // so the bar is held to its content.
-  tabsBar: { flexGrow: 0 },
-  tabs: { paddingHorizontal: 20, paddingTop: 12, gap: 20 },
-  tab: { paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabActive: { borderBottomColor: theme.colors.primary },
-  tabText: { fontSize: 13, fontWeight: '500', color: theme.colors.textSecondary },
-  tabTextActive: { color: theme.colors.primary, fontWeight: '600' },
-  tabCount: { fontWeight: '400', color: theme.colors.textMuted },
-
-  fullDivider: { height: 1, backgroundColor: theme.colors.border },
-
-  // List
-  list: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40 },
-  listEmpty: { flexGrow: 1 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-
-  // Loading
-  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13 },
-  skeletonBody: { flex: 1, gap: 8 },
-
-  // Error
-  centeredBox: { alignItems: 'center', paddingTop: 72, paddingHorizontal: 24, gap: 10 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  linkText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+const s = StyleSheet.create({
+  list: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32, gap: 12 },
+  skTabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2 },
 });
-
-// Themed stylesheets — rebuilt on light/dark toggle.
-let s = __mk_s();
-onThemeChange(() => { s = __mk_s(); });
