@@ -320,7 +320,7 @@ const __mk_cc = () => StyleSheet.create({
   card: {
     backgroundColor: theme.colors.card,
     borderRadius: theme.radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.border,
     padding: theme.spacing.md,
     gap: 12,

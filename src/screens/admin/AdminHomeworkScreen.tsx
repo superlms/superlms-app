@@ -452,7 +452,7 @@ const s = StyleSheet.create({
   scroll: { paddingHorizontal: 16, paddingTop: 12 },
   empty: { fontSize: 13, color: theme.colors.textMuted, textAlign: 'center', marginTop: 30 },
 
-  card: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
+  card: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   cardTitle: { fontSize: 15, fontWeight: '900', color: theme.colors.textPrimary },
   cardSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },

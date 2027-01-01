@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { FONT_HEADING } from '../../utils/appFont';
 import { LOW_INK, RING, Ring, Tag } from '../home/homeLook';
-import { SITE } from '../more/siteLook';
+import { CARD_EDGE, SITE } from '../more/siteLook';
 
 /**
  * What the student's, teacher's and admin's Analytics add to the dashboards'
@@ -12,8 +12,7 @@ import { SITE } from '../more/siteLook';
 
 const CARD = {
   borderRadius: 20,
-  borderWidth: 1,
-  borderColor: SITE.edge,
+  ...CARD_EDGE,
   backgroundColor: SITE.white,
   boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
 };

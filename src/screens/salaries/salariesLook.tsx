@@ -4,7 +4,7 @@ import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import { FONT_HEADING } from '../../utils/appFont';
 import { AMBER, AMBER_FILL, FeeBar, FeeTile, FeeTiles, QUIET_FILL, ROSE, ROSE_FILL, ROW_LINE } from '../fees/feesLook';
-import { SITE } from '../more/siteLook';
+import { CARD_EDGE, SITE } from '../more/siteLook';
 
 /**
  * What a teacher's Salaries is built from, in the website's look, as their
@@ -175,8 +175,7 @@ const s = StyleSheet.create({
   card: {
     padding: 16,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: SITE.edge,
+    ...CARD_EDGE,
     backgroundColor: SITE.white,
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },

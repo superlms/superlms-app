@@ -70,7 +70,7 @@ const s = StyleSheet.create({
   name: { fontSize: 19, fontWeight: '900', color: theme.colors.textPrimary, marginTop: 12 },
   badge: { marginTop: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: theme.radius.full },
   badgeText: { fontSize: 11, fontWeight: '800' },
-  card: { backgroundColor: theme.colors.card, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 14, paddingVertical: 4 },
+  card: { backgroundColor: theme.colors.card, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border, paddingHorizontal: 14, paddingVertical: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
   rowLabel: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '600', width: 80 },
   rowValue: { flex: 1, fontSize: 13, color: theme.colors.textPrimary, fontWeight: '700', textAlign: 'right' },

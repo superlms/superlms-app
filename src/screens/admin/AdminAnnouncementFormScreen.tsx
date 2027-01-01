@@ -27,7 +27,7 @@ import {
 } from '../../api/adminContentApi';
 import { AttendanceHeader } from '../attendance/attendanceLook';
 import { FieldName, FormField, formStyles } from '../homework/homeworkLook';
-import { SITE, SitePage } from '../more/siteLook';
+import { CARD_EDGE, SITE, SitePage } from '../more/siteLook';
 import { OptionSheet, isPdfFile, withinOneMb } from './adminFormUi';
 import { lastKnownClasses } from './AdminAnnouncementScreen';
 
@@ -360,8 +360,7 @@ const s = StyleSheet.create({
     padding: 14,
     gap: 13,
     borderRadius: 24,
-    borderWidth: 1,
-    borderColor: SITE.edge,
+    ...CARD_EDGE,
     backgroundColor: SITE.white,
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },

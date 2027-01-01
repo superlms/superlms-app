@@ -25,6 +25,9 @@ export const SITE = {
   edge: '#e5eae8',
 };
 
+/** The edge of every card: barely a line, the soft shadow does the rest (user's ask of 2027-01-01). */
+export const CARD_EDGE = { borderWidth: StyleSheet.hairlineWidth, borderColor: '#edf2f0' };
+
 const SiteLookContext = createContext(false);
 
 /** Whether the piece is drawn on a page in the website's look. */
@@ -65,7 +68,7 @@ export const site = StyleSheet.create({
   bodyText: { color: SITE.text },
   list: {
     backgroundColor: SITE.white,
-    borderColor: SITE.edge,
+    ...CARD_EDGE,
     borderRadius: 18,
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 12px 26px -20px rgba(12,38,32,0.30)',
   },
@@ -269,8 +272,7 @@ const parts = StyleSheet.create({
   card: {
     backgroundColor: SITE.white,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: SITE.edge,
+    ...CARD_EDGE,
     boxShadow: CARD_SHADOW,
   },
 

@@ -293,7 +293,7 @@ const __mk_s = () => StyleSheet.create({
   empty: { fontSize: 13, color: theme.colors.textMuted, paddingVertical: 12 },
 
   card: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.border,
     borderRadius: theme.radius.md,
     backgroundColor: theme.colors.card,

@@ -5,7 +5,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { FONT_HEADING } from '../../utils/appFont';
 import { quietCaps } from '../../utils/quietCaps';
 import { fmtTime, type TimetablePeriod } from '../../api/timetableApi';
-import { SITE } from '../more/siteLook';
+import { CARD_EDGE, SITE } from '../more/siteLook';
 import { Words } from '../homework/homeworkUi';
 import { DAYS, type Day } from './timetableData';
 import { dateForDay, minutesOf, schoolToday } from './timetableUi';
@@ -306,8 +306,7 @@ const s = StyleSheet.create({
   // The classes
   card: {
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: SITE.edge,
+    ...CARD_EDGE,
     backgroundColor: SITE.white,
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
     overflow: 'hidden',

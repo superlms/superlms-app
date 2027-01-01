@@ -67,9 +67,12 @@ export interface BookPayload {
   pdf_file?: PickedFile | null;
 }
 
-const bookForm = (p: BookPayload) => {
+/** The form asks for no title: without one the server names the book by its subject, and an edit keeps its own. */
+export type BookInput = Omit<BookPayload, 'title'> & { title?: string };
+
+const bookForm = (p: BookInput) => {
   const form = new FormData();
-  form.append('title', p.title);
+  if (p.title) form.append('title', p.title);
   form.append('standard_id', String(p.standard_id));
   if (p.section_id) form.append('section_id', String(p.section_id));
   form.append('subject_id', String(p.subject_id));
@@ -79,12 +82,12 @@ const bookForm = (p: BookPayload) => {
   return form;
 };
 
-export const createBook = async (p: BookPayload): Promise<BookRow> => {
+export const createBook = async (p: BookInput): Promise<BookRow> => {
   const { data } = await apiClient.post('/admin/books', bookForm(p), MULTIPART);
   return unwrap(data);
 };
 
-export const updateBook = async (id: number, p: BookPayload): Promise<BookRow> => {
+export const updateBook = async (id: number, p: BookInput): Promise<BookRow> => {
   const { data } = await apiClient.post(`/admin/books/${id}`, bookForm(p), MULTIPART);
   return unwrap(data);
 };

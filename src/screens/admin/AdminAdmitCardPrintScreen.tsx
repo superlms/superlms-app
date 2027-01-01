@@ -319,7 +319,7 @@ const __mk_s = () => StyleSheet.create({
 
   // The cards
   cardList: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.border,
     borderRadius: theme.radius.md,
     paddingHorizontal: 14,

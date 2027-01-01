@@ -81,7 +81,7 @@ const s = StyleSheet.create({
   badgeText: { fontSize: 11, fontWeight: '800', textTransform: 'capitalize' },
   name: { fontSize: 20, fontWeight: '900', color: theme.colors.textPrimary, marginTop: 10 },
   section: { fontSize: 11, fontWeight: '800', color: theme.colors.textMuted, marginTop: 18, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.4 },
-  card: { backgroundColor: theme.colors.card, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 14, paddingVertical: 4 },
+  card: { backgroundColor: theme.colors.card, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border, paddingHorizontal: 14, paddingVertical: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
   rowLabel: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '600', width: 96 },
   rowValue: { flex: 1, fontSize: 13, color: theme.colors.textPrimary, fontWeight: '700', textAlign: 'right' },

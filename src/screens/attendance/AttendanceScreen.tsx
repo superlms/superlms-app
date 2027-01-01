@@ -7,7 +7,7 @@ import AppRefreshControl from '../../components/AppRefreshControl';
 import { useRefresh, useFocusLoad } from '../../hooks/useRefresh';
 import { BarSpace } from '../../components/FloatingBar';
 import { FONT_HEADING } from '../../utils/appFont';
-import { SITE, SitePage } from '../more/siteLook';
+import { CARD_EDGE, SITE, SitePage } from '../more/siteLook';
 import { AttendanceHeader, figureTiles } from './attendanceLook';
 import { LEGEND, STATUS_META, type AttendanceStatus } from './attendanceTypes';
 import { WEEK_LABELS, chunkWeeks } from '../calendar/calendarTypes';
@@ -485,8 +485,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 10,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: SITE.edge,
+    ...CARD_EDGE,
     backgroundColor: SITE.white,
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },

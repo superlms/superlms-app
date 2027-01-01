@@ -312,7 +312,7 @@ const __mk_s = () => StyleSheet.create({
     flexDirection: 'row',
     marginTop: 18,
     paddingVertical: 12,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.border,
     borderRadius: theme.radius.md,
   },

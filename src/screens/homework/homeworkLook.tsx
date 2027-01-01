@@ -5,7 +5,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { FONT_HEADING } from '../../utils/appFont';
 import { quietCaps } from '../../utils/quietCaps';
 import type { HomeworkItem } from '../../api/homeworkApi';
-import { SITE } from '../more/siteLook';
+import { CARD_EDGE, SITE } from '../more/siteLook';
 import { SubjectIcon } from '../subjects/subjectIcon';
 import { Glyph, Words, dayKey, dayTitle, openFile, recentDays, todayKey } from './homeworkUi';
 
@@ -353,8 +353,7 @@ const s = StyleSheet.create({
   fill: { flex: 1 },
   card: {
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: SITE.edge,
+    ...CARD_EDGE,
     backgroundColor: SITE.white,
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },

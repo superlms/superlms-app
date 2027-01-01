@@ -17,7 +17,7 @@ import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import { OptionLabel } from '../../components/OptionRow';
 import { AttendanceHeader } from '../attendance/attendanceLook';
-import { SITE, SitePage } from '../more/siteLook';
+import { CARD_EDGE, SITE, SitePage } from '../more/siteLook';
 import { getTeacherClassesSubjects, marksErrorMessage, type ClassSubject } from '../../api/marksApi';
 import {
   createHomework,
@@ -424,8 +424,7 @@ const s = StyleSheet.create({
     paddingTop: 10,
     gap: 13,
     borderRadius: 24,
-    borderWidth: 1,
-    borderColor: SITE.edge,
+    ...CARD_EDGE,
     backgroundColor: SITE.white,
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },

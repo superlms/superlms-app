@@ -127,7 +127,7 @@ const __mk_s = () => StyleSheet.create({
   list: {
     backgroundColor: theme.colors.card,
     borderRadius: theme.radius.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.border,
     marginTop: 4,
     overflow: 'hidden',

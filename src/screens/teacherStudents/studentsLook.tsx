@@ -6,7 +6,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { FONT_HEADING } from '../../utils/appFont';
 import type { StudentRow } from '../../api/teacherStudentApi';
 import { Words } from '../homework/homeworkUi';
-import { SITE } from '../more/siteLook';
+import { CARD_EDGE, SITE } from '../more/siteLook';
 
 /**
  * A class teacher's Students in the website's look, as their Profile and
@@ -155,8 +155,7 @@ export const look = StyleSheet.create({
   scroll: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 40, gap: 14 },
   card: {
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: SITE.edge,
+    ...CARD_EDGE,
     backgroundColor: SITE.white,
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },

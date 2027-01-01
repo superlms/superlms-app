@@ -117,7 +117,7 @@ const st = StyleSheet.create({
   scroll: { paddingHorizontal: 16, paddingTop: 12 },
   empty: { fontSize: 13, color: theme.colors.textMuted, textAlign: 'center', marginTop: 30 },
 
-  card: { backgroundColor: theme.colors.card, borderRadius: 16, marginBottom: 10, borderWidth: 1, borderColor: theme.colors.border },
+  card: { backgroundColor: theme.colors.card, borderRadius: 16, marginBottom: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
   chHead: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14 },
   chName: { fontSize: 15, fontWeight: '800', color: theme.colors.textPrimary },
   chMeta: { fontSize: 11, color: theme.colors.textMuted, marginTop: 2 },

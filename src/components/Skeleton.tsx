@@ -317,7 +317,7 @@ const __mk_s = () => StyleSheet.create({
   card: {
     backgroundColor: theme.colors.card,
     borderRadius: theme.radius.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.border,
     padding: 14,
     gap: 8,
@@ -325,7 +325,7 @@ const __mk_s = () => StyleSheet.create({
   listCard: {
     backgroundColor: theme.colors.card,
     borderRadius: theme.radius.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.border,
     padding: 14,
     flexDirection: 'row',
@@ -340,7 +340,7 @@ const __mk_s = () => StyleSheet.create({
   docCard: {
     backgroundColor: theme.colors.card,
     borderRadius: theme.radius.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.border,
     padding: 16,
     gap: 12,

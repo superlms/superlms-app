@@ -166,7 +166,7 @@ const s = StyleSheet.create({
   scroll: { paddingHorizontal: 16, paddingTop: 10 },
   empty: { fontSize: 13, color: theme.colors.textMuted, textAlign: 'center', marginTop: 30 },
 
-  card: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
+  card: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
   cardMain: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cover: { width: 44, height: 56, borderRadius: 8 },
   coverPlaceholder: { backgroundColor: '#10B98118', alignItems: 'center', justifyContent: 'center' },

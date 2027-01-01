@@ -4,7 +4,7 @@ import moment from 'moment';
 import VectorIcon from '../../components/VectorIcon';
 import { Skeleton } from '../../components/Skeleton';
 import { FONT_HEADING } from '../../utils/appFont';
-import { SITE } from '../more/siteLook';
+import { CARD_EDGE, SITE } from '../more/siteLook';
 import type { DashExam } from '../../api/dashboardApi';
 import { humanize, marksLabel } from '../exam/examUi';
 import { examSoon, startOf } from './dashExams';
@@ -740,8 +740,7 @@ const s = StyleSheet.create({
   // Card
   card: {
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: SITE.edge,
+    ...CARD_EDGE,
     backgroundColor: SITE.white,
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },

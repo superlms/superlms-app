@@ -67,7 +67,7 @@ const __mk = () => StyleSheet.create({
   card: {
     flexDirection: 'row', gap: 10, alignItems: 'center',
     backgroundColor: theme.colors.card, borderRadius: 12, padding: 12, marginBottom: 8,
-    borderWidth: 1, borderColor: theme.colors.border,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border,
   },
   plain: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 8 },
   colorBar: { width: 4, borderRadius: 2, alignSelf: 'stretch', minHeight: 34 },

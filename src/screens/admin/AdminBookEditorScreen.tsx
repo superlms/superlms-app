@@ -17,7 +17,6 @@ import {
 import { subjectLabel } from '../books/bookData';
 import {
   FileChip,
-  FormCard,
   FormError,
   Hint,
   OptionSheet,
@@ -32,13 +31,13 @@ import {
 import { BookCtx, readable } from './adminBookUi';
 
 /**
- * A book added, or edited, as the panel's form has it: its title (up to 100
- * characters, one per title in a class and section), the class, a section or
+ * A book added, or edited, as the panel's form has it: the class, a section or
  * the whole class, the subject (the section's, or the class's), an optional
  * cover of up to 1 MB, the PDF — needed on every book, up to 20 MB, kept on an
  * edit unless replaced — and whether it is active. Choosing the class clears
  * the section and subject; choosing the section clears the subject. An edit
- * can delete the book, with its cover and PDF.
+ * can delete the book, with its cover and PDF. There is no title to type: the
+ * server names a book by its subject, and an edited one keeps its own.
  *
  * Route params: ctx — the class, section and subject it was opened from; book —
  * the book to edit.
@@ -78,7 +77,6 @@ const AdminBookEditorScreen = ({ navigation, route }: any) => {
       : null,
   );
   const [subjects, setSubjects] = useState<Ref[]>([]);
-  const [title, setTitle] = useState(editing?.title ?? ctx?.subjectName ?? '');
   const [active, setActive] = useState(editing ? editing.is_active : true);
   const [cover, setCover] = useState<PickedFile | null>(null);
   const [pdf, setPdf] = useState<PickedFile | null>(null);
@@ -137,9 +135,6 @@ const AdminBookEditorScreen = ({ navigation, route }: any) => {
   };
 
   const save = async () => {
-    const t = title.trim();
-    if (!t) return setError('Enter the book title.');
-    if (t.length > 100) return setError('Book title may not be longer than 100 characters.');
     if (!std) return setError('Please select a class.');
     if (!subject) return setError('Please select a subject.');
     if (needsPdf && !pdf) return setError('The book PDF is required.');
@@ -148,7 +143,6 @@ const AdminBookEditorScreen = ({ navigation, route }: any) => {
     setSaving(true);
     try {
       const payload = {
-        title: t,
         standard_id: std.id,
         section_id: sec?.id ?? null,
         subject_id: subject.id,
@@ -231,17 +225,6 @@ const AdminBookEditorScreen = ({ navigation, route }: any) => {
 
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-          <FormCard
-            label="Book Title *"
-            value={title}
-            onChangeText={v => {
-              setTitle(v);
-              touch();
-            }}
-            placeholder="e.g. NCERT Mathematics"
-            maxLength={100}
-          />
-
           <View style={s.pair}>
             <PickerCard style={s.half} label="Class *" value={std?.name} placeholder="Select Class" onPress={() => setSheet('class')} />
             <PickerCard

@@ -49,7 +49,7 @@ const s = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 32 },
   sectionTitle: { fontSize: 16, fontWeight: '800', color: theme.colors.textPrimary, marginBottom: 4 },
   sectionDesc: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 19, marginBottom: 16 },
-  card: { backgroundColor: theme.colors.card, borderRadius: theme.radius.lg, overflow: 'hidden', marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
+  card: { backgroundColor: theme.colors.card, borderRadius: theme.radius.lg, overflow: 'hidden', marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
   accentStrip: { height: 4, width: '100%' },
   cardInner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   iconWrap: { width: 46, height: 46, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },

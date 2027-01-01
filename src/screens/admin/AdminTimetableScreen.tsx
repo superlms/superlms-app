@@ -351,7 +351,7 @@ const s = StyleSheet.create({
   scroll: { paddingHorizontal: 16, paddingTop: 12 },
   empty: { fontSize: 13, color: theme.colors.textMuted, textAlign: 'center', marginTop: 20 },
 
-  card: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
+  card: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   cardTitle: { fontSize: 15, fontWeight: '900', color: theme.colors.textPrimary },
   act: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.background },

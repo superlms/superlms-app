@@ -222,7 +222,7 @@ const s = StyleSheet.create({
   scroll: { paddingHorizontal: 16, paddingTop: 12 },
   empty: { fontSize: 13, color: theme.colors.textMuted, textAlign: 'center', marginTop: 30 },
 
-  card: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
+  card: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
   teacherHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   absentDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#EF4444' },
   teacherName: { flex: 1, fontSize: 15, fontWeight: '900', color: theme.colors.textPrimary },

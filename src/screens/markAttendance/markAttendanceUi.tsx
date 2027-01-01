@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import VectorIcon from '../../components/VectorIcon';
 import { FONT_HEADING } from '../../utils/appFont';
-import { SITE } from '../more/siteLook';
+import { CARD_EDGE, SITE } from '../more/siteLook';
 import constant from '../../utils/constant';
 import { Skeleton } from '../../components/Skeleton';
 import { EDIT_WINDOW_DAYS, STATUS_CONFIG, formatLong, type AttendanceStatus } from './markAttendanceData';
@@ -388,8 +388,7 @@ const s = StyleSheet.create({
   card: {
     padding: 16,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: SITE.edge,
+    ...CARD_EDGE,
     backgroundColor: SITE.white,
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },

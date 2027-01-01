@@ -7,7 +7,7 @@ import { BarSpace } from '../../components/FloatingBar';
 import { FONT_HEADING } from '../../utils/appFont';
 import { AttendanceHeader } from '../attendance/attendanceLook';
 import { DocNoData } from '../more/docUi';
-import { SITE, SitePage } from '../more/siteLook';
+import { CARD_EDGE, SITE, SitePage } from '../more/siteLook';
 import { SubjectIcon } from './subjectIcon';
 import { useStudentSubjects } from './subjectLists';
 import { plural, syllabusDone } from './subjectsUi';
@@ -179,8 +179,7 @@ export const subjectStyles = StyleSheet.create({
 
   card: {
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: SITE.edge,
+    ...CARD_EDGE,
     backgroundColor: SITE.white,
     boxShadow: '0 1px 2px rgba(12,38,32,0.04), 0 14px 30px -22px rgba(12,38,32,0.35)',
   },

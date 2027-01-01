@@ -11,7 +11,7 @@ import { apiErr } from '../../utils/filePickers';
 import { quietCaps } from '../../utils/quietCaps';
 import { AttendanceHeader } from '../attendance/attendanceLook';
 import { DocNoData } from '../more/docUi';
-import { SITE, SitePage } from '../more/siteLook';
+import { CARD_EDGE, SITE, SitePage } from '../more/siteLook';
 import { SubjectsError } from '../subjects/SubjectsScreen';
 import { StudentRow, TeacherClass, getMyClasses, getStudents } from '../../api/teacherStudentApi';
 import StudentPhotoModal from './StudentPhotoModal';
@@ -413,14 +413,14 @@ const s = StyleSheet.create({
     gap: 13,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderLeftColor: SITE.edge,
-    borderRightColor: SITE.edge,
+    borderLeftWidth: CARD_EDGE.borderWidth,
+    borderRightWidth: CARD_EDGE.borderWidth,
+    borderLeftColor: CARD_EDGE.borderColor,
+    borderRightColor: CARD_EDGE.borderColor,
     backgroundColor: SITE.white,
   },
-  rowFirst: { borderTopWidth: 1, borderTopColor: SITE.edge, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
-  rowLast: { borderBottomWidth: 1, borderBottomColor: SITE.edge, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
+  rowFirst: { borderTopWidth: CARD_EDGE.borderWidth, borderTopColor: CARD_EDGE.borderColor, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  rowLast: { borderBottomWidth: CARD_EDGE.borderWidth, borderBottomColor: CARD_EDGE.borderColor, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
   rowDivider: { borderTopWidth: 1, borderTopColor: '#eef2f0' },
   photo: { width: 42, height: 42, borderRadius: 21, backgroundColor: SITE.teal50 },
   photoClip: { overflow: 'hidden' },
