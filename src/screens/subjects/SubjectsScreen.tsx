@@ -16,7 +16,7 @@ import { plural, syllabusDone } from './subjectsUi';
  * A student's subjects, in the sign-in screens' look as Attendance is: how much
  * of the whole syllabus is complete in one card, then a card per subject, two in
  * a row, each with its own share. Teachers mark the chapters complete in their
- * Syllabus. The cards are the list alone — a subject opens nothing.
+ * Subjects. The cards are the list alone — a subject opens nothing.
  */
 
 const SIDE = 16;

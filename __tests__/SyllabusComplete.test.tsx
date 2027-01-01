@@ -35,6 +35,7 @@ jest.mock('../src/api/contentApi', () => ({
 }));
 
 import SyllabusDetailScreen from '../src/screens/syllabus/SyllabusDetailScreen';
+import SubjectDetailsScreen from '../src/screens/subjects/SubjectDetailsScreen';
 import SubjectsScreen from '../src/screens/subjects/SubjectsScreen';
 import { AppAlert } from '../src/components/AppDialog';
 import * as api from '../src/api/contentApi';
@@ -65,9 +66,9 @@ beforeEach(() => {
   m.getChapters.mockResolvedValue([chapter(1, 1, true), chapter(2, 1), chapter(3, 1), chapter(4, 2, true)] as any);
 });
 
-test("a teacher's tick saves the chapter and moves the progress", async () => {
+test("a teacher marks a chapter complete in Subjects, and the progress moves", async () => {
   m.markChapterComplete.mockResolvedValue(undefined);
-  const tree = await render(<SyllabusDetailScreen navigation={{}} route={{ params: { combo } }} />);
+  const tree = await render(<SubjectDetailsScreen navigation={{}} route={{ params: { combo } }} />);
   expect(texts(tree)).toEqual(expect.arrayContaining(['2 of 4 chapters complete', '50%']));
 
   const second = () => ticks(tree).find(n => n.props.accessibilityLabel.startsWith('Chapter 2'))!;
@@ -82,10 +83,16 @@ test("a teacher's tick saves the chapter and moves the progress", async () => {
 
 test('a tick that could not be saved stays as it was', async () => {
   m.markChapterComplete.mockRejectedValue(new Error('Network Error'));
-  const tree = await render(<SyllabusDetailScreen navigation={{}} route={{ params: { combo } }} />);
+  const tree = await render(<SubjectDetailsScreen navigation={{}} route={{ params: { combo } }} />);
   await act(async () => ticks(tree).find(n => n.props.accessibilityLabel.startsWith('Chapter 2'))!.props.onPress());
   expect(AppAlert.alert).toHaveBeenCalled();
   expect(texts(tree)).toContain('50%');
+});
+
+test('in Syllabus the teacher only reads what is complete', async () => {
+  const tree = await render(<SyllabusDetailScreen navigation={{}} route={{ params: { combo } }} />);
+  expect(ticks(tree)).toHaveLength(0);
+  expect(texts(tree)).toEqual(expect.arrayContaining(['2 of 4 chapters complete', '50%']));
 });
 
 test('a student sees how much is done, and has nothing to tap', async () => {
